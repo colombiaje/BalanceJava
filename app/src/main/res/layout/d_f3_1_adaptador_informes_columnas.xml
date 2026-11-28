@@ -1,108 +1,97 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout
+<!-- ⭐ REDISEÑO (28-nov, Jorge): fila plana a todo el ancho (sin marcos verdes por celda),
+     columnas alineadas con el encabezado (pesos 6 · 3 · 1 = Cuenta · Valor · 📊), valor a la
+     derecha, línea divisoria fina. Los colores de subtotales y negativos los pone
+     D_F3_1_AdaptadorTransaccionesInformes. Los ids se conservan. -->
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="#A1EBE4"
-    >
+    android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/relativeLayout1"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:background="@drawable/bg_green_square"
-        android:layout_marginTop="5dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@+id/informeInventario_XTv"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#FFFFFF"
+        android:gravity="center_vertical"
+        android:minHeight="40dp"
         android:orientation="horizontal"
-        android:scrollbars="horizontal"
-        android:scrollbarSize="20dp"
-        >
+        android:paddingStart="10dp"
+        android:paddingEnd="6dp">
 
         <TextView
             android:id="@+id/c3_Cuenta_XTv"
-            android:layout_width="160dp"
-            android:layout_height="match_parent"
-            android:layout_weight="3.2"
-            android:background="@drawable/bg_green_square3"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="6"
             android:ellipsize="end"
-            android:padding="5dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
             android:singleLine="true"
-            android:text="Cuenta" />
+            android:text="Cuenta"
+            android:textColor="#263238"
+            android:textSize="15sp" />
 
         <TextView
             android:id="@+id/c4_Signo_XTv"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:layout_weight="0"
-            android:background="@drawable/bg_green_square3"
-            android:ellipsize="end"
-            android:padding="5dp"
-            android:singleLine="true"
-            android:text="" />
+            android:text=""
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/c5_Valor_XTv"
-            android:layout_width="130dp"
-            android:layout_height="match_parent"
-            android:layout_weight="2.2"
-            android:background="@drawable/bg_green_square3"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="3"
             android:ellipsize="end"
-            android:padding="5dp"
+            android:gravity="end"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
             android:singleLine="true"
-            android:text="Valor" />
+            android:text="Valor"
+            android:textColor="#263238"
+            android:textSize="15sp" />
 
-
-        <!-- ⭐ CAMBIO — v11 tanda 3 (parte B): mostraba Grupo1; ahora el nombre de tipo_cuenta
-             (ver D_F3_1_AdaptadorTransaccionesInformes.getView()). "Grupo 1" abajo es solo texto
-             de diseño — el código siempre lo sobreescribe con setText(). -->
         <TextView
             android:id="@+id/c10_Grupo1_XTv"
-            android:layout_width="70dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1.2"
-            android:background="@drawable/bg_green_square3"
-            android:ellipsize="end"
-            android:padding="5dp"
-            android:singleLine="true"
-            android:text="Tipo cuenta" />
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="0"
+            android:text=""
+            android:visibility="gone" />
 
-        <!-- ⭐ CAMBIO — v11 tanda 3 (parte B): Grupo2 ya no tiene un campo sucesor único — se deja
-             en blanco (el código siempre sobreescribe con setText("")). Columna ya invisible
-             (weight 0) desde antes de este cambio. -->
         <TextView
             android:id="@+id/c11_Grupo2_XTv"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:layout_weight="0"
-            android:background="@drawable/bg_green_square3"
-            android:ellipsize="end"
-            android:padding="5dp"
-            android:singleLine="true"
-            android:text="" />
+            android:text=""
+            android:visibility="gone" />
 
+        <!-- 3.ª columna: 📊 (Informe de inventario) solo en cuentas con inventario. -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1">
 
+            <TextView
+                android:id="@+id/informeInventario_XTv"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_gravity="end|center_vertical"
+                android:background="@drawable/bg_grupo_inventario"
+                android:gravity="center"
+                android:text="📊"
+                android:textSize="15sp"
+                android:visibility="invisible" />
+        </FrameLayout>
     </LinearLayout>
 
-    <!-- ⭐ NUEVO (28-nov, Jorge): 3.ª columna, FUERA del marco verde de la fila — 📊 abre el
-         Informe de inventario (A40); solo en cuentas con inventario (en las demás queda
-         invisible: deja el mismo margen sin dibujar nada, y las columnas no se corren). -->
-    <TextView
-        android:id="@+id/informeInventario_XTv"
-        android:layout_width="40dp"
-        android:layout_height="0dp"
-        android:layout_marginTop="5dp"
-        android:layout_marginStart="2dp"
-        android:background="@drawable/bg_grupo_inventario"
-        android:gravity="center"
-        android:text="📊"
-        android:textSize="18sp"
-        android:visibility="invisible"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#E0E0E0" />
+</LinearLayout>

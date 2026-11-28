@@ -188,6 +188,7 @@ public final class A40_InformeInventario {
         LinearLayout barra = new LinearLayout(ctx);
         barra.setOrientation(LinearLayout.HORIZONTAL);
         barra.setGravity(Gravity.CENTER);
+        barra.setPadding((int) (12 * d), 0, (int) (12 * d), 0);
         // ⭐ (28-nov, Jorge): la vista actual queda escrita; el botón dice a cuál cambia.
         TextView vistaActual = new TextView(ctx);
         vistaActual.setTypeface(Typeface.DEFAULT_BOLD);
@@ -206,6 +207,7 @@ public final class A40_InformeInventario {
         LinearLayout barra2 = new LinearLayout(ctx);
         barra2.setOrientation(LinearLayout.HORIZONTAL);
         barra2.setGravity(Gravity.CENTER);
+        barra2.setPadding((int) (12 * d), 0, (int) (12 * d), (int) (4 * d));
         barra2.addView(pdf);
         barra2.addView(excel);
         raiz.addView(barra2);
@@ -315,9 +317,9 @@ public final class A40_InformeInventario {
         b.setMinimumHeight(0);
         b.setTextSize(14);
         b.setPadding((int) (12 * d), 0, (int) (12 * d), 0);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, (int) (36 * d));
-        p.setMargins(8, 3, 8, 3);
+        // ⭐ (28-nov, Jorge): los cuatro del mismo ancho (cuadrícula 2 × 2 alineada).
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, (int) (36 * d), 1f);
+        p.setMargins((int) (4 * d), (int) (3 * d), (int) (4 * d), (int) (3 * d));
         b.setLayoutParams(p);
         return b;
     }

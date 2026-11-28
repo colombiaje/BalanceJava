@@ -194,11 +194,15 @@
         </androidx.gridlayout.widget.GridLayout>
 
 
+        <!-- ⭐ (28-nov, Jorge): encabezado alineado con las filas (pesos 6 · 3 · 1). -->
         <LinearLayout
         android:id="@+id/envolventeEncabezado_XLl"
         android:layout_width="match_parent"
-        android:layout_height="30dp"
-        android:background="#1AA195"
+        android:layout_height="34dp"
+        android:background="#00796B"
+        android:gravity="center_vertical"
+        android:paddingStart="10dp"
+        android:paddingEnd="6dp"
         app:layout_constraintTop_toBottomOf="@+id/mensajeInformativo_XTv"
         android:orientation="horizontal"
         app:layout_row="3"
@@ -210,30 +214,28 @@
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="3.2"
-            android:gravity="center"
-            android:padding="5dp"
+            android:layout_weight="6"
+            android:gravity="start"
             android:text="Cuenta"
-            android:textColor="#ffffff" />
+            android:textColor="#ffffff"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="3"
+            android:gravity="end"
+            android:text="Valor"
+            android:textColor="#ffffff"
+            android:textSize="15sp"
+            android:textStyle="bold" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:gravity="center"
-            android:padding="5dp"
-            android:text=""
-            android:textColor="#ffffff" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="2.2"
-            android:gravity="center"
-            android:padding="5dp"
-            android:text="Valor"
-            android:textColor="#ffffff"
-            />
+            android:text="" />
 
         <!-- ⭐ CAMBIO (31-oct, pedido de Jorge): columna oculta — el tipo de cuenta ahora es el
              subtítulo de cada grupo del balance clasificado.
@@ -320,10 +322,9 @@
                     android:id="@+id/todasLasTransacciones_XLv"
                     android:layout_width="match_parent"
                     android:layout_height="700dp"
-                    android:layout_marginLeft="6dp"
-                    android:layout_marginEnd="2dp"
-                    android:background="#F1B761"
-                    android:listSelector="#F2E254"
+                    android:background="#FFFFFF"
+                    android:divider="@null"
+                    android:listSelector="#FFF59D"
                     android:scrollbarSize="20dp"
                     android:verticalScrollbarPosition="right" />
 

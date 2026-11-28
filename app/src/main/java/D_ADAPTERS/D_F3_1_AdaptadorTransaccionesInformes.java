@@ -65,7 +65,10 @@ public class D_F3_1_AdaptadorTransaccionesInformes extends ArrayAdapter<A3_2_Tip
         vTlistItem_3.setText(""+registroTD.tipoTget_3CuentaMetodoEnA5());
         vTlistItem_4.setText(" "+registroTD.tipoTget_4MasMenosMetodoEnA5());
         //vTlistItem_5.setText(" $ "+vTlistItem_4.getText().toString()+" "+ Integer.toString(registroTD.tipoTget_5ValorMetodoEnA5()));
-        vTlistItem_5.setText(" $ " + Integer.toString(registroTD.tipoTget_5ValorMetodoEnA5()));
+        // ⭐ (28-nov, Jorge): con separador de miles y negativos en rojo.
+        int valor = registroTD.tipoTget_5ValorMetodoEnA5();
+        vTlistItem_5.setText("$ " + String.format(new java.util.Locale("es", "CO"), "%,d", valor));
+        vTlistItem_5.setTextColor(android.graphics.Color.parseColor(valor < 0 ? "#C62828" : "#263238"));
         // ⭐ CAMBIO — v11 tanda 3 (parte B): esta columna (la única realmente visible de las 3
         // pantallas de lista — 70dp de ancho) mostraba Grupo1; ahora muestra el nombre de
         // tipo_cuenta (ver A21_OptimizedQuery.obtenerSumaNetoCuentaPorCuenta(), la consulta que
@@ -99,6 +102,9 @@ public class D_F3_1_AdaptadorTransaccionesInformes extends ArrayAdapter<A3_2_Tip
             }
         }
 
+        // ⭐ REDISEÑO (28-nov, Jorge): filas de agrupación en tonos azules, la fila entera (no
+        // celda por celda), más oscuro cuanto más alto el nivel (tipo < clasificación < clase).
+        View fila = inflarViews_View.findViewById(R.id.relativeLayout1);
         if (registroTD.esFilaSubtotal()) {
             vTlistItem_4.setText("");
             vTlistItem_3.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -106,12 +112,16 @@ public class D_F3_1_AdaptadorTransaccionesInformes extends ArrayAdapter<A3_2_Tip
             if (registroTD.esEncabezadoGrupo) {
                 vTlistItem_5.setText("");
             }
-            String colorFondo = registroTD.nivelSubtotal == 3 ? "#7FA6D0"
-                    : registroTD.nivelSubtotal == 2 ? "#AFC8E3" : "#D6E4F0";
-            int color = android.graphics.Color.parseColor(colorFondo);
-            // Las celdas tienen su propio fondo verde (bg_green_square3): se pinta cada una.
-            vTlistItem_3.setBackgroundColor(color);
-            vTlistItem_5.setBackgroundColor(color);
+            String fondo = registroTD.nivelSubtotal == 3 ? "#90CAF9"
+                    : registroTD.nivelSubtotal == 2 ? "#BBDEFB" : "#E3F2FD";
+            String texto = registroTD.nivelSubtotal == 3 ? "#0D2B5E" : "#0D47A1";
+            if (fila != null) fila.setBackgroundColor(android.graphics.Color.parseColor(fondo));
+            vTlistItem_3.setTextColor(android.graphics.Color.parseColor(texto));
+            if (registroTD.tipoTget_5ValorMetodoEnA5() >= 0) {
+                vTlistItem_5.setTextColor(android.graphics.Color.parseColor(texto));
+            }
+        } else if (fila != null) {
+            fila.setBackgroundColor(android.graphics.Color.WHITE);
         }
 
         return inflarViews_View;
