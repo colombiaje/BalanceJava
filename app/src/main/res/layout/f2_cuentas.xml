@@ -884,6 +884,23 @@
 
 
 
+        <!-- ⭐ NUEVO (28-nov, Jorge): consulta auxiliar de F2 DENTRO de Cuentas (fragment hijo),
+             debajo del encabezado de Modificar; independiente de F1. Se cierra tocando el título
+             "Modificar cuenta", su línea de datos o ✎ Modificar. -->
+        <FrameLayout
+            android:id="@+id/consultaAuxiliarF2_XFl"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:background="#A1EBE4"
+            android:clickable="true"
+            android:elevation="6dp"
+            android:visibility="gone"
+            app:layout_column="0"
+            app:layout_columnSpan="5"
+            app:layout_gravity="fill"
+            app:layout_row="4"
+            app:layout_rowSpan="15" />
+
     </androidx.gridlayout.widget.GridLayout>
 
     <!-- ⭐ RETIRADO (14-nov, Jorge): "Atributos cuenta" (selector A-Z y tabla). -->

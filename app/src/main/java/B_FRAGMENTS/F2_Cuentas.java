@@ -942,6 +942,17 @@ public class F2_Cuentas extends DialogFragment {
         if (calculadoraLibre_XBt != null) {
             calculadoraLibre_XBt.setOnClickListener(v -> mostrarCalculadoraLibre());
         }
+        getChildFragmentManager().registerFragmentLifecycleCallbacks(
+                new androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
+                    @Override
+                    public void onFragmentViewDestroyed(@androidx.annotation.NonNull androidx.fragment.app.FragmentManager fm, @androidx.annotation.NonNull Fragment f) {
+                        if (f instanceof F3_2_VerItemTransaccion && getView() != null
+                                && fm.findFragmentById(R.id.consultaAuxiliarF2_XFl) == null) {
+                            View c = getView().findViewById(R.id.consultaAuxiliarF2_XFl);
+                            if (c != null) c.setVisibility(View.GONE);
+                        }
+                    }
+                }, false);
         View consultarCuentaF2_XTv = inflarViews_View.findViewById(R.id.consultarCuentaF2_XTv);
         if (consultarCuentaF2_XTv != null) consultarCuentaF2_XTv.setOnClickListener(v -> abrirConsultaF2());
         View fusionar_XBt = inflarViews_View.findViewById(R.id.fusionarCuentas_XBt);
@@ -2521,25 +2532,21 @@ public class F2_Cuentas extends DialogFragment {
     /** ⭐ (28-nov) última cuenta abierta en la consulta auxiliar desde F2. */
     public static String cuentaConsultaAuxiliar;
 
+    // ⭐ (28-nov, Jorge): la consulta auxiliar vive DENTRO de F2 (fragment hijo en
+    // consultaAuxiliarF2_XFl), ya no en el contenedor de la actividad: así no toca a F1.
     private boolean consultaAbiertaDetras() {
-        if (getActivity() == null) return false;
-        Fragment f = getActivity().getSupportFragmentManager().findFragmentById(R.id.contenedor_fragments_f0_Xf);
-        return f instanceof F3_2_VerItemTransaccion;
+        View c = getView() != null ? getView().findViewById(R.id.consultaAuxiliarF2_XFl) : null;
+        return c != null && c.getVisibility() == View.VISIBLE;
     }
 
     /** ⭐ (28-nov, Jorge): cierra la consulta auxiliar (al tocar ✎ Modificar). */
     private void cerrarConsultaAuxiliar() {
         try {
-            androidx.fragment.app.FragmentManager fm = getActivity().getSupportFragmentManager();
-            Fragment f = fm.findFragmentById(R.id.contenedor_fragments_f0_Xf);
-            if (!(f instanceof F3_2_VerItemTransaccion)) return;
-            int n = fm.getBackStackEntryCount();
-            if (n > 0 && "F3_2_desde_F2".equals(fm.getBackStackEntryAt(n - 1).getName())) {
-                fm.popBackStack();
-            } else {
-                fm.beginTransaction().remove(f).commit();
-            }
+            Fragment f = getChildFragmentManager().findFragmentById(R.id.consultaAuxiliarF2_XFl);
+            if (f != null) getChildFragmentManager().beginTransaction().remove(f).commitAllowingStateLoss();
         } catch (Exception ignorada) { }
+        View c = getView() != null ? getView().findViewById(R.id.consultaAuxiliarF2_XFl) : null;
+        if (c != null) c.setVisibility(View.GONE);
     }
 
     /** Carga en "Modificar cuenta" la cuenta dada (la de la consulta auxiliar). */
@@ -2602,21 +2609,26 @@ public class F2_Cuentas extends DialogFragment {
     }
 
     private void consultarCuentaF2(String cuenta) {
-        // ⭐ (28-nov, Jorge): en Modificar, la cuenta consultada queda también cargada para editar.
-        if (enModificarConCuenta() && !cuenta.equals(cuentaSeleccionadaAqui)) cargarEnModificar(cuenta);
+        if (getActivity() == null || getView() == null) return;
+        // ⭐ (28-nov, Jorge): la consulta auxiliar va debajo del encabezado de Modificar, con la
+        // misma cuenta cargada para editar. Si no estamos en Modificar, se abre Modificar.
+        boolean enModificar = area2crud_XGl.getVisibility() == View.VISIBLE
+                && titleModifyXTV.getVisibility() == View.VISIBLE;
+        if (!enModificar) seeModifyXChB.setChecked(true);
+        if (titleModifyXTV.getVisibility() == View.VISIBLE && !cuenta.equals(cuentaSeleccionadaAqui)) {
+            cargarEnModificar(cuenta);
+        }
         cuentaConsultaAuxiliar = cuenta;
         try {
             Fragment fragment = new F3_2_VerItemTransaccion();
             Bundle bundle = new Bundle();
             bundle.putString("keyAccount", cuenta);
             fragment.setArguments(bundle);
-            // ⭐ (28-nov) una sola entrada de "atrás" para la consulta auxiliar: si ya hay una
-            // abierta, la nueva la reemplaza sin apilar otra.
-            androidx.fragment.app.FragmentTransaction tx = getActivity().getSupportFragmentManager()
-                    .beginTransaction().replace(R.id.contenedor_fragments_f0_Xf, fragment);
-            if (!consultaAbiertaDetras()) tx.addToBackStack("F3_2_desde_F2");
-            tx.commit();
-            if (getDialog() != null) dismiss(); // abierto como diálogo desde F1
+            View c = getView().findViewById(R.id.consultaAuxiliarF2_XFl);
+            c.setVisibility(View.VISIBLE);
+            getChildFragmentManager().beginTransaction()
+                    .replace(R.id.consultaAuxiliarF2_XFl, fragment)
+                    .commitAllowingStateLoss();
         } catch (Exception e) {
             Toast.makeText(getActivity(), "No se pudo abrir la consulta", Toast.LENGTH_SHORT).show();
         }
