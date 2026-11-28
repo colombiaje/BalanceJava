@@ -79,6 +79,7 @@ public final class A38_InventarioPendienteDialogo {
         ArrayAdapter<String> ad = new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_item, nombres);
         ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         articulo.setAdapter(ad);
+        articulo.setSelection(A12_InventarioHelper.posicionUltimoArticulo(ctx, cuentaId, items)); // ⭐ (28-nov) último usado
         caja.addView(articulo);
 
         TextView lUni = new TextView(ctx);
@@ -212,6 +213,7 @@ public final class A38_InventarioPendienteDialogo {
                                 .setPositiveButton("Entendido", null).show();
                         return;
                     }
+                    A12_InventarioHelper.recordarUltimoArticulo(ctx, cuentaId, it.itemId); // ⭐ (28-nov)
                     dbw.beginTransaction();
                     try {
                         helper.asignarInventarioALineaExistente(dbw, linea, it.itemId, u);

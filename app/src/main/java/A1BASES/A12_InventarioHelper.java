@@ -565,6 +565,25 @@ public class A12_InventarioHelper {
      * ⭐ NUEVO — v12 tanda 4. Datos mínimos de un artículo para mostrarlo en el selector del
      * registro de transacciones: id, nombre y unidad (puede ser null/vacía).
      */
+    // ⭐ NUEVO (28-nov, Jorge): recordar el último artículo usado en cada cuenta, para proponerlo
+    // al registrar el siguiente movimiento. Se guarda en preferencias (no toca la base).
+    private static final String PREF_ULTIMO = "inventario_ultimo_articulo";
+
+    public static void recordarUltimoArticulo(android.content.Context ctx, long cuentaId, long itemId) {
+        if (ctx == null) return;
+        ctx.getSharedPreferences(PREF_ULTIMO, android.content.Context.MODE_PRIVATE).edit()
+                .putLong("cuenta_" + cuentaId, itemId).apply();
+    }
+
+    /** Posición del último artículo usado en la cuenta dentro de la lista; 0 si no hay. */
+    public static int posicionUltimoArticulo(android.content.Context ctx, long cuentaId, List<ItemInventario> items) {
+        if (ctx == null || items == null) return 0;
+        long id = ctx.getSharedPreferences(PREF_ULTIMO, android.content.Context.MODE_PRIVATE)
+                .getLong("cuenta_" + cuentaId, -1);
+        for (int i = 0; i < items.size(); i++) if (items.get(i).itemId == id) return i;
+        return 0;
+    }
+
     public static class ItemInventario {
         public final long itemId;
         public final String nombre;

@@ -1088,6 +1088,10 @@ public class B12_DocumentPersistence {
                 android.R.layout.simple_spinner_dropdown_item, nombresParaSpinner);
         articuloSpinner.setAdapter(articuloAdapter);
         contenedor.addView(articuloSpinner);
+        // ⭐ (28-nov, Jorge): en un registro nuevo se propone el último artículo usado en la cuenta.
+        if (posicionAEditar == null) {
+            articuloSpinner.setSelection(A12_InventarioHelper.posicionUltimoArticulo(f1.getActivity(), cuentaId, items));
+        }
 
         // ⭐ NUEVO — Tanda 6 (31-oct): botón propio para crear un artículo. Cierra este diálogo
         // y abre el sub-diálogo; al terminar, mostrarDialogoNuevoArticulo() vuelve a abrir este
@@ -1490,6 +1494,7 @@ public class B12_DocumentPersistence {
                     }
 
                     A12_InventarioHelper.ItemInventario itemElegido = items.get(posicionSeleccionada);
+                    A12_InventarioHelper.recordarUltimoArticulo(f1.getActivity(), cuentaId, itemElegido.itemId); // ⭐ (28-nov)
                     boolean esSalida = tipoMovimientoSpinner.getSelectedItemPosition() == 1;
                     String signoDelDialogo = esSalida ? "-" : "+";
 

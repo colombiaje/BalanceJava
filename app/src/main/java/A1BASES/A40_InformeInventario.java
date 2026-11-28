@@ -40,7 +40,7 @@ import java.util.Map;
  *    su promedio ponderado — para comparar, p. ej., los euros en efectivo con los de ARQ.
  * Se alterna entre las dos vistas; tocar una fila abre el 📜 historial de ese artículo en esa
  * cuenta. PDF y Excel se generan en la caché y se comparten con el menú de Android.
- * Saldos actuales (sin fecha de corte, por ahora).
+ * Saldos a hoy o a una fecha de corte (⭐ 28-nov): solo cuentan los movimientos hasta ese día.
  */
 public final class A40_InformeInventario {
 
@@ -65,6 +65,18 @@ public final class A40_InformeInventario {
         }
     }
 
+    /** ⭐ (28-nov, Jorge): fecha de corte yyyymmdd; 0 = hoy (todos los movimientos). */
+    static int corte = 0;
+
+    private static String filtroCorte() {
+        return corte > 0 ? " AND EXISTS (SELECT 1 FROM transacciones t WHERE t.transaccion_id = ti.transaccion_id AND "
+                + A12_InventarioHelper.SQL_FECHA_LINEA + " <= " + corte + ")" : "";
+    }
+
+    private static String textoCorte() {
+        return corte > 0 ? "al " + fecha(corte) : "a hoy";
+    }
+
     private static final String[] ENCABEZADOS = {"Nombre", "Unidades", "Saldo $", "Precio prom.", "Movs.", "Último"};
 
     private static SQLiteDatabase abrir(Context ctx) {
@@ -78,9 +90,11 @@ public final class A40_InformeInventario {
                 + " IFNULL(i.decimales, 0), IFNULL(SUM(ti.unidades), 0), IFNULL(SUM(ti.costo_total), 0),"
                 + " COUNT(ti.transaccion_id), IFNULL(MAX(" + A12_InventarioHelper.SQL_FECHA_LINEA + "), 0)"
                 + " FROM items_inventario i JOIN cuentas cu ON cu.cuenta_id = i.cuenta_id"
-                + " LEFT JOIN transacciones_inventario ti ON ti.item_id = i.item_id"
+                + " LEFT JOIN transacciones_inventario ti ON ti.item_id = i.item_id" + filtroCorte()
                 + " LEFT JOIN transacciones t ON t.transaccion_id = ti.transaccion_id"
                 + " WHERE i.activo = 1 GROUP BY i.item_id"
+                // con corte, se omiten los artículos que aún no tenían movimientos a esa fecha
+                + (corte > 0 ? " HAVING COUNT(ti.transaccion_id) > 0" : "")
                 + " ORDER BY cu.Cuenta COLLATE NOCASE, i.nombre COLLATE NOCASE", null)) {
             while (c.moveToNext()) {
                 Fila f = new Fila();
@@ -181,6 +195,7 @@ public final class A40_InformeInventario {
     // ─────────────────────────────────────────────
     public static void mostrar(Context ctx) {
         final boolean[] porArticulo = {false};
+        corte = 0; // ⭐ (28-nov) cada vez que se abre, empieza a hoy
         float d = ctx.getResources().getDisplayMetrics().density;
 
         LinearLayout raiz = new LinearLayout(ctx);
@@ -211,6 +226,14 @@ public final class A40_InformeInventario {
         barra2.addView(pdf);
         barra2.addView(excel);
         raiz.addView(barra2);
+        // ⭐ (28-nov, Jorge): fecha de corte del informe (por defecto, hoy).
+        Button corteBt = boton(ctx, "📅 Corte: hoy");
+        LinearLayout barra3 = new LinearLayout(ctx);
+        barra3.setOrientation(LinearLayout.HORIZONTAL);
+        barra3.setGravity(Gravity.CENTER);
+        barra3.setPadding((int) (12 * d), 0, (int) (12 * d), (int) (4 * d));
+        barra3.addView(corteBt);
+        raiz.addView(barra3);
 
         TableLayout tabla = new TableLayout(ctx);
         tabla.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
@@ -252,8 +275,22 @@ public final class A40_InformeInventario {
             marcar(verArticulo, porArticulo[0]);
             pdf.setText("PDF " + (porArticulo[0] ? "por artículo" : "por cuenta"));
             excel.setText("Excel " + (porArticulo[0] ? "por artículo" : "por cuenta"));
-            vistaActual.setText("Vista: " + (porArticulo[0] ? "POR ARTÍCULO" : "POR CUENTA"));
+            vistaActual.setText("Vista: " + (porArticulo[0] ? "POR ARTÍCULO" : "POR CUENTA") + " · " + textoCorte());
+            corteBt.setText("📅 Corte: " + (corte > 0 ? fecha(corte) : "hoy"));
         };
+        corteBt.setOnClickListener(x -> {
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            if (corte > 0) cal.set(corte / 10000, (corte / 100) % 100 - 1, corte % 100);
+            android.app.DatePickerDialog dp = new android.app.DatePickerDialog(ctx, (vw, a, m, dia) -> {
+                corte = a * 10000 + (m + 1) * 100 + dia;
+                pintar.run();
+            }, cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH), cal.get(java.util.Calendar.DAY_OF_MONTH));
+            dp.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, "Hoy (sin corte)", (dd, w) -> {
+                corte = 0;
+                pintar.run();
+            });
+            dp.show();
+        });
         verCuenta.setOnClickListener(x -> {
             porArticulo[0] = false;
             pintar.run();
@@ -346,7 +383,8 @@ public final class A40_InformeInventario {
     // lo usa como nombre del archivo).
     private static String titulo(boolean porArticulo, String extra) {
         String f = new java.text.SimpleDateFormat("yyyy-MM-dd HHmm", Locale.ROOT).format(new java.util.Date());
-        return "Informe de inventario - " + (extra != null ? extra : porArticulo ? "Por articulo" : "Por cuenta") + " - " + f;
+        return "Informe de inventario - " + (extra != null ? extra : porArticulo ? "Por articulo" : "Por cuenta")
+                + (corte > 0 ? " - corte " + iso(corte) : "") + " - " + f;
     }
 
     private static String archivo(String titulo) {
@@ -485,6 +523,7 @@ public final class A40_InformeInventario {
                         + " FROM transacciones_inventario ti JOIN items_inventario i ON i.item_id = ti.item_id"
                         + " JOIN cuentas cu ON cu.cuenta_id = i.cuenta_id"
                         + " JOIN transacciones t ON t.transaccion_id = ti.transaccion_id"
+                        + (corte > 0 ? " WHERE " + A12_InventarioHelper.SQL_FECHA_LINEA + " <= " + corte : "")
                         + (porArticulo ? " ORDER BY TRIM(i.nombre) COLLATE NOCASE, cu.Cuenta COLLATE NOCASE, 1, t.transaccion_id"
                                 : " ORDER BY cu.Cuenta COLLATE NOCASE, TRIM(i.nombre) COLLATE NOCASE, 1, t.transaccion_id"),
                         null)) {
@@ -552,7 +591,7 @@ public final class A40_InformeInventario {
                 c[0] = p[0].getCanvas();
                 y[0] = margen + 12;
                 if (pagina[0] == 1) {
-                    c[0].drawText("Informe de inventario — " + (porArticulo ? "por artículo" : "por cuenta"),
+                    c[0].drawText("Informe de inventario — " + (porArticulo ? "por artículo" : "por cuenta") + " — " + textoCorte(),
                             margen, y[0], grande);
                     y[0] += 20;
                 }
