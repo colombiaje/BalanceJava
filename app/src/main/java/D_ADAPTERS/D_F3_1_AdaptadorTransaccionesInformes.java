@@ -111,6 +111,14 @@ public class D_F3_1_AdaptadorTransaccionesInformes extends ArrayAdapter<A3_2_Tip
             vTlistItem_5.setTypeface(null, android.graphics.Typeface.BOLD);
             if (registroTD.esEncabezadoGrupo) {
                 vTlistItem_5.setText("");
+                // ⭐ (28-nov, Jorge): los NOMBRES de clase (ACTIVO, PASIVO…) y de clasificación
+                // (Activo corriente…) van centrados a todo el ancho; tipos y totales, igual.
+                if (registroTD.nivelSubtotal >= 2) {
+                    vTlistItem_5.setVisibility(View.GONE);
+                    View col = inflarViews_View.findViewById(R.id.columnaInforme_XFl);
+                    if (col != null) col.setVisibility(View.GONE);
+                    vTlistItem_3.setGravity(android.view.Gravity.CENTER);
+                }
             }
             String fondo = registroTD.nivelSubtotal == 3 ? "#90CAF9"
                     : registroTD.nivelSubtotal == 2 ? "#BBDEFB" : "#E3F2FD";

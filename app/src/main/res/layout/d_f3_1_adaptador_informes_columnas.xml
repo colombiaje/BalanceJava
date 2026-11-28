@@ -73,6 +73,7 @@
 
         <!-- 3.ª columna: 📊 (Informe de inventario) solo en cuentas con inventario. -->
         <FrameLayout
+            android:id="@+id/columnaInforme_XFl"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1">

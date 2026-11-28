@@ -305,6 +305,18 @@ public class A1_2_OperacionesBD extends Activity {
      * tienen movimiento real y se pueden borrar (la línea en 0 se borra con la cuenta; el doc 0
      * sigue cuadrado).
      */
+    /** ⭐ (28-nov, Jorge): saldo de la cuenta (suma de sus transacciones). */
+    public long saldoCuenta(String cuenta) {
+        abrirBaseDatos();
+        try (android.database.Cursor c = sqliteDatabase_Abstracta.rawQuery(
+                "SELECT IFNULL(SUM(c5_Valor), 0) FROM transacciones WHERE cuenta_id ="
+                        + " (SELECT cuenta_id FROM cuentas WHERE Cuenta = ?)", new String[]{cuenta})) {
+            return c.moveToFirst() ? c.getLong(0) : 0;
+        } finally {
+            cerrarBaseDatos();
+        }
+    }
+
     public boolean soloSaldoInicialEnCero(String cuenta) {
         abrirBaseDatos();
         try (android.database.Cursor c = sqliteDatabase_Abstracta.rawQuery(

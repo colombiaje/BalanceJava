@@ -930,6 +930,8 @@ public class F2_Cuentas extends DialogFragment {
         if (calculadoraLibre_XBt != null) {
             calculadoraLibre_XBt.setOnClickListener(v -> mostrarCalculadoraLibre());
         }
+        View consultarCuentaF2_XTv = inflarViews_View.findViewById(R.id.consultarCuentaF2_XTv);
+        if (consultarCuentaF2_XTv != null) consultarCuentaF2_XTv.setOnClickListener(v -> abrirConsultaF2());
         View fusionar_XBt = inflarViews_View.findViewById(R.id.fusionarCuentas_XBt);
         if (fusionar_XBt != null) fusionar_XBt.setOnClickListener(v -> mostrarFusionCuentas());
 
@@ -2474,6 +2476,90 @@ public class F2_Cuentas extends DialogFragment {
     }
 
 
+    // ─────────────────────────────────────────────
+    // ⭐ NUEVO (28-nov, Jorge): 🔍 Consultar cuenta (consulta auxiliar), homologada con F1.
+    //  - En "Modificar cuenta" con una cuenta cargada: abre directo SU consulta (transacciones).
+    //  - Si no: "Escribir cuenta" con autocompletar y ▾ para la lista completa, como en F1.
+    //  La consulta se abre con atrás de regreso a Cuentas.
+    // ─────────────────────────────────────────────
+    private boolean enModificarConCuenta() {
+        return area2crud_XGl != null && area2crud_XGl.getVisibility() == View.VISIBLE
+                && titleModifyXTV != null && titleModifyXTV.getVisibility() == View.VISIBLE
+                && cuentaSeleccionadaAqui != null && !cuentaSeleccionadaAqui.trim().isEmpty()
+                && listaDeCuentas().contains(cuentaSeleccionadaAqui);
+    }
+
+    private List<String> listaDeCuentas() {
+        List<String> l = new ArrayList<>();
+        try {
+            for (Object o : new A22_QueryManager(getActivity()).queryAzAllAccounts().getDatos()) {
+                String c = String.valueOf(o);
+                if (!c.trim().isEmpty()) l.add(c);
+            }
+        } catch (Exception ignorada) { }
+        return l;
+    }
+
+    private void abrirConsultaF2() {
+        if (getActivity() == null) return;
+        if (enModificarConCuenta()) {
+            consultarCuentaF2(cuentaSeleccionadaAqui);
+            return;
+        }
+        final List<String> cuentas = listaDeCuentas();
+        LinearLayout caja = new LinearLayout(getActivity());
+        caja.setOrientation(LinearLayout.HORIZONTAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        caja.setPadding(pad, pad / 2, pad, 0);
+        android.widget.AutoCompleteTextView escribir = new android.widget.AutoCompleteTextView(getActivity());
+        escribir.setHint("Escribir cuenta");
+        escribir.setThreshold(1);
+        escribir.setSingleLine(true);
+        escribir.setAdapter(new ArrayAdapter<>(getActivity(), android.R.layout.simple_dropdown_item_1line, cuentas));
+        caja.addView(escribir, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        Button lista = new Button(getActivity());
+        lista.setText("▾");
+        lista.setMinWidth(0);
+        lista.setMinimumWidth(0);
+        caja.addView(lista);
+        final AlertDialog[] dlg = {null};
+        escribir.setOnItemClickListener((parent, view, i, l) -> {
+            String c = String.valueOf(parent.getItemAtPosition(i));
+            if (dlg[0] != null) dlg[0].dismiss();
+            consultarCuentaF2(c);
+        });
+        lista.setOnClickListener(v -> new AlertDialog.Builder(getActivity())
+                .setTitle("Consultar cuenta (" + cuentas.size() + ")")
+                .setItems(cuentas.toArray(new String[0]), (d, i) -> {
+                    if (dlg[0] != null) dlg[0].dismiss();
+                    consultarCuentaF2(cuentas.get(i));
+                })
+                .setNegativeButton("Cerrar", null)
+                .show());
+        dlg[0] = new AlertDialog.Builder(getActivity())
+                .setTitle("🔍 Consultar cuenta")
+                .setView(caja)
+                .setNegativeButton("Cancelar", null)
+                .show();
+        escribir.requestFocus();
+    }
+
+    private void consultarCuentaF2(String cuenta) {
+        try {
+            Fragment fragment = new F3_2_VerItemTransaccion();
+            Bundle bundle = new Bundle();
+            bundle.putString("keyAccount", cuenta);
+            fragment.setArguments(bundle);
+            getActivity().getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.contenedor_fragments_f0_Xf, fragment)
+                    .addToBackStack("F3_2_desde_F2")
+                    .commit();
+            if (getDialog() != null) dismiss(); // abierto como diálogo desde F1
+        } catch (Exception e) {
+            Toast.makeText(getActivity(), "No se pudo abrir la consulta", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     public void _93_vercuentaConTransaccionesConSpinnerEnF2 () {
 
         try {
@@ -2629,7 +2715,10 @@ public class F2_Cuentas extends DialogFragment {
             // ⭐ (26-nov, Jorge): una sola línea corta, para que quepan Modificar/Eliminar en el 13T.
             cuentaConTransacciones_XTv.setText(a3_operacionesBD.soloSaldoInicialEnCero(cuentaSeleccionadaAqui)
                     ? "Solo saldo inicial en 0 · se puede borrar"
-                    : cuentaConTransacciones_Result_ArrayList.size() + " transacciones · no se puede borrar");
+                    : cuentaConTransacciones_Result_ArrayList.size() + " transacciones · saldo $ "
+                            + String.format(new java.util.Locale("es", "CO"), "%,d",
+                                    a3_operacionesBD.saldoCuenta(cuentaSeleccionadaAqui))
+                            + " · no se puede borrar"); // ⭐ (28-nov, Jorge) con saldo
             transacciones_XLL.setVisibility(View.VISIBLE);
         }
     }

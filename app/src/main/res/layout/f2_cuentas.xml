@@ -91,12 +91,16 @@
                         android:layout_height="match_parent"
                         android:background="@drawable/bg_opcion_accion"
                         android:spinnerMode="dialog" />
+                    <!-- ⭐ (28-nov, Jorge): el 🔍 ya no abre el spinner: en Modificar consulta la
+                         cuenta cargada; si no, pide "Escribir cuenta ▾" como en F1. -->
                     <TextView
+                        android:id="@+id/consultarCuentaF2_XTv"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
+                        android:background="@drawable/bg_opcion_accion"
                         android:gravity="center"
-                        android:clickable="false"
-                        android:focusable="false"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:text="🔍"
                         android:textColor="#1F3FA6"
                         android:textSize="22sp"
