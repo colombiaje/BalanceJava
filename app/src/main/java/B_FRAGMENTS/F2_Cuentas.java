@@ -1998,6 +1998,13 @@ public class F2_Cuentas extends DialogFragment {
                     .show();
             return;
         }
+        // ⭐ (28-nov, Jorge): con la consulta auxiliar abierta, ◀ ▶ la cierran (como el título
+        // "Modificar cuenta") y siguen recorriendo desde la cuenta que se estaba consultando.
+        if (consultaAbiertaDetras()) {
+            if (cuentaConsultaAuxiliar != null && enModificarConCuenta()
+                    && !cuentaConsultaAuxiliar.equals(cuentaSeleccionadaAqui)) cargarEnModificar(cuentaConsultaAuxiliar);
+            cerrarConsultaAuxiliar();
+        }
         ArrayList<String[]> filas = listaCuentasParaNavegar();
         if (filas.isEmpty()) return;
         int actual = indiceDeCuentaCargada(filas);
