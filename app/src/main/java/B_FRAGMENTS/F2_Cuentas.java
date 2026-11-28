@@ -1149,6 +1149,8 @@ public class F2_Cuentas extends DialogFragment {
             clickSave_XBt.setVisibility(View.GONE);
             clickUpdate_XBt.setVisibility(View.VISIBLE);
             clickDeleteXBt.setVisibility(View.VISIBLE);
+            // ⭐ (28-nov, Jorge): si hay una consulta auxiliar abierta, Modificar edita esa cuenta.
+            if (cuentaConsultaAuxiliar != null && consultaAbiertaDetras()) cargarEnModificar(cuentaConsultaAuxiliar);
 
         }
         catch (Exception e) {
@@ -2500,9 +2502,33 @@ public class F2_Cuentas extends DialogFragment {
         return l;
     }
 
+    /** ⭐ (28-nov) última cuenta abierta en la consulta auxiliar desde F2. */
+    public static String cuentaConsultaAuxiliar;
+
+    private boolean consultaAbiertaDetras() {
+        if (getActivity() == null) return false;
+        Fragment f = getActivity().getSupportFragmentManager().findFragmentById(R.id.contenedor_fragments_f0_Xf);
+        return f instanceof F3_2_VerItemTransaccion;
+    }
+
+    /** Carga en "Modificar cuenta" la cuenta dada (la de la consulta auxiliar). */
+    private void cargarEnModificar(String cuenta) {
+        ArrayList<String[]> filas = listaCuentasParaNavegar();
+        for (int i = 0; i < filas.size(); i++) {
+            if (cuenta.equals(filas.get(i)[1])) {
+                ocultarTeclado();
+                cargarCuentaParaNavegar(filas, i);
+                return;
+            }
+        }
+    }
+
     private void abrirConsultaF2() {
         if (getActivity() == null) return;
-        if (enModificarConCuenta()) {
+        // ⭐ (28-nov, Jorge): en Modificar, el 1.er toque abre la consulta de la cuenta cargada;
+        // con la consulta ya abierta, la 🔍 pide otra cuenta (Escribir cuenta ▾), como en F1.
+        if (enModificarConCuenta() && !(consultaAbiertaDetras()
+                && cuentaSeleccionadaAqui.equals(cuentaConsultaAuxiliar))) {
             consultarCuentaF2(cuentaSeleccionadaAqui);
             return;
         }
@@ -2545,6 +2571,9 @@ public class F2_Cuentas extends DialogFragment {
     }
 
     private void consultarCuentaF2(String cuenta) {
+        // ⭐ (28-nov, Jorge): en Modificar, la cuenta consultada queda también cargada para editar.
+        if (enModificarConCuenta() && !cuenta.equals(cuentaSeleccionadaAqui)) cargarEnModificar(cuenta);
+        cuentaConsultaAuxiliar = cuenta;
         try {
             Fragment fragment = new F3_2_VerItemTransaccion();
             Bundle bundle = new Bundle();
