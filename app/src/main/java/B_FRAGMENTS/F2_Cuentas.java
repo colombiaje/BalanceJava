@@ -2635,6 +2635,7 @@ public class F2_Cuentas extends DialogFragment {
             Fragment fragment = new F3_2_VerItemTransaccion();
             Bundle bundle = new Bundle();
             bundle.putString("keyAccount", cuenta);
+            bundle.putBoolean("embebidaEnF2", true); // ⭐ (28-nov) sin margen superior
             fragment.setArguments(bundle);
             View c = getView().findViewById(R.id.consultaAuxiliarF2_XFl);
             c.setVisibility(View.VISIBLE);

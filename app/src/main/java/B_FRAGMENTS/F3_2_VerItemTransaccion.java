@@ -251,6 +251,13 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
         }
 
         View inflarViews_View = inflater.inflate(R.layout.f3_2_and_f3_4_ver_item_transacciones, container, false);
+        // ⭐ (28-nov, Jorge): dentro de Cuentas (F2) no hace falta el margen superior de 135dp
+        // (pensado para dejar a la vista el encabezado de F1): la consulta sube y gana espacio.
+        if (getArguments() != null && getArguments().getBoolean("embebidaEnF2", false)
+                && inflarViews_View.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            ((ViewGroup.MarginLayoutParams) inflarViews_View.getLayoutParams()).topMargin =
+                    (int) (4 * getResources().getDisplayMetrics().density);
+        }
 
         calculadora_Fragment = new F6_Calculadora();
         calculadoraLibre_XBt = inflarViews_View.findViewById(R.id.calculadoraLibre_XBt);
