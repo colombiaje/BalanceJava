@@ -517,6 +517,18 @@ public class F2_Cuentas extends DialogFragment {
         copyCuentaABuscarXChb= inflarViews_View.findViewById(R.id.copyCuentaABuscarXChb);
         emulateAttributesAccount_XAct= inflarViews_View.findViewById(R.id.emulateAttributesAccount_XAct);
         titleModifyXTV= inflarViews_View.findViewById(R.id.titleModifyXTV);
+        // ⭐ (28-nov, Jorge): tocar el título "Modificar cuenta" (o su línea de datos) cierra la
+        // consulta auxiliar que esté abierta y deja a la vista Modificar con esa cuenta.
+        View.OnClickListener cerrarConsulta = v -> {
+            if (consultaAbiertaDetras()) {
+                if (cuentaConsultaAuxiliar != null && enModificarConCuenta()
+                        && !cuentaConsultaAuxiliar.equals(cuentaSeleccionadaAqui)) cargarEnModificar(cuentaConsultaAuxiliar);
+                cerrarConsultaAuxiliar();
+            }
+        };
+        titleModifyXTV.setOnClickListener(cerrarConsulta);
+        View infoNav = inflarViews_View.findViewById(R.id.infoCuentaNavegacion_XTv);
+        if (infoNav != null) infoNav.setOnClickListener(cerrarConsulta);
         navegacionCuentas_XLL = inflarViews_View.findViewById(R.id.navegacionCuentas_XLL);
         cuentaAnterior_XBt = inflarViews_View.findViewById(R.id.cuentaAnterior_XBt);
         cuentaSiguiente_XBt = inflarViews_View.findViewById(R.id.cuentaSiguiente_XBt);
@@ -2519,8 +2531,13 @@ public class F2_Cuentas extends DialogFragment {
     private void cerrarConsultaAuxiliar() {
         try {
             androidx.fragment.app.FragmentManager fm = getActivity().getSupportFragmentManager();
-            if (fm.getBackStackEntryCount() > 0 && consultaAbiertaDetras()) {
-                fm.popBackStack("F3_2_desde_F2", androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE);
+            Fragment f = fm.findFragmentById(R.id.contenedor_fragments_f0_Xf);
+            if (!(f instanceof F3_2_VerItemTransaccion)) return;
+            int n = fm.getBackStackEntryCount();
+            if (n > 0 && "F3_2_desde_F2".equals(fm.getBackStackEntryAt(n - 1).getName())) {
+                fm.popBackStack();
+            } else {
+                fm.beginTransaction().remove(f).commit();
             }
         } catch (Exception ignorada) { }
     }
