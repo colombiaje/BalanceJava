@@ -194,13 +194,21 @@ public final class A40_InformeInventario {
         vistaActual.setGravity(Gravity.CENTER);
         vistaActual.setPadding(0, (int) (4 * d), 0, 0);
         raiz.addView(vistaActual);
-        Button alternar = boton(ctx, "⇄ Ver por artículo");
+        // ⭐ (28-nov, Jorge): selector de dos botones — el MARCADO es la vista actual (antes un solo
+        // botón decía la vista a la que se cambiaba y se leía como la vista actual).
+        Button verCuenta = boton(ctx, "Por cuenta");
+        Button verArticulo = boton(ctx, "Por artículo");
         Button pdf = boton(ctx, "PDF");
         Button excel = boton(ctx, "Excel");
-        barra.addView(alternar);
-        barra.addView(pdf);
-        barra.addView(excel);
+        barra.addView(verCuenta);
+        barra.addView(verArticulo);
         raiz.addView(barra);
+        LinearLayout barra2 = new LinearLayout(ctx);
+        barra2.setOrientation(LinearLayout.HORIZONTAL);
+        barra2.setGravity(Gravity.CENTER);
+        barra2.addView(pdf);
+        barra2.addView(excel);
+        raiz.addView(barra2);
 
         TableLayout tabla = new TableLayout(ctx);
         tabla.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
@@ -238,12 +246,18 @@ public final class A40_InformeInventario {
                 }
                 tabla.addView(r);
             }
-            alternar.setText(porArticulo[0] ? "⇄ Ver por cuenta" : "⇄ Ver por artículo");
-            vistaActual.setText("Vista: " + (porArticulo[0] ? "POR ARTÍCULO" : "POR CUENTA")
-                    + " · PDF y Excel salen de esta vista");
+            marcar(verCuenta, !porArticulo[0]);
+            marcar(verArticulo, porArticulo[0]);
+            pdf.setText("PDF " + (porArticulo[0] ? "por artículo" : "por cuenta"));
+            excel.setText("Excel " + (porArticulo[0] ? "por artículo" : "por cuenta"));
+            vistaActual.setText("Vista: " + (porArticulo[0] ? "POR ARTÍCULO" : "POR CUENTA"));
         };
-        alternar.setOnClickListener(x -> {
-            porArticulo[0] = !porArticulo[0];
+        verCuenta.setOnClickListener(x -> {
+            porArticulo[0] = false;
+            pintar.run();
+        });
+        verArticulo.setOnClickListener(x -> {
+            porArticulo[0] = true;
             pintar.run();
         });
         // ⭐ (28-nov, Jorge): se exporta la vista que se está viendo.
@@ -272,6 +286,21 @@ public final class A40_InformeInventario {
             return porArticulo ? porArticulo(filas) : porCuenta(db, filas);
         } finally {
             db.close();
+        }
+    }
+
+    /** Botón del selector: marcado = verde con ✓; no marcado = gris claro. */
+    private static void marcar(Button b, boolean activo) {
+        String t = b.getText().toString().replace("✓ ", "");
+        b.setText(activo ? "✓ " + t : t);
+        if (activo) {
+            b.setBackgroundResource(com.jj.appbalancev31.R.drawable.bg_opcion_accion);
+            b.setTextColor(Color.BLACK);
+            b.setTypeface(Typeface.DEFAULT_BOLD);
+        } else {
+            b.setBackgroundColor(Color.parseColor("#E0E0E0"));
+            b.setTextColor(Color.parseColor("#757575"));
+            b.setTypeface(Typeface.DEFAULT);
         }
     }
 
