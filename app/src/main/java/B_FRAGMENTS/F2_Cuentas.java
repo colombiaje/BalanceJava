@@ -1001,11 +1001,7 @@ public class F2_Cuentas extends DialogFragment {
     }
 
     private void setCheckBoxListeners() {
-        CompoundButton.OnCheckedChangeListener listener = (buttonView, isChecked) -> {
-            if (isChecked) {
-                handleCheckBoxSelection((CheckBox) buttonView);
-            }
-        };
+        // ⭐ (28-nov): se usa el listener de la clase (también atiende el re-toque de la pestaña activa).
 
         seeNewXChB.setOnCheckedChangeListener(listener);
         seeModifyXChB.setOnCheckedChangeListener(listener);
@@ -1056,8 +1052,24 @@ public class F2_Cuentas extends DialogFragment {
         if (isChecked) {
             // Manejar la selección del CheckBox actual
             handleCheckBoxSelection((CheckBox) buttonView);
+        } else if (buttonView == lastCheckedBox) {
+            // ⭐ (28-nov, Jorge): volver a tocar la pestaña activa (p. ej. ✎ estando en Modificar)
+            // la desmarcaba sin cambiar la pantalla: ◀ ▶ y las búsquedas de Modificar dejaban de
+            // responder. Ahora la pestaña sigue marcada y, en Modificar, cierra la consulta auxiliar.
+            retocarPestanaActiva((CheckBox) buttonView);
         }
     };
+
+    private void retocarPestanaActiva(CheckBox activa) {
+        activa.setOnCheckedChangeListener(null);
+        activa.setChecked(true);
+        activa.setOnCheckedChangeListener(listener);
+        if (activa == seeModifyXChB && consultaAbiertaDetras()) {
+            if (cuentaConsultaAuxiliar != null && enModificarConCuenta()
+                    && !cuentaConsultaAuxiliar.equals(cuentaSeleccionadaAqui)) cargarEnModificar(cuentaConsultaAuxiliar);
+            cerrarConsultaAuxiliar();
+        }
+    }
 
     private void handleCheckBoxSelection(CheckBox selectedCheckBox) {
         if (lastCheckedBox == null) {
