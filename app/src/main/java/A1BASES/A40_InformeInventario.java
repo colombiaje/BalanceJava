@@ -309,9 +309,15 @@ public final class A40_InformeInventario {
         b.setText(texto);
         b.setAllCaps(false);
         b.setBackgroundResource(com.jj.appbalancev31.R.drawable.bg_opcion_accion);
+        // ⭐ (28-nov, Jorge): botones más bajos (36 dp en vez de los 48 dp de Android).
+        float d = ctx.getResources().getDisplayMetrics().density;
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setTextSize(14);
+        b.setPadding((int) (12 * d), 0, (int) (12 * d), 0);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        p.setMargins(8, 4, 8, 4);
+                LinearLayout.LayoutParams.WRAP_CONTENT, (int) (36 * d));
+        p.setMargins(8, 3, 8, 3);
         b.setLayoutParams(p);
         return b;
     }
