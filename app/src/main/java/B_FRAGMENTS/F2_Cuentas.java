@@ -1150,7 +1150,11 @@ public class F2_Cuentas extends DialogFragment {
             clickUpdate_XBt.setVisibility(View.VISIBLE);
             clickDeleteXBt.setVisibility(View.VISIBLE);
             // ⭐ (28-nov, Jorge): si hay una consulta auxiliar abierta, Modificar edita esa cuenta.
-            if (cuentaConsultaAuxiliar != null && consultaAbiertaDetras()) cargarEnModificar(cuentaConsultaAuxiliar);
+            // Y la consulta auxiliar se cierra sola, para que quede a la vista Modificar.
+            if (cuentaConsultaAuxiliar != null && consultaAbiertaDetras()) {
+                cargarEnModificar(cuentaConsultaAuxiliar);
+                cerrarConsultaAuxiliar();
+            }
 
         }
         catch (Exception e) {
@@ -2511,6 +2515,16 @@ public class F2_Cuentas extends DialogFragment {
         return f instanceof F3_2_VerItemTransaccion;
     }
 
+    /** ⭐ (28-nov, Jorge): cierra la consulta auxiliar (al tocar ✎ Modificar). */
+    private void cerrarConsultaAuxiliar() {
+        try {
+            androidx.fragment.app.FragmentManager fm = getActivity().getSupportFragmentManager();
+            if (fm.getBackStackEntryCount() > 0 && consultaAbiertaDetras()) {
+                fm.popBackStack("F3_2_desde_F2", androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE);
+            }
+        } catch (Exception ignorada) { }
+    }
+
     /** Carga en "Modificar cuenta" la cuenta dada (la de la consulta auxiliar). */
     private void cargarEnModificar(String cuenta) {
         ArrayList<String[]> filas = listaCuentasParaNavegar();
@@ -2579,10 +2593,12 @@ public class F2_Cuentas extends DialogFragment {
             Bundle bundle = new Bundle();
             bundle.putString("keyAccount", cuenta);
             fragment.setArguments(bundle);
-            getActivity().getSupportFragmentManager().beginTransaction()
-                    .replace(R.id.contenedor_fragments_f0_Xf, fragment)
-                    .addToBackStack("F3_2_desde_F2")
-                    .commit();
+            // ⭐ (28-nov) una sola entrada de "atrás" para la consulta auxiliar: si ya hay una
+            // abierta, la nueva la reemplaza sin apilar otra.
+            androidx.fragment.app.FragmentTransaction tx = getActivity().getSupportFragmentManager()
+                    .beginTransaction().replace(R.id.contenedor_fragments_f0_Xf, fragment);
+            if (!consultaAbiertaDetras()) tx.addToBackStack("F3_2_desde_F2");
+            tx.commit();
             if (getDialog() != null) dismiss(); // abierto como diálogo desde F1
         } catch (Exception e) {
             Toast.makeText(getActivity(), "No se pudo abrir la consulta", Toast.LENGTH_SHORT).show();
