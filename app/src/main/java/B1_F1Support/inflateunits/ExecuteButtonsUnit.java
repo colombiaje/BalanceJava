@@ -113,6 +113,9 @@ public class ExecuteButtonsUnit {
 
     /** Guardado del documento según el área (antes iba dentro del listener de Guardar). */
     private void guardarDocumento(int selectedId) {
+        // ⭐ (29-nov, fase 2) foto de los saldos conciliados para avisar si el guardado los cambia
+        java.util.Map<Long, long[]> conciliadosAntes =
+                A1BASES.A41_Conciliacion.fotoSaldosConciliados(f1.getActivity());
         try {
                 // ⭐ CAMBIO — v12 tanda 3 (segundo fix, 29-sep): guardadoExitoso rastrea si el
                 // documento realmente se guardó, para no llamar a
@@ -160,8 +163,8 @@ public class ExecuteButtonsUnit {
                 }
                 if (guardadoExitoso) {
                     f1.realizarOperacionesPostSeleccion(selectedId);
-                    // ⭐ (29-nov) si se vino de una conciliación, volver a ella
-                    A1BASES.A41_Conciliacion.alTerminarDocumentoEnF1(f1.getActivity());
+                    // ⭐ (29-nov) alarma de saldo conciliado y regreso a la conciliación
+                    A1BASES.A41_Conciliacion.despuesDeGuardarEnF1(f1.getActivity(), conciliadosAntes);
                 }
 
             } catch (Exception e) {

@@ -638,7 +638,86 @@ public final class A41_Conciliacion {
         volverCuenta = e.cuenta;
     }
 
-    /** Llamar al terminar de guardar o eliminar un documento en F1. */
+    // ─────────────────────────────────────────────
+    //  ⭐ (29-nov, Jorge, fase 2) Alarma: un documento cambió un saldo ya conciliado.
+    //  Se toma una foto de los libros de cada cuenta conciliada a su fecha de cuadre justo antes
+    //  de guardar o eliminar, y se compara después. Solo avisa si el saldo cambió de verdad
+    //  (cambiar una descripción o un documento posterior al cuadre no avisa).
+    // ─────────────────────────────────────────────
+
+    /** Antes de guardar o eliminar: cuenta_id → {fecha del cuadre, libros a esa fecha}. */
+    public static java.util.Map<Long, long[]> fotoSaldosConciliados(Context ctx) {
+        java.util.Map<Long, long[]> foto = new java.util.HashMap<>();
+        if (ctx == null) return foto;
+        try {
+            SQLiteDatabase db = abrir(ctx);
+            List<long[]> filas = new ArrayList<>();
+            try (Cursor c = db.rawQuery("SELECT cuenta_id, fecha_ultima FROM " + T
+                    + " WHERE fecha_ultima IS NOT NULL", null)) {
+                while (c.moveToNext()) filas.add(new long[]{c.getLong(0), c.getLong(1)});
+            }
+            for (long[] f : filas) {
+                foto.put(f[0], new long[]{f[1], libros(db, f[0], (int) f[1])});
+            }
+        } catch (Exception ignored) { }
+        return foto;
+    }
+
+    /**
+     * Después de guardar o eliminar con éxito: avisa si cambió un saldo conciliado y, si se
+     * vino de una conciliación, vuelve a ella (después del aviso, si lo hay).
+     */
+    public static void despuesDeGuardarEnF1(android.app.Activity act, java.util.Map<Long, long[]> antes) {
+        if (act == null) return;
+        StringBuilder msg = new StringBuilder();
+        long primera = -1;
+        String primeraNombre = null;
+        try {
+            SQLiteDatabase db = abrir(act);
+            if (antes != null) {
+                for (java.util.Map.Entry<Long, long[]> en : antes.entrySet()) {
+                    long id = en.getKey();
+                    int fecha = (int) en.getValue()[0];
+                    long ahora = libros(db, id, fecha);
+                    if (ahora == en.getValue()[1]) continue;
+                    String nombre = nombreCuenta(db, id);
+                    if (primera < 0) {
+                        primera = id;
+                        primeraNombre = nombre;
+                    }
+                    msg.append("\n• ").append(nombre).append(" (conciliada al ").append(fecha(fecha))
+                            .append("): libros a esa fecha pasan de $ ").append(en.getValue()[1])
+                            .append(" a $ ").append(ahora).append(".");
+                }
+            }
+        } catch (Exception ignored) { }
+        if (msg.length() == 0) {
+            alTerminarDocumentoEnF1(act);
+            return;
+        }
+        final long idIr = primera;
+        final String nombreIr = primeraNombre;
+        final boolean hayRegreso = volverCuentaId != null;
+        AlertDialog.Builder b = new AlertDialog.Builder(act)
+                .setTitle("⚠ Cambió un saldo ya conciliado")
+                .setMessage("Este documento modificó un saldo que ya cuadraba:" + msg
+                        + "\n\nSi fue un error, corrige el documento; si es correcto, vuelve a conciliar la cuenta.")
+                .setCancelable(false)
+                .setPositiveButton(hayRegreso ? "Volver a conciliar" : "Entendido",
+                        (d, w) -> alTerminarDocumentoEnF1(act));
+        if (!hayRegreso) {
+            b.setNeutralButton("⚖ Ir a conciliar", (d, w) -> conciliar(act, idIr, nombreIr, null));
+        }
+        b.show();
+    }
+
+    private static String nombreCuenta(SQLiteDatabase db, long id) {
+        try (Cursor c = db.rawQuery("SELECT Cuenta FROM cuentas WHERE cuenta_id = ?", new String[]{String.valueOf(id)})) {
+            return c.moveToFirst() ? c.getString(0) : ("cuenta " + id);
+        }
+    }
+
+    /** Si se vino de una conciliación, vuelve a ella. */
     public static void alTerminarDocumentoEnF1(android.app.Activity act) {
         if (act == null || volverCuentaId == null) return;
         final long id = volverCuentaId;

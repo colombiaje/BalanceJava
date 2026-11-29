@@ -184,6 +184,8 @@ public class UpdateDeleteUnit {
                     .setMessage("¿Está seguro de eliminar el documento " + docAEliminar + "?")
                     .setCancelable(false)
                     .setPositiveButton("Sí", (dialog, id) -> {
+                        java.util.Map<Long, long[]> conciliadosAntes = // ⭐ (29-nov, fase 2)
+                                A1BASES.A41_Conciliacion.fotoSaldosConciliados(f1.getActivity());
                         f1.a2operacionesBD = new A1BASES.A1_2_OperacionesBD(f1.getActivity());
                         f1.a2operacionesBD.eliminarTransacciones(docAEliminar);
                         // ⭐ NUEVO — fix (28-sep): este botón borraba de la BD pero nunca
@@ -198,8 +200,8 @@ public class UpdateDeleteUnit {
                         f1.dynamicQueryByDocumentinUpdate();
                         Toast.makeText(f1.getActivity(),
                                 "Documento eliminado", Toast.LENGTH_SHORT).show();
-                        // ⭐ (29-nov) si se vino de una conciliación, volver a ella
-                        A1BASES.A41_Conciliacion.alTerminarDocumentoEnF1(f1.getActivity());
+                        // ⭐ (29-nov) alarma de saldo conciliado y regreso a la conciliación
+                        A1BASES.A41_Conciliacion.despuesDeGuardarEnF1(f1.getActivity(), conciliadosAntes);
                     })
                     .setNegativeButton("No", null)
                     .show();
