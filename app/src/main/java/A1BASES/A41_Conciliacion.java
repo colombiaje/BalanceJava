@@ -505,7 +505,9 @@ public final class A41_Conciliacion {
         acciones1.addView(conciliada);
         raiz.addView(acciones1);
         LinearLayout acciones2 = new LinearLayout(ctx);
-        Button conDiferencia = boton(ctx, "✔ Con diferencia");
+        // ⭐ (29-nov, Jorge) Si cuadra se concilia sola; el único botón es la decisión de dejarla
+        // descuadrada por causas externas. "✔ Conciliada" ya no se muestra.
+        Button conDiferencia = boton(ctx, "¿Queda descuadrada por causas externas?");
         Button verLineasBt = boton(ctx, "☰ Ver líneas");
         Button volver = boton(ctx, "◀ Cuentas");
         acciones2.addView(conDiferencia);
@@ -524,7 +526,31 @@ public final class A41_Conciliacion {
         // solo se ven si se pide con ☰ Ver líneas. Con diferencia se ve todo.
         final boolean[] verLineas = {false};
         final long[] calc = new long[3]; // banco con signo (miles), libros, diferencia
+        // ⭐ (29-nov, Jorge) Conciliación automática: si cuadra (diferencia 0 o ±1 de redondeo) y el
+        // dato se queda quieto 1,5 s (para no cerrar con cifras a medio escribir), se cierra sola.
+        final Runnable[] auto = new Runnable[1];
+        auto[0] = () -> {
+            if (!dialogo.isShowing() || e.cerrada) return;
+            long dif = calc[1] - calc[0];
+            try {
+                e.cerrada = true;
+                cerrarVerificado(db, e, calc[0], calc[1]);
+                avisoAlAbrir = "✓ Conciliada automáticamente al " + fecha(e.corte)
+                        + (dif != 0 ? " (redondeo $ " + dif + ")" : "");
+                dialogo.dismiss();
+                conciliar(ctx, e.cuentaId, e.cuenta, acciones);
+            } catch (Exception ex) {
+                e.cerrada = false;
+                android.util.Log.e("A41_Conciliacion", "No se pudo conciliar automáticamente", ex);
+                new AlertDialog.Builder(ctx)
+                        .setTitle("✗ La conciliación NO quedó guardada")
+                        .setMessage(e.cuenta + "\n\nDetalle: " + ex.getMessage())
+                        .setPositiveButton("Entendido", null)
+                        .show();
+            }
+        };
         recalcular[0] = () -> {
+            raiz.removeCallbacks(auto[0]);
             long lib = libros(db, e.cuentaId, e.corte);
             Long bancoMiles = e.bancoPesos == null ? null : e.signo * aMiles(e.bancoPesos);
             if (e.fechaUltima == null) {
@@ -554,10 +580,10 @@ public final class A41_Conciliacion {
             } else {
                 long dif = lib - bancoMiles;
                 if (dif == 0) {
-                    estadoTv.setText("✓ Cuadra");
+                    estadoTv.setText("✓ Cuadra · se concilia sola…");
                     estadoTv.setTextColor(Color.parseColor("#2E7D32"));
                 } else if (Math.abs(dif) <= TOLERANCIA) {
-                    estadoTv.setText("≈ Cuadra (redondeo): diferencia $ " + dif);
+                    estadoTv.setText("≈ Cuadra (redondeo $ " + dif + ") · se concilia sola…");
                     estadoTv.setTextColor(Color.parseColor("#2E7D32"));
                 } else {
                     estadoTv.setText("⚠ Diferencia $ " + dif + "  (libros − banco)");
@@ -579,17 +605,15 @@ public final class A41_Conciliacion {
             }
             marcasTv.setText("✓ " + n + "/" + datos.size() + " · $ " + conMarca + "   ·   Sin ✓ $ " + sinMarca);
             boolean listo = corteValido && bancoMiles != null;
-            conciliada.setEnabled(listo && Math.abs(lib - bancoMiles) <= TOLERANCIA);
-            conDiferencia.setEnabled(listo && Math.abs(lib - bancoMiles) > TOLERANCIA);
-            conciliada.setAlpha(conciliada.isEnabled() ? 1f : 0.4f);
-            conDiferencia.setAlpha(conDiferencia.isEnabled() ? 1f : 0.4f);
+            conciliada.setVisibility(View.GONE);
             boolean cuadra = listo && Math.abs(lib - bancoMiles) <= TOLERANCIA;
+            if (cuadra && !e.cerrada) raiz.postDelayed(auto[0], 1500);
             boolean todo = !cuadra || verLineas[0];
             int vis = todo ? View.VISIBLE : View.GONE;
             lista.setVisibility(vis);
             marcasTv.setVisibility(vis);
             registrar.setVisibility(vis);
-            conDiferencia.setVisibility(cuadra ? View.GONE : View.VISIBLE);
+            conDiferencia.setVisibility(listo && !cuadra ? View.VISIBLE : View.GONE);
             verLineasBt.setVisibility(cuadra ? View.VISIBLE : View.GONE);
             verLineasBt.setText(verLineas[0] ? "☰ Ocultar líneas" : "☰ Ver líneas");
         };
@@ -650,6 +674,11 @@ public final class A41_Conciliacion {
 
         // ⭐ Si se abre una cuenta por primera vez, la fila nace al escribir algo (guardarEnCurso).
         recargar.run();
+        if (avisoAlAbrir != null) {
+            estadoTv.setText(avisoAlAbrir);
+            estadoTv.setTextColor(Color.parseColor("#2E7D32"));
+            avisoAlAbrir = null;
+        }
         dialogo.show();
     }
 
@@ -657,14 +686,15 @@ public final class A41_Conciliacion {
                                         AlertDialog dialogo, Acciones acciones) {
         long banco = calc[0], libros = calc[1], dif = calc[2];
         String msg = "Corte " + fecha(e.corte) + "\nLibros $ " + libros + " · Banco $ " + banco
-                + (dif != 0 ? "\nDiferencia $ " + dif + (conDiferencia ? " (se acepta por causa externa)" : " (redondeo)") : "")
-                + "\n\nLos ✓ de esta conciliación se borran y la próxima empieza después del "
-                + fecha(e.corte) + ".";
+                + "\nDiferencia $ " + dif
+                + "\n\nLa cuenta queda conciliada con esta diferencia aceptada por causas externas."
+                + " Los ✓ se borran. Cuando quieras la vuelves a conciliar y la lista de cuentas"
+                + " muestra su estado.";
         new AlertDialog.Builder(ctx)
-                .setTitle(conDiferencia ? "✔ Conciliar con diferencia" : "✔ Conciliada")
+                .setTitle("¿Queda descuadrada por causas externas?")
                 .setMessage(msg)
                 .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Confirmar", (dd, w) -> {
+                .setPositiveButton("Sí, queda así", (dd, w) -> {
                     try {
                         e.cerrada = true; // desde aquí nada vuelve a escribir "en curso"
                         cerrarVerificado(db, e, banco, libros);
@@ -694,6 +724,9 @@ public final class A41_Conciliacion {
     //  La marca es de la sesión (static): si la app se cierra, se pierde, y lo escrito en la
     //  conciliación sigue guardado en la BD (en curso).
     // ─────────────────────────────────────────────
+
+    /** Mensaje para la próxima apertura de una cuenta (tras la conciliación automática). */
+    private static String avisoAlAbrir;
 
     private static Long volverCuentaId;
     private static String volverCuenta;
