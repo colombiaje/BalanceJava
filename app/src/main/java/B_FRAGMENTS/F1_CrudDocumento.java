@@ -2696,6 +2696,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
     @Override
     public void onPause() {
         super.onPause();
+        A1BASES.A41_Conciliacion.ocultarBotonVolver(getActivity()); // ⭐ (29-nov) solo se ve sobre F1
 
         // Instancia recién creada por la navegación desde F3_2 que aún no procesó el documento
         // recibido: su pantalla está en blanco solo porque todavía no se cargó. Si continuara,
@@ -2805,6 +2806,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
         actualizarBadgeAuditoria();
         actualizarBadgeCache();
         reabrirConsultaSiQuedoAbierta();
+        A1BASES.A41_Conciliacion.actualizarBotonVolver(getActivity()); // ⭐ (29-nov) ⚖ Volver a conciliar
     }
 
     // ⭐ NUEVO (11-nov, Jorge): si el usuario tenía abierta la consulta de una cuenta (F3_2) y se

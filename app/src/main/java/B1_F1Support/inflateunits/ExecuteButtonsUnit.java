@@ -160,6 +160,8 @@ public class ExecuteButtonsUnit {
                 }
                 if (guardadoExitoso) {
                     f1.realizarOperacionesPostSeleccion(selectedId);
+                    // ⭐ (29-nov) si se vino de una conciliación, volver a ella
+                    A1BASES.A41_Conciliacion.alTerminarDocumentoEnF1(f1.getActivity());
                 }
 
             } catch (Exception e) {

@@ -959,7 +959,7 @@ public class F2_Cuentas extends DialogFragment {
         if (fusionar_XBt != null) fusionar_XBt.setOnClickListener(v -> mostrarFusionCuentas());
         View conciliar_XBt = inflarViews_View.findViewById(R.id.conciliarCuentas_XBt);
         if (conciliar_XBt != null) conciliar_XBt.setOnClickListener(v -> {
-            if (getActivity() != null) A1BASES.A41_Conciliacion.mostrar(getActivity(), accionesConciliacion());
+            if (getActivity() != null) A1BASES.A41_Conciliacion.mostrar(getActivity(), null); // null: A41 navega por sí misma (desde F1 o F2)
         });
 
         return inflarViews_View;
@@ -2875,44 +2875,6 @@ public class F2_Cuentas extends DialogFragment {
     //f2
 
     // ─────────────────────────────────────────────
-    // ⭐ NUEVO (29-nov, Jorge): ⚖ Conciliación (A41). Abrir un documento o registrar uno nuevo
-    // va a F1 por el NavController, igual que la consulta F3_2 (abrirFragmentoConDocumento). Si
-    // Cuentas está abierta como diálogo sobre F1, primero se cierra.
-    // ─────────────────────────────────────────────
-    private A1BASES.A41_Conciliacion.Acciones accionesConciliacion() {
-        return new A1BASES.A41_Conciliacion.Acciones() {
-            @Override
-            public void abrirDocumento(String documento) {
-                Bundle bundle = new Bundle();
-                bundle.putString("keyDocumentNumber", documento);
-                bundle.putBoolean("fromVerItemTransaccion", true);
-                irAF1(bundle);
-            }
-
-            @Override
-            public void nuevoDocumento() {
-                if (getDialog() != null) { // abierta sobre F1: basta cerrarla
-                    dismiss();
-                    return;
-                }
-                irAF1(null);
-            }
-        };
-    }
-
-    private void irAF1(Bundle bundle) {
-        if (getActivity() == null) return;
-        try {
-            androidx.fragment.app.FragmentActivity act = getActivity();
-            F1_CrudDocumento.consultaAbiertaEnSesion = null; // como F3_2: no reabrir una consulta vieja
-            if (getDialog() != null) dismiss();
-            androidx.navigation.Navigation.findNavController(act, R.id.contenedor_fragments_f0_Xf)
-                    .navigate(R.id.navf1, bundle);
-        } catch (Exception e) {
-            Toast.makeText(getActivity(), "No se pudo abrir el documento", Toast.LENGTH_SHORT).show();
-        }
-    }
-
     // ⭐ NUEVO (26-nov, Jorge): ⇄ Fusionar cuentas. Elegir origen (desaparece) y destino (queda)
     // → revisión sin tocar nada → respaldo completo → fusión en una transacción con cotejo
     // (A39_FusionCuentas) → respaldo "después" → resultado. Decisiones a–d en A39.

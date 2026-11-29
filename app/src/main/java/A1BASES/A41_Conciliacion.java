@@ -342,7 +342,12 @@ public final class A41_Conciliacion {
     //  Pantalla 2: conciliar una cuenta
     // ─────────────────────────────────────────────
 
-    public static void conciliar(Context ctx, long cuentaId, String cuenta, Acciones acciones) {
+    public static void conciliar(Context ctx, long cuentaId, String cuenta, Acciones accionesDadas) {
+        final Acciones acciones = accionesDadas != null ? accionesDadas : accionesPorDefecto(ctx);
+        // Volvimos a la conciliación: ya no hace falta el botón de regreso en F1.
+        volverCuentaId = null;
+        volverCuenta = null;
+        if (ctx instanceof android.app.Activity) ocultarBotonVolver((android.app.Activity) ctx);
         final SQLiteDatabase db = abrir(ctx);
         final Estado e = leerEstado(db, cuentaId, cuenta);
         float d = ctx.getResources().getDisplayMetrics().density;
@@ -384,6 +389,7 @@ public final class A41_Conciliacion {
         raiz.addView(marcasTv);
 
         final List<Linea> datos = new ArrayList<>();
+        final AlertDialog[] dialogoAbierto = new AlertDialog[1];
         final Runnable[] recalcular = new Runnable[1];
         BaseAdapter adaptador = new BaseAdapter() {
             @Override public int getCount() { return datos.size(); }
@@ -422,7 +428,9 @@ public final class A41_Conciliacion {
                         Toast.makeText(ctx, "Saldo inicial (doc 0): no se modifica desde aquí.", Toast.LENGTH_LONG).show();
                         return;
                     }
-                    if (acciones != null) acciones.abrirDocumento(li.documento);
+                    marcarSalida(e);
+                    dialogoAbierto[0].dismiss();
+                    acciones.abrirDocumento(li.documento);
                 });
                 return fila;
             }
@@ -440,8 +448,10 @@ public final class A41_Conciliacion {
         raiz.addView(acciones1);
         LinearLayout acciones2 = new LinearLayout(ctx);
         Button conDiferencia = boton(ctx, "✔ Con diferencia");
+        Button verLineasBt = boton(ctx, "☰ Ver líneas");
         Button volver = boton(ctx, "◀ Cuentas");
         acciones2.addView(conDiferencia);
+        acciones2.addView(verLineasBt);
         acciones2.addView(volver);
         raiz.addView(acciones2);
 
@@ -450,7 +460,11 @@ public final class A41_Conciliacion {
                 .setView(raiz)
                 .setNegativeButton("Cerrar", null)
                 .create();
+        dialogoAbierto[0] = dialogo;
 
+        // ⭐ (29-nov, Jorge) Si cuadra, la pantalla queda compacta: la lista, los ✓ y ＋ Registrar
+        // solo se ven si se pide con ☰ Ver líneas. Con diferencia se ve todo.
+        final boolean[] verLineas = {false};
         final long[] calc = new long[3]; // banco con signo (miles), libros, diferencia
         recalcular[0] = () -> {
             long lib = libros(db, e.cuentaId, e.corte);
@@ -511,6 +525,15 @@ public final class A41_Conciliacion {
             conDiferencia.setEnabled(listo && Math.abs(lib - bancoMiles) > TOLERANCIA);
             conciliada.setAlpha(conciliada.isEnabled() ? 1f : 0.4f);
             conDiferencia.setAlpha(conDiferencia.isEnabled() ? 1f : 0.4f);
+            boolean cuadra = listo && Math.abs(lib - bancoMiles) <= TOLERANCIA;
+            boolean todo = !cuadra || verLineas[0];
+            int vis = todo ? View.VISIBLE : View.GONE;
+            lista.setVisibility(vis);
+            marcasTv.setVisibility(vis);
+            registrar.setVisibility(vis);
+            conDiferencia.setVisibility(cuadra ? View.GONE : View.VISIBLE);
+            verLineasBt.setVisibility(cuadra ? View.VISIBLE : View.GONE);
+            verLineasBt.setText(verLineas[0] ? "☰ Ocultar líneas" : "☰ Ver líneas");
         };
         Runnable recargar = () -> {
             datos.clear();
@@ -550,10 +573,15 @@ public final class A41_Conciliacion {
         });
         registrar.setOnClickListener(x -> {
             guardarEnCurso(db, e);
+            marcarSalida(e);
             dialogo.dismiss();
-            if (acciones != null) acciones.nuevoDocumento();
-            Toast.makeText(ctx, "Registra el documento y vuelve a ⚖ en Cuentas: lo escrito queda guardado.",
+            acciones.nuevoDocumento();
+            Toast.makeText(ctx, "Al guardar el documento vuelves a la conciliación (o con ⚖ Volver).",
                     Toast.LENGTH_LONG).show();
+        });
+        verLineasBt.setOnClickListener(x -> {
+            verLineas[0] = !verLineas[0];
+            recalcular[0].run();
         });
         volver.setOnClickListener(x -> {
             dialogo.dismiss();
@@ -589,6 +617,174 @@ public final class A41_Conciliacion {
                     }
                 })
                 .show();
+    }
+
+    // ─────────────────────────────────────────────
+    //  ⭐ (29-nov, Jorge, opción C) No perder el hilo al ir a F1:
+    //   - al salir a F1 (abrir o registrar un documento) queda una marca de la cuenta;
+    //   - B: al guardar o eliminar un documento en F1, la conciliación se reabre sola;
+    //   - A: mientras tanto F1 muestra un botón fijo "⚖ Volver a conciliar" (respaldo si se
+    //     cancela o se desvía). Mantenerlo presionado lo descarta.
+    //  La marca es de la sesión (static): si la app se cierra, se pierde, y lo escrito en la
+    //  conciliación sigue guardado en la BD (en curso).
+    // ─────────────────────────────────────────────
+
+    private static Long volverCuentaId;
+    private static String volverCuenta;
+    private static final String TAG_BOTON = "A41_volver_conciliar";
+
+    private static void marcarSalida(Estado e) {
+        volverCuentaId = e.cuentaId;
+        volverCuenta = e.cuenta;
+    }
+
+    /** Llamar al terminar de guardar o eliminar un documento en F1. */
+    public static void alTerminarDocumentoEnF1(android.app.Activity act) {
+        if (act == null || volverCuentaId == null) return;
+        final long id = volverCuentaId;
+        final String nombre = volverCuenta;
+        View raiz = act.findViewById(android.R.id.content);
+        if (raiz == null) return;
+        raiz.postDelayed(() -> {
+            if (act.isFinishing() || volverCuentaId == null || volverCuentaId != id) return;
+            conciliar(act, id, nombre, null);
+        }, 700);
+    }
+
+    /** F1.onResume: muestra el botón de regreso si hay una conciliación pendiente. */
+    public static void actualizarBotonVolver(android.app.Activity act) {
+        if (act == null) return;
+        ViewGroup content = act.findViewById(android.R.id.content);
+        if (content == null) return;
+        View viejo = content.findViewWithTag(TAG_BOTON);
+        if (volverCuentaId == null) {
+            if (viejo != null) content.removeView(viejo);
+            return;
+        }
+        if (viejo != null) content.removeView(viejo);
+        float d = act.getResources().getDisplayMetrics().density;
+        TextView b = new TextView(act);
+        b.setTag(TAG_BOTON);
+        b.setText("⚖ Volver a conciliar: " + volverCuenta);
+        b.setTextSize(14);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextColor(Color.BLACK);
+        b.setBackgroundResource(com.jj.appbalancev31.R.drawable.bg_opcion_accion);
+        b.setElevation(8 * d);
+        b.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (10 * d));
+        android.widget.FrameLayout.LayoutParams p = new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.END);
+        p.setMargins(0, 0, (int) (16 * d), (int) (88 * d));
+        b.setLayoutParams(p);
+        final long id = volverCuentaId;
+        final String nombre = volverCuenta;
+        b.setOnClickListener(x -> conciliar(act, id, nombre, null));
+        b.setOnLongClickListener(x -> {
+            new AlertDialog.Builder(act)
+                    .setTitle("Dejar la conciliación")
+                    .setMessage("¿Quitar el botón de regreso? Lo escrito en la conciliación de \""
+                            + nombre + "\" sigue guardado; la retomas en Cuentas › ⚖.")
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Quitar", (dd, w) -> {
+                        volverCuentaId = null;
+                        volverCuenta = null;
+                        ocultarBotonVolver(act);
+                    })
+                    .show();
+            return true;
+        });
+        content.addView(b);
+    }
+
+    /** F1.onPause: el botón solo se ve sobre F1. */
+    public static void ocultarBotonVolver(android.app.Activity act) {
+        if (act == null) return;
+        ViewGroup content = act.findViewById(android.R.id.content);
+        if (content == null) return;
+        View b = content.findViewWithTag(TAG_BOTON);
+        if (b != null) content.removeView(b);
+    }
+
+    /** F1 visible en el NavHost (o null si no lo está, p. ej. Cuentas abierta desde el menú). */
+    private static B_FRAGMENTS.F1_CrudDocumento f1Visible(androidx.fragment.app.FragmentActivity act) {
+        try {
+            androidx.fragment.app.Fragment host = act.getSupportFragmentManager()
+                    .findFragmentById(com.jj.appbalancev31.R.id.contenedor_fragments_f0_Xf);
+            if (!(host instanceof androidx.navigation.fragment.NavHostFragment)) return null;
+            androidx.fragment.app.Fragment cur = host.getChildFragmentManager().getPrimaryNavigationFragment();
+            if (cur instanceof B_FRAGMENTS.F1_CrudDocumento && cur.isAdded() && cur.getView() != null
+                    && cur.getView().isShown()) {
+                return (B_FRAGMENTS.F1_CrudDocumento) cur;
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    /** Cierra Cuentas si está abierta como diálogo sobre F1. */
+    private static void cerrarCuentasDialogo(B_FRAGMENTS.F1_CrudDocumento f1) {
+        if (f1 == null) return;
+        try {
+            androidx.fragment.app.Fragment f2 = f1.getParentFragmentManager().findFragmentByTag("F21_CUENTAS");
+            if (f2 instanceof androidx.fragment.app.DialogFragment) {
+                ((androidx.fragment.app.DialogFragment) f2).dismiss();
+            }
+        } catch (Exception ignored) { }
+    }
+
+    /**
+     * Ir a F1 desde A41, se abra desde F2 o desde F1.
+     *  - Abrir documento: por el NavController con el mismo bundle que usa la consulta F3_2
+     *    (Canal D: el documento entra a Edición).
+     *  - Registrar: al área Crear (areaCreateNew_XGl). Si F1 está a la vista, se marca su radio
+     *    Crear (como si lo tocara el usuario: respalda el área anterior); si no, se deja Crear
+     *    como área a restaurar y se navega a F1.
+     */
+    static Acciones accionesPorDefecto(Context ctx) {
+        return new Acciones() {
+            @Override
+            public void abrirDocumento(String documento) {
+                if (!(ctx instanceof androidx.fragment.app.FragmentActivity)) return;
+                androidx.fragment.app.FragmentActivity act = (androidx.fragment.app.FragmentActivity) ctx;
+                try {
+                    cerrarCuentasDialogo(f1Visible(act));
+                    B_FRAGMENTS.F1_CrudDocumento.consultaAbiertaEnSesion = null;
+                    android.os.Bundle bundle = new android.os.Bundle();
+                    bundle.putString("keyDocumentNumber", documento);
+                    bundle.putBoolean("fromVerItemTransaccion", true);
+                    androidx.navigation.Navigation.findNavController(act, com.jj.appbalancev31.R.id.contenedor_fragments_f0_Xf)
+                            .navigate(com.jj.appbalancev31.R.id.navf1, bundle);
+                } catch (Exception ex) {
+                    Toast.makeText(ctx, "No se pudo abrir el documento", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void nuevoDocumento() {
+                if (!(ctx instanceof androidx.fragment.app.FragmentActivity)) return;
+                androidx.fragment.app.FragmentActivity act = (androidx.fragment.app.FragmentActivity) ctx;
+                try {
+                    B_FRAGMENTS.F1_CrudDocumento f1 = f1Visible(act);
+                    if (f1 != null) {
+                        cerrarCuentasDialogo(f1);
+                        if (f1.optionsDoc_XRg.getCheckedRadioButtonId() != com.jj.appbalancev31.R.id.create_XRb) {
+                            f1.optionsDoc_XRg.check(com.jj.appbalancev31.R.id.create_XRb);
+                        }
+                        actualizarBotonVolver(act);
+                        return;
+                    }
+                    act.getSharedPreferences("MyAppPreferences", Context.MODE_PRIVATE).edit()
+                            .putInt("areaGuardadaCanalA", com.jj.appbalancev31.R.id.create_XRb)
+                            .putInt("lastSelectedRadioButtonId", com.jj.appbalancev31.R.id.create_XRb)
+                            .apply();
+                    B_FRAGMENTS.F1_CrudDocumento.consultaAbiertaEnSesion = null;
+                    androidx.navigation.Navigation.findNavController(act, com.jj.appbalancev31.R.id.contenedor_fragments_f0_Xf)
+                            .navigate(com.jj.appbalancev31.R.id.navf1);
+                } catch (Exception ex) {
+                    Toast.makeText(ctx, "No se pudo abrir el área Crear", Toast.LENGTH_SHORT).show();
+                }
+            }
+        };
     }
 
     // ─────────────────────────────────────────────

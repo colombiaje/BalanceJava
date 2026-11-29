@@ -198,6 +198,8 @@ public class UpdateDeleteUnit {
                         f1.dynamicQueryByDocumentinUpdate();
                         Toast.makeText(f1.getActivity(),
                                 "Documento eliminado", Toast.LENGTH_SHORT).show();
+                        // ⭐ (29-nov) si se vino de una conciliación, volver a ella
+                        A1BASES.A41_Conciliacion.alTerminarDocumentoEnF1(f1.getActivity());
                     })
                     .setNegativeButton("No", null)
                     .show();
