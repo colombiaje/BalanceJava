@@ -535,10 +535,11 @@ public final class A41_Conciliacion {
             try {
                 e.cerrada = true;
                 cerrarVerificado(db, e, calc[0], calc[1]);
-                avisoAlAbrir = "✓ Conciliada automáticamente al " + fecha(e.corte)
-                        + (dif != 0 ? " (redondeo $ " + dif + ")" : "");
+                // ⭐ (29-nov, Jorge) Terminado el paso, se va a la lista de cuentas con su estado.
                 dialogo.dismiss();
-                conciliar(ctx, e.cuentaId, e.cuenta, acciones);
+                Toast.makeText(ctx, "✓ " + e.cuenta + ": conciliada al " + fecha(e.corte)
+                        + (dif != 0 ? " (redondeo $ " + dif + ")" : ""), Toast.LENGTH_LONG).show();
+                mostrar(ctx, acciones);
             } catch (Exception ex) {
                 e.cerrada = false;
                 android.util.Log.e("A41_Conciliacion", "No se pudo conciliar automáticamente", ex);
@@ -580,10 +581,10 @@ public final class A41_Conciliacion {
             } else {
                 long dif = lib - bancoMiles;
                 if (dif == 0) {
-                    estadoTv.setText("✓ Cuadra · se concilia sola…");
+                    estadoTv.setText("✓ Cuadra · guardando la conciliación…");
                     estadoTv.setTextColor(Color.parseColor("#2E7D32"));
                 } else if (Math.abs(dif) <= TOLERANCIA) {
-                    estadoTv.setText("≈ Cuadra (redondeo $ " + dif + ") · se concilia sola…");
+                    estadoTv.setText("≈ Cuadra (redondeo $ " + dif + ") · guardando la conciliación…");
                     estadoTv.setTextColor(Color.parseColor("#2E7D32"));
                 } else {
                     estadoTv.setText("⚠ Diferencia $ " + dif + "  (libros − banco)");
