@@ -241,12 +241,7 @@ public final class A41_Conciliacion {
         for (Object[] f : filas) {
             final long id = (Long) f[0];
             final String nombre = (String) f[1];
-            Integer ultima = (Integer) f[2];
-            long dif = (Long) f[3];
-            Integer enCurso = (Integer) f[4];
-            String estado = enCurso != null ? "⏳ en curso, corte " + fecha(enCurso)
-                    : ultima == null ? "nunca conciliada"
-                    : "conciliada al " + fecha(ultima) + (dif != 0 ? " · dif. $ " + dif : "");
+            String estado = estadoParaLista(db, id, nombre);
             TextView b = opcion(ctx, nombre + "\n" + estado);
             b.setOnClickListener(x -> {
                 dialogo.dismiss();
@@ -278,6 +273,37 @@ public final class A41_Conciliacion {
         });
         caja.addView(agregar);
         dialogo.show();
+    }
+
+    /**
+     * ⭐ (29-nov, Jorge) Estado de la cuenta en la lista, en dos partes:
+     *  - el último cuadre: "✓ Conciliada al …" o "⚠ Modificada después de conciliar al …"
+     *    (los libros a esa fecha ya no suman lo conciliado), o "Sin conciliar";
+     *  - la conciliación en curso, si se escribió el saldo del banco: "cuadra (falta confirmar)"
+     *    o "no cuadra: diferencia $ …", a su fecha de corte.
+     */
+    private static String estadoParaLista(SQLiteDatabase db, long id, String nombre) {
+        Estado e = leerEstado(db, id, nombre);
+        String cuadre;
+        if (e.fechaUltima == null) {
+            cuadre = "Sin conciliar";
+        } else {
+            long hoyLibros = libros(db, id, e.fechaUltima);
+            if (hoyLibros != e.librosUltimo) {
+                cuadre = "⚠ Modificada después de conciliar al " + fecha(e.fechaUltima)
+                        + ": libros $ " + hoyLibros + " (eran $ " + e.librosUltimo + ")";
+            } else {
+                cuadre = "✓ Conciliada al " + fecha(e.fechaUltima)
+                        + (e.diferenciaAceptada != 0 ? " · dif. aceptada $ " + e.diferenciaAceptada : "");
+            }
+        }
+        if (e.bancoPesos == null) return cuadre;
+        long banco = e.signo * aMiles(e.bancoPesos);
+        long dif = libros(db, id, e.corte) - banco;
+        String curso = Math.abs(dif) <= TOLERANCIA
+                ? "⏳ Al " + fecha(e.corte) + " cuadra (falta confirmar)"
+                : "⏳ Al " + fecha(e.corte) + " no cuadra: diferencia $ " + dif;
+        return cuadre + "\n" + curso;
     }
 
     private static void agregarCuenta(Context ctx, Acciones acciones) {
