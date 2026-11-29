@@ -108,6 +108,7 @@ public final class A41_Conciliacion {
         int corte;                 // AAAAMMDD
         Long bancoPesos;           // null = sin escribir
         int signo;
+        boolean cerrada;           // ya se confirmó el cierre: no volver a guardar "en curso"
     }
 
     private static Estado leerEstado(SQLiteDatabase db, long cuentaId, String cuenta) {
@@ -137,12 +138,43 @@ public final class A41_Conciliacion {
     }
 
     private static void guardarEnCurso(SQLiteDatabase db, Estado e) {
+        // ⭐ (29-nov) al cerrar la ventana el teclado puede entregar el texto otra vez y disparar
+        // el TextWatcher: después del cierre no se escribe nada.
+        if (e.cerrada) return;
         asegurarFila(db, e.cuentaId);
         db.execSQL("UPDATE " + T + " SET en_curso_corte = ?, en_curso_banco_pesos = ?, en_curso_signo = ?"
                 + " WHERE cuenta_id = ?", new Object[]{e.corte, e.bancoPesos, e.signo, e.cuentaId});
     }
 
     /** Cierra la conciliación: sobrescribe el último cuadre, limpia lo en curso y borra los ✓. */
+    /**
+     * ⭐ (29-nov, bug de Jorge: "conciliada" no quedaba guardada) Reintenta si la base está
+     * ocupada (p. ej. el respaldo automático que corre después de guardar en F1) y verifica
+     * releyendo la fila. Lanza excepción con el detalle si no quedó guardada.
+     */
+    private static void cerrarVerificado(SQLiteDatabase db, Estado e, long banco, long libros) throws Exception {
+        Exception ultimo = null;
+        for (int intento = 1; intento <= 5; intento++) {
+            try {
+                cerrar(db, e, banco, libros);
+                ultimo = null;
+                break;
+            } catch (android.database.sqlite.SQLiteDatabaseLockedException ex) {
+                ultimo = ex;
+                Thread.sleep(300L * intento);
+            }
+        }
+        if (ultimo != null) throw new IllegalStateException("la base siguió ocupada: " + ultimo.getMessage(), ultimo);
+        try (Cursor c = db.rawQuery("SELECT fecha_ultima, en_curso_corte FROM " + T + " WHERE cuenta_id = ?",
+                new String[]{String.valueOf(e.cuentaId)})) {
+            if (!c.moveToFirst()) throw new IllegalStateException("no existe la fila de la cuenta " + e.cuentaId);
+            if (c.isNull(0) || c.getInt(0) != e.corte) {
+                throw new IllegalStateException("la fecha del cuadre no quedó guardada (leída: "
+                        + (c.isNull(0) ? "vacía" : c.getInt(0)) + ")");
+            }
+        }
+    }
+
     private static void cerrar(SQLiteDatabase db, Estado e, long banco, long libros) {
         db.beginTransaction();
         try {
@@ -634,12 +666,20 @@ public final class A41_Conciliacion {
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Confirmar", (dd, w) -> {
                     try {
-                        cerrar(db, e, banco, libros);
+                        e.cerrada = true; // desde aquí nada vuelve a escribir "en curso"
+                        cerrarVerificado(db, e, banco, libros);
                         dialogo.dismiss();
                         Toast.makeText(ctx, e.cuenta + ": conciliada al " + fecha(e.corte) + ".", Toast.LENGTH_LONG).show();
                         mostrar(ctx, acciones);
                     } catch (Exception ex) {
-                        Toast.makeText(ctx, "No se pudo guardar: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+                        e.cerrada = false;
+                        android.util.Log.e("A41_Conciliacion", "No se pudo cerrar la conciliación", ex);
+                        new AlertDialog.Builder(ctx)
+                                .setTitle("✗ La conciliación NO quedó guardada")
+                                .setMessage(e.cuenta + "\n\nDetalle: " + ex.getMessage()
+                                        + "\n\nVuelve a tocar Conciliada. Si se repite, envíale esta pantalla a Claude.")
+                                .setPositiveButton("Entendido", null)
+                                .show();
                     }
                 })
                 .show();
