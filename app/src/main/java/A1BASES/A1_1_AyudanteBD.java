@@ -197,7 +197,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // ⭐ CAMBIO: versión 14 → 15 para disparar onUpgrade en dispositivos existentes — agrega
     // transacciones_inventario.costo_total (ver comentario de clase arriba y la migración
     // "if (oldVersion < 15)" en onUpgrade()).
-    public static final int version1BalanceSqlite_int_PSF = 34; // v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
+    public static final int version1BalanceSqlite_int_PSF = 35; // v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
 
     // ─────────────────────────────────────────────
     //  CONSTANTES DE LOS CATÁLOGOS DE GRUPO1/GRUPO2  ⭐ NUEVO v4
@@ -2396,6 +2396,35 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                 + "fecha_registro TEXT)");
     }
 
+    /**
+     * ⭐ (29-nov, BD v35) Idempotente. Conciliación de cuentas contra el banco (A41):
+     *  - conciliacion: UNA fila por cuenta, que se sobrescribe (sin historial, decisión de Jorge).
+     *    Guarda el último cuadre (fecha de corte, saldos y diferencia aceptada) y la conciliación
+     *    en curso (corte, saldo del banco en pesos y signo), para no reescribirlos al volver de F1.
+     *  - conciliacion_marcas: los ✓ de las líneas posteriores al último cuadre. La llave es
+     *    natural (documento, ítem y valor), no transaccion_id, porque modificar un documento borra
+     *    y reinserta sus líneas: así el ✓ sobrevive si la línea no cambió. Se borran al cuadrar.
+     */
+    public static final String TABLE_CONCILIACION = "conciliacion";
+    public static final String TABLE_CONCILIACION_MARCAS = "conciliacion_marcas";
+
+    static void asegurarConciliacion(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_CONCILIACION + " ("
+                + "cuenta_id INTEGER PRIMARY KEY REFERENCES cuentas(cuenta_id) ON DELETE CASCADE, "
+                + "fecha_ultima INTEGER, "             // AAAAMMDD del último cuadre (NULL = nunca)
+                + "banco_ultimo INTEGER, "             // miles, con signo
+                + "libros_ultimo INTEGER, "            // miles
+                + "diferencia_aceptada INTEGER NOT NULL DEFAULT 0, "
+                + "fecha_registro TEXT, "
+                + "en_curso_corte INTEGER, "           // AAAAMMDD de la conciliación en curso
+                + "en_curso_banco_pesos INTEGER, "     // pesos corrientes, sin signo
+                + "en_curso_signo INTEGER)");          // 1 / -1 (NULL = según naturaleza)
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_CONCILIACION_MARCAS + " ("
+                + "cuenta_id INTEGER NOT NULL REFERENCES cuentas(cuenta_id) ON DELETE CASCADE, "
+                + "c1_Documento TEXT NOT NULL, c2_ItemDoc TEXT NOT NULL, c5_Valor INTEGER NOT NULL, "
+                + "PRIMARY KEY (cuenta_id, c1_Documento, c2_ItemDoc, c5_Valor))");
+    }
+
     /** ⭐ (26-nov, BD v33) Idempotente: items_inventario.decimales (0 = enteros, hasta 3). */
     static void asegurarDecimalesInventario(SQLiteDatabase db) {
         boolean tiene = false;
@@ -2983,6 +3012,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         asegurarHistorial(db); // ⭐ NUEVO (23-nov, BD v32, historial P1)
         asegurarDecimalesInventario(db); // ⭐ NUEVO (26-nov, BD v33)
         asegurarInventarioOmitidas(db); // ⭐ NUEVO (27-nov, BD v34)
+        asegurarConciliacion(db); // ⭐ NUEVO (29-nov, BD v35)
     }
 
     // area_id: 1 = Nuevo | 2 = Plantilla | 3 = Modificar | 4 = Modificar en espera
@@ -3968,6 +3998,11 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         // ⭐ NUEVO (27-nov, Jorge): versión 34 — líneas omitidas del inventario (aditivo).
         if (oldVersion < 34) {
             asegurarInventarioOmitidas(db);
+        }
+
+        // ⭐ NUEVO (29-nov, Jorge): versión 35 — conciliación de cuentas (aditivo: dos tablas vacías).
+        if (oldVersion < 35) {
+            asegurarConciliacion(db);
         }
     }
 

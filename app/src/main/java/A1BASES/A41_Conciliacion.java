@@ -1,0 +1,653 @@
+package A1BASES;
+
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
+import android.widget.BaseAdapter;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * ⭐ NUEVO (29-nov, Jorge, fase 1): ⚖ Conciliación de cuentas contra el banco o la plataforma.
+ * Ciclo: comparar → detectar → registrar o corregir en F1 → volver a comparar → cerrar.
+ *  - Lista: las cuentas que se han conciliado alguna vez (＋ agrega cualquier cuenta).
+ *  - Conciliar: fecha de corte y saldo del banco en pesos corrientes (sin signo; la app le pone
+ *    el de la naturaleza de la cuenta, ± lo invierte) → miles, mitad hacia arriba. Libros = suma
+ *    algebraica de las líneas hasta el corte. Se ven solo las líneas posteriores al último cuadre,
+ *    con ✓ que se guardan. Tocar una línea abre su documento en F1; ＋ Registrar abre F1 nuevo.
+ *  - Cerrar: "Conciliada" (diferencia 0 o ±1 por redondeo) o "Con diferencia" (causa externa).
+ *    La fila de la cuenta se sobrescribe y los ✓ se borran. Sin historial (decisión de Jorge).
+ * Tablas en A1_1_AyudanteBD.asegurarConciliacion (BD v35).
+ */
+public final class A41_Conciliacion {
+
+    /** Lo que A41 no hace por sí misma: navegar a F1 (lo resuelve quien la abre, hoy F2). */
+    public interface Acciones {
+        void abrirDocumento(String documento);
+        void nuevoDocumento();
+    }
+
+    private A41_Conciliacion() { }
+
+    private static final String T = A1_1_AyudanteBD.TABLE_CONCILIACION;
+    private static final String M = A1_1_AyudanteBD.TABLE_CONCILIACION_MARCAS;
+    private static final String FECHA = A12_InventarioHelper.SQL_FECHA_LINEA; // usa el alias t
+    /** Diferencia (en miles) que se acepta como redondeo. */
+    private static final long TOLERANCIA = 1;
+
+    /** Una sola conexión para A41 (evita abrir una por cada consulta). */
+    private static A1_1_AyudanteBD ayudante;
+
+    private static synchronized SQLiteDatabase abrir(Context ctx) {
+        if (ayudante == null) {
+            ayudante = new A1_1_AyudanteBD(ctx.getApplicationContext(), A1_1_AyudanteBD.balanceSqlite_String_PSF,
+                    null, A1_1_AyudanteBD.version1BalanceSqlite_int_PSF);
+        }
+        return ayudante.getWritableDatabase();
+    }
+
+    // ─────────────────────────────────────────────
+    //  Cálculos (sin interfaz)
+    // ─────────────────────────────────────────────
+
+    /** Pesos corrientes → miles, al mil más cercano con la mitad hacia arriba (10.500 → 11). */
+    static long aMiles(long pesosSinSigno) {
+        return (Math.abs(pesosSinSigno) + 500) / 1000;
+    }
+
+    static long libros(SQLiteDatabase db, long cuentaId, int corte) {
+        try (Cursor c = db.rawQuery("SELECT IFNULL(SUM(t.c5_Valor), 0) FROM transacciones t"
+                + " WHERE t.cuenta_id = ? AND " + FECHA + " <= " + corte,
+                new String[]{String.valueOf(cuentaId)})) {
+            return c.moveToFirst() ? c.getLong(0) : 0;
+        }
+    }
+
+    private static int lineasDespuesDelCorte(SQLiteDatabase db, long cuentaId, int corte) {
+        try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM transacciones t WHERE t.cuenta_id = ? AND "
+                + FECHA + " > " + corte, new String[]{String.valueOf(cuentaId)})) {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        }
+    }
+
+    /** 1 si la cuenta es de naturaleza deudora (o no tiene tipo), -1 si es acreedora. */
+    private static int signoNatural(SQLiteDatabase db, long cuentaId) {
+        try (Cursor c = db.rawQuery("SELECT IFNULL(tc.naturaleza_normal, '') FROM cuentas cu"
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_TIPO_CUENTA + " tc ON tc.tipo_cuenta_id = cu.tipo_cuenta_id"
+                + " WHERE cu.cuenta_id = ?", new String[]{String.valueOf(cuentaId)})) {
+            return c.moveToFirst() && "ACREEDORA".equalsIgnoreCase(c.getString(0).trim()) ? -1 : 1;
+        }
+    }
+
+    static class Estado {
+        long cuentaId;
+        String cuenta;
+        Integer fechaUltima;       // null = nunca conciliada
+        long bancoUltimo, librosUltimo, diferenciaAceptada;
+        int corte;                 // AAAAMMDD
+        Long bancoPesos;           // null = sin escribir
+        int signo;
+    }
+
+    private static Estado leerEstado(SQLiteDatabase db, long cuentaId, String cuenta) {
+        Estado e = new Estado();
+        e.cuentaId = cuentaId;
+        e.cuenta = cuenta;
+        e.signo = signoNatural(db, cuentaId);
+        e.corte = hoy();
+        try (Cursor c = db.rawQuery("SELECT fecha_ultima, IFNULL(banco_ultimo, 0), IFNULL(libros_ultimo, 0),"
+                + " diferencia_aceptada, en_curso_corte, en_curso_banco_pesos, en_curso_signo FROM " + T
+                + " WHERE cuenta_id = ?", new String[]{String.valueOf(cuentaId)})) {
+            if (c.moveToFirst()) {
+                e.fechaUltima = c.isNull(0) ? null : c.getInt(0);
+                e.bancoUltimo = c.getLong(1);
+                e.librosUltimo = c.getLong(2);
+                e.diferenciaAceptada = c.getLong(3);
+                if (!c.isNull(4)) e.corte = c.getInt(4);
+                e.bancoPesos = c.isNull(5) ? null : c.getLong(5);
+                if (!c.isNull(6)) e.signo = c.getInt(6) < 0 ? -1 : 1;
+            }
+        }
+        return e;
+    }
+
+    private static void asegurarFila(SQLiteDatabase db, long cuentaId) {
+        db.execSQL("INSERT OR IGNORE INTO " + T + " (cuenta_id) VALUES (?)", new Object[]{cuentaId});
+    }
+
+    private static void guardarEnCurso(SQLiteDatabase db, Estado e) {
+        asegurarFila(db, e.cuentaId);
+        db.execSQL("UPDATE " + T + " SET en_curso_corte = ?, en_curso_banco_pesos = ?, en_curso_signo = ?"
+                + " WHERE cuenta_id = ?", new Object[]{e.corte, e.bancoPesos, e.signo, e.cuentaId});
+    }
+
+    /** Cierra la conciliación: sobrescribe el último cuadre, limpia lo en curso y borra los ✓. */
+    private static void cerrar(SQLiteDatabase db, Estado e, long banco, long libros) {
+        db.beginTransaction();
+        try {
+            asegurarFila(db, e.cuentaId);
+            String ahora = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(new java.util.Date());
+            db.execSQL("UPDATE " + T + " SET fecha_ultima = ?, banco_ultimo = ?, libros_ultimo = ?,"
+                    + " diferencia_aceptada = ?, fecha_registro = ?, en_curso_corte = NULL,"
+                    + " en_curso_banco_pesos = NULL, en_curso_signo = NULL WHERE cuenta_id = ?",
+                    new Object[]{e.corte, banco, libros, libros - banco, ahora, e.cuentaId});
+            db.delete(M, "cuenta_id = ?", new String[]{String.valueOf(e.cuentaId)});
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    static class Linea {
+        String documento, item, descripcion;
+        long valor;
+        int fecha;
+        boolean marcada;
+    }
+
+    /** Líneas posteriores al último cuadre y hasta el corte, con su ✓ guardado. */
+    private static List<Linea> lineas(SQLiteDatabase db, Estado e) {
+        List<Linea> l = new ArrayList<>();
+        int desde = e.fechaUltima != null ? e.fechaUltima : 0;
+        try (Cursor c = db.rawQuery("SELECT t.c1_Documento, t.c2_ItemDoc, IFNULL(t.c5_Valor, 0), IFNULL(t.c6_Descripcion, ''), "
+                + FECHA + " AS f, (m.cuenta_id IS NOT NULL) FROM transacciones t"
+                + " LEFT JOIN " + M + " m ON m.cuenta_id = t.cuenta_id AND m.c1_Documento = t.c1_Documento"
+                + " AND m.c2_ItemDoc = t.c2_ItemDoc AND m.c5_Valor = t.c5_Valor"
+                + " WHERE t.cuenta_id = ? AND " + FECHA + " > " + desde + " AND " + FECHA + " <= " + e.corte
+                + " ORDER BY f DESC, CAST(t.c1_Documento AS INTEGER) DESC, CAST(t.c2_ItemDoc AS INTEGER)",
+                new String[]{String.valueOf(e.cuentaId)})) {
+            while (c.moveToNext()) {
+                Linea li = new Linea();
+                li.documento = c.getString(0);
+                li.item = c.getString(1);
+                li.valor = c.getLong(2);
+                li.descripcion = c.getString(3);
+                li.fecha = c.getInt(4);
+                li.marcada = c.getInt(5) == 1;
+                l.add(li);
+            }
+        }
+        return l;
+    }
+
+    private static void marcar(SQLiteDatabase db, long cuentaId, Linea li, boolean si) {
+        if (si) {
+            db.execSQL("INSERT OR IGNORE INTO " + M + " (cuenta_id, c1_Documento, c2_ItemDoc, c5_Valor) VALUES (?, ?, ?, ?)",
+                    new Object[]{cuentaId, li.documento, li.item, li.valor});
+        } else {
+            db.delete(M, "cuenta_id = ? AND c1_Documento = ? AND c2_ItemDoc = ? AND c5_Valor = ?",
+                    new String[]{String.valueOf(cuentaId), li.documento, li.item, String.valueOf(li.valor)});
+        }
+    }
+
+    // ─────────────────────────────────────────────
+    //  Pantalla 1: lista de cuentas
+    // ─────────────────────────────────────────────
+
+    public static void mostrar(Context ctx, Acciones acciones) {
+        SQLiteDatabase db = abrir(ctx);
+        List<Object[]> filas = new ArrayList<>(); // cuenta_id, Cuenta, fecha_ultima, dif, en_curso_corte
+        try (Cursor c = db.rawQuery("SELECT k.cuenta_id, cu.Cuenta, k.fecha_ultima, k.diferencia_aceptada, k.en_curso_corte"
+                + " FROM " + T + " k JOIN cuentas cu ON cu.cuenta_id = k.cuenta_id"
+                + " ORDER BY (k.en_curso_corte IS NULL), cu.Cuenta COLLATE NOCASE", null)) {
+            while (c.moveToNext()) {
+                filas.add(new Object[]{c.getLong(0), c.getString(1), c.isNull(2) ? null : c.getInt(2),
+                        c.getLong(3), c.isNull(4) ? null : c.getInt(4)});
+            }
+        }
+
+        float d = ctx.getResources().getDisplayMetrics().density;
+        LinearLayout caja = new LinearLayout(ctx);
+        caja.setOrientation(LinearLayout.VERTICAL);
+        caja.setPadding((int) (20 * d), (int) (8 * d), (int) (20 * d), 0);
+        ScrollView scroll = new ScrollView(ctx);
+        scroll.addView(caja);
+
+        AlertDialog dialogo = new AlertDialog.Builder(ctx)
+                .setTitle("⚖ Conciliación de cuentas")
+                .setView(scroll)
+                .setNegativeButton("Cerrar", null)
+                .create();
+
+        TextView ayuda = new TextView(ctx);
+        ayuda.setText(filas.isEmpty()
+                ? "Aún no hay cuentas en conciliación. Agrega la primera con ＋."
+                : "Toca una cuenta para conciliarla. Mantén presionada para quitarla de la lista.");
+        ayuda.setTextColor(Color.parseColor("#1F3FA6"));
+        ayuda.setPadding(0, 0, 0, (int) (6 * d));
+        caja.addView(ayuda);
+
+        for (Object[] f : filas) {
+            final long id = (Long) f[0];
+            final String nombre = (String) f[1];
+            Integer ultima = (Integer) f[2];
+            long dif = (Long) f[3];
+            Integer enCurso = (Integer) f[4];
+            String estado = enCurso != null ? "⏳ en curso, corte " + fecha(enCurso)
+                    : ultima == null ? "nunca conciliada"
+                    : "conciliada al " + fecha(ultima) + (dif != 0 ? " · dif. $ " + dif : "");
+            TextView b = opcion(ctx, nombre + "\n" + estado);
+            b.setOnClickListener(x -> {
+                dialogo.dismiss();
+                conciliar(ctx, id, nombre, acciones);
+            });
+            b.setOnLongClickListener(x -> {
+                new AlertDialog.Builder(ctx)
+                        .setTitle("Quitar de la lista")
+                        .setMessage("¿Quitar \"" + nombre + "\" de la conciliación? Se borran su último cuadre"
+                                + " y sus ✓. La cuenta y sus registros no cambian.")
+                        .setNegativeButton("Cancelar", null)
+                        .setPositiveButton("Quitar", (dd, w) -> {
+                            SQLiteDatabase db2 = abrir(ctx);
+                            db2.delete(M, "cuenta_id = ?", new String[]{String.valueOf(id)});
+                            db2.delete(T, "cuenta_id = ?", new String[]{String.valueOf(id)});
+                            dialogo.dismiss();
+                            mostrar(ctx, acciones);
+                        })
+                        .show();
+                return true;
+            });
+            caja.addView(b);
+        }
+
+        TextView agregar = opcion(ctx, "＋ Agregar cuenta");
+        agregar.setOnClickListener(x -> {
+            dialogo.dismiss();
+            agregarCuenta(ctx, acciones);
+        });
+        caja.addView(agregar);
+        dialogo.show();
+    }
+
+    private static void agregarCuenta(Context ctx, Acciones acciones) {
+        SQLiteDatabase db = abrir(ctx);
+        final List<Long> ids = new ArrayList<>();
+        final List<String> nombres = new ArrayList<>();
+        try (Cursor c = db.rawQuery("SELECT cuenta_id, Cuenta FROM cuentas WHERE cuenta_id NOT IN (SELECT cuenta_id FROM "
+                + T + ") ORDER BY Cuenta COLLATE NOCASE", null)) {
+            while (c.moveToNext()) {
+                ids.add(c.getLong(0));
+                nombres.add(c.getString(1));
+            }
+        }
+        float d = ctx.getResources().getDisplayMetrics().density;
+        LinearLayout caja = new LinearLayout(ctx);
+        caja.setOrientation(LinearLayout.VERTICAL);
+        caja.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), 0);
+        EditText filtro = new EditText(ctx);
+        filtro.setHint("Escribe para filtrar");
+        filtro.setSingleLine(true);
+        caja.addView(filtro);
+        final List<Integer> visibles = new ArrayList<>();
+        ArrayAdapter<String> adaptador = new ArrayAdapter<>(ctx, android.R.layout.simple_list_item_1, new ArrayList<>());
+        ListView lista = new ListView(ctx);
+        lista.setAdapter(adaptador);
+        caja.addView(lista, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (ctx.getResources().getDisplayMetrics().heightPixels * 0.5)));
+        Runnable filtrar = () -> {
+            String q = filtro.getText().toString().trim().toLowerCase(Locale.ROOT);
+            visibles.clear();
+            adaptador.clear();
+            for (int i = 0; i < nombres.size(); i++) {
+                if (q.isEmpty() || nombres.get(i).toLowerCase(Locale.ROOT).contains(q)) {
+                    visibles.add(i);
+                    adaptador.add(nombres.get(i));
+                }
+            }
+            adaptador.notifyDataSetChanged();
+        };
+        filtro.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) { filtrar.run(); }
+        });
+        filtrar.run();
+        AlertDialog dialogo = new AlertDialog.Builder(ctx)
+                .setTitle("＋ Cuenta a conciliar")
+                .setView(caja)
+                .setNegativeButton("Volver", (dd, w) -> mostrar(ctx, acciones))
+                .create();
+        lista.setOnItemClickListener((p, v, pos, idx) -> {
+            int i = visibles.get(pos);
+            SQLiteDatabase db2 = abrir(ctx);
+            asegurarFila(db2, ids.get(i));
+            dialogo.dismiss();
+            conciliar(ctx, ids.get(i), nombres.get(i), acciones);
+        });
+        dialogo.show();
+    }
+
+    // ─────────────────────────────────────────────
+    //  Pantalla 2: conciliar una cuenta
+    // ─────────────────────────────────────────────
+
+    public static void conciliar(Context ctx, long cuentaId, String cuenta, Acciones acciones) {
+        final SQLiteDatabase db = abrir(ctx);
+        final Estado e = leerEstado(db, cuentaId, cuenta);
+        float d = ctx.getResources().getDisplayMetrics().density;
+
+        LinearLayout raiz = new LinearLayout(ctx);
+        raiz.setOrientation(LinearLayout.VERTICAL);
+        raiz.setPadding((int) (12 * d), (int) (4 * d), (int) (12 * d), 0);
+
+        TextView ultima = texto(ctx, 13, "#424242");
+        raiz.addView(ultima);
+
+        LinearLayout filaCorte = new LinearLayout(ctx);
+        Button corteBt = boton(ctx, "");
+        filaCorte.addView(corteBt);
+        raiz.addView(filaCorte);
+
+        LinearLayout filaBanco = new LinearLayout(ctx);
+        filaBanco.setGravity(Gravity.CENTER_VERTICAL);
+        EditText banco = new EditText(ctx);
+        banco.setHint("Saldo del banco en pesos");
+        banco.setInputType(InputType.TYPE_CLASS_NUMBER);
+        banco.setSingleLine(true);
+        if (e.bancoPesos != null) banco.setText(String.valueOf(e.bancoPesos));
+        filaBanco.addView(banco, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button signoBt = boton(ctx, "");
+        LinearLayout.LayoutParams ps = new LinearLayout.LayoutParams((int) (64 * d), (int) (36 * d));
+        ps.setMargins((int) (4 * d), 0, 0, 0);
+        signoBt.setLayoutParams(ps);
+        filaBanco.addView(signoBt);
+        raiz.addView(filaBanco);
+
+        TextView resumen = texto(ctx, 15, "#000000");
+        resumen.setTypeface(Typeface.DEFAULT_BOLD);
+        raiz.addView(resumen);
+        TextView estadoTv = texto(ctx, 15, "#000000");
+        estadoTv.setTypeface(Typeface.DEFAULT_BOLD);
+        raiz.addView(estadoTv);
+        TextView marcasTv = texto(ctx, 13, "#1F3FA6");
+        raiz.addView(marcasTv);
+
+        final List<Linea> datos = new ArrayList<>();
+        final Runnable[] recalcular = new Runnable[1];
+        BaseAdapter adaptador = new BaseAdapter() {
+            @Override public int getCount() { return datos.size(); }
+            @Override public Object getItem(int i) { return datos.get(i); }
+            @Override public long getItemId(int i) { return i; }
+            @Override public View getView(int i, View v, ViewGroup p) {
+                LinearLayout fila;
+                CheckBox cb;
+                TextView tx;
+                if (v == null) {
+                    fila = new LinearLayout(ctx);
+                    fila.setGravity(Gravity.CENTER_VERTICAL);
+                    cb = new CheckBox(ctx);
+                    tx = new TextView(ctx);
+                    tx.setTextSize(13);
+                    tx.setPadding((int) (4 * d), (int) (6 * d), (int) (4 * d), (int) (6 * d));
+                    fila.addView(cb);
+                    fila.addView(tx, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                } else {
+                    fila = (LinearLayout) v;
+                    cb = (CheckBox) fila.getChildAt(0);
+                    tx = (TextView) fila.getChildAt(1);
+                }
+                final Linea li = datos.get(i);
+                fila.setBackgroundColor(i % 2 == 0 ? Color.WHITE : Color.parseColor("#F3E5F5"));
+                cb.setOnCheckedChangeListener(null);
+                cb.setChecked(li.marcada);
+                cb.setOnCheckedChangeListener((b, si) -> {
+                    li.marcada = si;
+                    marcar(db, e.cuentaId, li, si);
+                    recalcular[0].run();
+                });
+                tx.setText(fechaCorta(li.fecha) + " · Doc " + li.documento + " · $ " + li.valor + "\n" + li.descripcion);
+                tx.setOnClickListener(x -> {
+                    if ("0".equals(li.documento.trim())) {
+                        Toast.makeText(ctx, "Saldo inicial (doc 0): no se modifica desde aquí.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    if (acciones != null) acciones.abrirDocumento(li.documento);
+                });
+                return fila;
+            }
+        };
+        ListView lista = new ListView(ctx);
+        lista.setAdapter(adaptador);
+        raiz.addView(lista, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (ctx.getResources().getDisplayMetrics().heightPixels * 0.36)));
+
+        LinearLayout acciones1 = new LinearLayout(ctx);
+        Button registrar = boton(ctx, "＋ Registrar");
+        Button conciliada = boton(ctx, "✔ Conciliada");
+        acciones1.addView(registrar);
+        acciones1.addView(conciliada);
+        raiz.addView(acciones1);
+        LinearLayout acciones2 = new LinearLayout(ctx);
+        Button conDiferencia = boton(ctx, "✔ Con diferencia");
+        Button volver = boton(ctx, "◀ Cuentas");
+        acciones2.addView(conDiferencia);
+        acciones2.addView(volver);
+        raiz.addView(acciones2);
+
+        AlertDialog dialogo = new AlertDialog.Builder(ctx)
+                .setTitle("⚖ " + cuenta)
+                .setView(raiz)
+                .setNegativeButton("Cerrar", null)
+                .create();
+
+        final long[] calc = new long[3]; // banco con signo (miles), libros, diferencia
+        recalcular[0] = () -> {
+            long lib = libros(db, e.cuentaId, e.corte);
+            Long bancoMiles = e.bancoPesos == null ? null : e.signo * aMiles(e.bancoPesos);
+            if (e.fechaUltima == null) {
+                ultima.setText("Nunca conciliada: se ven todas las líneas hasta el corte.");
+            } else {
+                long libAntes = libros(db, e.cuentaId, e.fechaUltima);
+                String txt = "Último cuadre: " + fecha(e.fechaUltima) + " · libros $ " + e.librosUltimo
+                        + (e.diferenciaAceptada != 0 ? " · dif. aceptada $ " + e.diferenciaAceptada : "");
+                if (libAntes != e.librosUltimo) {
+                    txt += "\n⚠ Los libros a esa fecha cambiaron: hoy suman $ " + libAntes
+                            + ". Se modificó algo ya conciliado.";
+                }
+                ultima.setText(txt);
+            }
+            corteBt.setText("📅 Corte: " + fecha(e.corte));
+            signoBt.setText(e.signo < 0 ? "−" : "+");
+            int despues = lineasDespuesDelCorte(db, e.cuentaId, e.corte);
+            resumen.setText("Libros $ " + lib + "   ·   Banco " + (bancoMiles == null ? "—" : "$ " + bancoMiles)
+                    + (despues > 0 ? "\n(" + despues + " línea(s) después del corte no cuentan)" : ""));
+            boolean corteValido = e.fechaUltima == null || e.corte >= e.fechaUltima;
+            if (!corteValido) {
+                estadoTv.setText("⚠ El corte es anterior al último cuadre (" + fecha(e.fechaUltima) + ").");
+                estadoTv.setTextColor(Color.parseColor("#C62828"));
+            } else if (bancoMiles == null) {
+                estadoTv.setText("Escribe el saldo del banco.");
+                estadoTv.setTextColor(Color.parseColor("#757575"));
+            } else {
+                long dif = lib - bancoMiles;
+                if (dif == 0) {
+                    estadoTv.setText("✓ Cuadra");
+                    estadoTv.setTextColor(Color.parseColor("#2E7D32"));
+                } else if (Math.abs(dif) <= TOLERANCIA) {
+                    estadoTv.setText("≈ Cuadra (redondeo): diferencia $ " + dif);
+                    estadoTv.setTextColor(Color.parseColor("#2E7D32"));
+                } else {
+                    estadoTv.setText("⚠ Diferencia $ " + dif + "  (libros − banco)");
+                    estadoTv.setTextColor(Color.parseColor("#C62828"));
+                }
+                calc[0] = bancoMiles;
+                calc[2] = dif;
+            }
+            calc[1] = lib;
+            int n = 0;
+            long conMarca = 0, sinMarca = 0;
+            for (Linea li : datos) {
+                if (li.marcada) {
+                    n++;
+                    conMarca += li.valor;
+                } else {
+                    sinMarca += li.valor;
+                }
+            }
+            marcasTv.setText("✓ " + n + "/" + datos.size() + " · $ " + conMarca + "   ·   Sin ✓ $ " + sinMarca);
+            boolean listo = corteValido && bancoMiles != null;
+            conciliada.setEnabled(listo && Math.abs(lib - bancoMiles) <= TOLERANCIA);
+            conDiferencia.setEnabled(listo && Math.abs(lib - bancoMiles) > TOLERANCIA);
+            conciliada.setAlpha(conciliada.isEnabled() ? 1f : 0.4f);
+            conDiferencia.setAlpha(conDiferencia.isEnabled() ? 1f : 0.4f);
+        };
+        Runnable recargar = () -> {
+            datos.clear();
+            datos.addAll(lineas(db, e));
+            adaptador.notifyDataSetChanged();
+            recalcular[0].run();
+        };
+
+        corteBt.setOnClickListener(x -> {
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.set(e.corte / 10000, (e.corte / 100) % 100 - 1, e.corte % 100);
+            new android.app.DatePickerDialog(ctx, (vw, a, m, dia) -> {
+                e.corte = a * 10000 + (m + 1) * 100 + dia;
+                guardarEnCurso(db, e);
+                recargar.run();
+            }, cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH),
+                    cal.get(java.util.Calendar.DAY_OF_MONTH)).show();
+        });
+        signoBt.setOnClickListener(x -> {
+            e.signo = -e.signo;
+            guardarEnCurso(db, e);
+            recalcular[0].run();
+        });
+        banco.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) {
+                String t = s.toString().replaceAll("[^0-9]", "");
+                try {
+                    e.bancoPesos = t.isEmpty() ? null : Long.parseLong(t);
+                } catch (NumberFormatException ex) {
+                    e.bancoPesos = null;
+                }
+                guardarEnCurso(db, e);
+                recalcular[0].run();
+            }
+        });
+        registrar.setOnClickListener(x -> {
+            guardarEnCurso(db, e);
+            dialogo.dismiss();
+            if (acciones != null) acciones.nuevoDocumento();
+            Toast.makeText(ctx, "Registra el documento y vuelve a ⚖ en Cuentas: lo escrito queda guardado.",
+                    Toast.LENGTH_LONG).show();
+        });
+        volver.setOnClickListener(x -> {
+            dialogo.dismiss();
+            mostrar(ctx, acciones);
+        });
+        conciliada.setOnClickListener(x -> confirmarCierre(ctx, db, e, calc, false, dialogo, acciones));
+        conDiferencia.setOnClickListener(x -> confirmarCierre(ctx, db, e, calc, true, dialogo, acciones));
+
+        // ⭐ Si se abre una cuenta por primera vez, la fila nace al escribir algo (guardarEnCurso).
+        recargar.run();
+        dialogo.show();
+    }
+
+    private static void confirmarCierre(Context ctx, SQLiteDatabase db, Estado e, long[] calc, boolean conDiferencia,
+                                        AlertDialog dialogo, Acciones acciones) {
+        long banco = calc[0], libros = calc[1], dif = calc[2];
+        String msg = "Corte " + fecha(e.corte) + "\nLibros $ " + libros + " · Banco $ " + banco
+                + (dif != 0 ? "\nDiferencia $ " + dif + (conDiferencia ? " (se acepta por causa externa)" : " (redondeo)") : "")
+                + "\n\nLos ✓ de esta conciliación se borran y la próxima empieza después del "
+                + fecha(e.corte) + ".";
+        new AlertDialog.Builder(ctx)
+                .setTitle(conDiferencia ? "✔ Conciliar con diferencia" : "✔ Conciliada")
+                .setMessage(msg)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Confirmar", (dd, w) -> {
+                    try {
+                        cerrar(db, e, banco, libros);
+                        dialogo.dismiss();
+                        Toast.makeText(ctx, e.cuenta + ": conciliada al " + fecha(e.corte) + ".", Toast.LENGTH_LONG).show();
+                        mostrar(ctx, acciones);
+                    } catch (Exception ex) {
+                        Toast.makeText(ctx, "No se pudo guardar: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                })
+                .show();
+    }
+
+    // ─────────────────────────────────────────────
+    //  Utilidades
+    // ─────────────────────────────────────────────
+
+    private static int hoy() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        return c.get(java.util.Calendar.YEAR) * 10000 + (c.get(java.util.Calendar.MONTH) + 1) * 100
+                + c.get(java.util.Calendar.DAY_OF_MONTH);
+    }
+
+    private static String fecha(int f) {
+        if (f < 19000101) return "—";
+        return (f % 100) + "/" + ((f / 100) % 100) + "/" + (f / 10000);
+    }
+
+    private static String fechaCorta(int f) {
+        if (f < 19000101) return "—";
+        return String.format(Locale.ROOT, "%02d/%02d/%02d", f % 100, (f / 100) % 100, (f / 10000) % 100);
+    }
+
+    private static TextView texto(Context ctx, int tam, String color) {
+        TextView t = new TextView(ctx);
+        t.setTextSize(tam);
+        t.setTextColor(Color.parseColor(color));
+        t.setPadding(0, 4, 0, 4);
+        return t;
+    }
+
+    /** Opción de menú con el estilo verde de A34_MenuOpciones. */
+    private static TextView opcion(Context ctx, String texto) {
+        float d = ctx.getResources().getDisplayMetrics().density;
+        TextView b = new TextView(ctx);
+        b.setText(texto);
+        b.setTextSize(15);
+        b.setTextColor(Color.BLACK);
+        b.setBackgroundResource(com.jj.appbalancev31.R.drawable.bg_opcion_accion);
+        b.setPadding((int) (12 * d), (int) (8 * d), (int) (12 * d), (int) (8 * d));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.setMargins(0, (int) (4 * d), 0, (int) (4 * d));
+        b.setLayoutParams(p);
+        return b;
+    }
+
+    private static Button boton(Context ctx, String texto) {
+        Button b = new Button(ctx);
+        b.setText(texto);
+        b.setAllCaps(false);
+        b.setBackgroundResource(com.jj.appbalancev31.R.drawable.bg_opcion_accion);
+        float d = ctx.getResources().getDisplayMetrics().density;
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setTextSize(14);
+        b.setPadding((int) (12 * d), 0, (int) (12 * d), 0);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, (int) (36 * d), 1f);
+        p.setMargins((int) (4 * d), (int) (3 * d), (int) (4 * d), (int) (3 * d));
+        b.setLayoutParams(p);
+        return b;
+    }
+}

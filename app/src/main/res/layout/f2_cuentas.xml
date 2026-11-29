@@ -124,6 +124,16 @@
                     android:text="⇄"
                     android:textAllCaps="false" />
 
+                <!-- ⭐ NUEVO (29-nov, Jorge): conciliación de cuentas contra el banco (A41). -->
+                <Button
+                    android:id="@+id/conciliarCuentas_XBt"
+                    style="@style/BotonBarraF2"
+                    android:tooltipText="Conciliar cuentas"
+                    android:contentDescription="Conciliar cuentas"
+                    android:minHeight="0dp"
+                    android:text="⚖"
+                    android:textAllCaps="false" />
+
                 <Button
                     android:id="@+id/calculadoraLibre_XBt"
                     style="@style/BotonBarraF2"
