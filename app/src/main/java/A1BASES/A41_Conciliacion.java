@@ -913,8 +913,24 @@ public final class A41_Conciliacion {
         float d = act.getResources().getDisplayMetrics().density;
         TextView b = new TextView(act);
         b.setTag(TAG_BOTON);
-        b.setText("⚖ Volver a conciliar: " + volverCuenta);
-        b.setTextSize(14);
+        // ⭐ (30-nov, Jorge) Arriba y con los datos de la conciliación, para no perder el foco en F1:
+        // cuenta, libros, banco y diferencia al corte.
+        String datos = "";
+        try {
+            SQLiteDatabase db = abrir(act);
+            Estado e = leerEstado(db, volverCuentaId, volverCuenta);
+            long lib = libros(db, volverCuentaId, e.corte);
+            if (e.bancoPesos != null) {
+                long banco = e.signo * aMiles(e.bancoPesos);
+                datos = "\nLibros $ " + lib + "\nBanco $ " + banco + "\nDif. $ " + (lib - banco);
+            } else {
+                datos = "\nLibros $ " + lib + "\nBanco —";
+            }
+            datos += "\nCorte " + fecha(e.corte);
+        } catch (Exception ignored) { }
+        b.setText("⚖ Volver a conciliar\n" + volverCuenta + datos);
+        b.setMaxWidth((int) (act.getResources().getDisplayMetrics().widthPixels * 0.30));
+        b.setTextSize(13);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(Color.BLACK);
         b.setBackgroundResource(com.jj.appbalancev31.R.drawable.bg_opcion_accion);
@@ -922,8 +938,8 @@ public final class A41_Conciliacion {
         b.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (10 * d));
         android.widget.FrameLayout.LayoutParams p = new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM | Gravity.END);
-        p.setMargins(0, 0, (int) (16 * d), (int) (88 * d));
+                Gravity.TOP | Gravity.END);
+        p.setMargins(0, (int) (56 * d), (int) (6 * d), 0);
         b.setLayoutParams(p);
         final long id = volverCuentaId;
         final String nombre = volverCuenta;
