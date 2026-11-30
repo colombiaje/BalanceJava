@@ -1,0 +1,580 @@
+package A1BASES;
+
+import android.app.Activity;
+import android.app.DatePickerDialog;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * ⭐ NUEVO (30-nov, Jorge, fase 1): ⏰ Vencimientos.
+ * Unos 15 entre obligaciones (tarjetas, servicios públicos) e inversiones (CDT, ahorro fijo).
+ *  - MENSUAL: el día varía cada mes; se guarda el día habitual y la fecha real del mes, que se
+ *    corrige cuando se conoce. Al cumplir, pasa al día habitual del mes siguiente.
+ *  - UNICO (inversión): al vencer se renueva (nueva fecha) o se cierra (se archiva).
+ *  - Aviso previo: días antes para el paso previo (trasladar del bolsillo un día antes, analizar
+ *    la renovación unos dos días antes), con su nota.
+ * Sin notificaciones del teléfono: indicador "⏰" dentro de F1 (donde se registra a diario) y la
+ * lista, que se abre desde F2 (⏰) o tocando el indicador. Tabla en A1_1 (BD v36).
+ */
+public final class A42_Vencimientos {
+
+    private A42_Vencimientos() { }
+
+    private static final String T = A1_1_AyudanteBD.TABLE_VENCIMIENTOS;
+    private static final String TAG_INDICADOR = "A42_indicador_vencimientos";
+    private static A1_1_AyudanteBD ayudante;
+
+    private static synchronized SQLiteDatabase abrir(Context ctx) {
+        if (ayudante == null) {
+            ayudante = new A1_1_AyudanteBD(ctx.getApplicationContext(), A1_1_AyudanteBD.balanceSqlite_String_PSF,
+                    null, A1_1_AyudanteBD.version1BalanceSqlite_int_PSF);
+        }
+        return ayudante.getWritableDatabase();
+    }
+
+    // ─────────────────────────────────────────────
+    //  Datos
+    // ─────────────────────────────────────────────
+
+    static class V {
+        long id;
+        String nombre, cuenta, tipo, nota;
+        Long cuentaId;
+        int dia, fecha, aviso;
+
+        boolean esUnico() { return "UNICO".equals(tipo); }
+    }
+
+    private static List<V> leer(SQLiteDatabase db) {
+        List<V> l = new ArrayList<>();
+        try (Cursor c = db.rawQuery("SELECT v.vencimiento_id, v.nombre, v.cuenta_id, IFNULL(cu.Cuenta, ''), v.tipo,"
+                + " IFNULL(v.dia_habitual, 0), v.fecha_proxima, v.dias_aviso, IFNULL(v.nota, '')"
+                + " FROM " + T + " v LEFT JOIN cuentas cu ON cu.cuenta_id = v.cuenta_id"
+                + " WHERE v.activo = 1 ORDER BY v.fecha_proxima, v.nombre COLLATE NOCASE", null)) {
+            while (c.moveToNext()) {
+                V v = new V();
+                v.id = c.getLong(0);
+                v.nombre = c.getString(1);
+                v.cuentaId = c.isNull(2) ? null : c.getLong(2);
+                v.cuenta = c.getString(3);
+                v.tipo = c.getString(4);
+                v.dia = c.getInt(5);
+                v.fecha = c.getInt(6);
+                v.aviso = c.getInt(7);
+                v.nota = c.getString(8);
+                l.add(v);
+            }
+        }
+        return l;
+    }
+
+    /** 2 = vencido, 1 = dentro del aviso previo (o hoy), 0 = lejano. */
+    static int estado(V v, int hoy) {
+        if (v.fecha < hoy) return 2;
+        LocalDate desde = aFecha(v.fecha).minusDays(Math.max(0, v.aviso));
+        return aEntero(desde) <= hoy ? 1 : 0;
+    }
+
+    /** Cuántos piden atención hoy (vencidos o dentro del aviso previo). */
+    public static int pendientes(Context ctx) {
+        try {
+            int hoy = hoy(), n = 0;
+            for (V v : leer(abrir(ctx))) if (estado(v, hoy) > 0) n++;
+            return n;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** Día habitual del mes siguiente (si el mes es más corto, su último día). */
+    static int siguienteMensual(int fecha, int dia) {
+        LocalDate d = aFecha(fecha).withDayOfMonth(1).plusMonths(1);
+        int diaReal = Math.min(dia <= 0 ? aFecha(fecha).getDayOfMonth() : dia, d.lengthOfMonth());
+        return aEntero(d.withDayOfMonth(diaReal));
+    }
+
+    // ─────────────────────────────────────────────
+    //  Lista
+    // ─────────────────────────────────────────────
+
+    public static void mostrar(Context ctx) {
+        SQLiteDatabase db = abrir(ctx);
+        List<V> lista = leer(db);
+        int hoy = hoy();
+        float d = ctx.getResources().getDisplayMetrics().density;
+
+        LinearLayout caja = new LinearLayout(ctx);
+        caja.setOrientation(LinearLayout.VERTICAL);
+        caja.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), 0);
+        ScrollView scroll = new ScrollView(ctx);
+        scroll.addView(caja);
+
+        AlertDialog dialogo = new AlertDialog.Builder(ctx)
+                .setTitle("⏰ Vencimientos")
+                .setView(scroll)
+                .setNegativeButton("Cerrar", null)
+                .create();
+        dialogo.setOnDismissListener(x -> refrescarIndicador(ctx));
+
+        int nVencidos = 0, nProximos = 0;
+        for (V v : lista) {
+            int est = estado(v, hoy);
+            if (est == 2) nVencidos++;
+            if (est == 1) nProximos++;
+        }
+        TextView resumen = new TextView(ctx);
+        resumen.setTextColor(Color.parseColor("#1F3FA6"));
+        resumen.setPadding(0, 0, 0, (int) (6 * d));
+        resumen.setText(lista.isEmpty()
+                ? "Aún no hay vencimientos. Agrega el primero con ＋."
+                : (nVencidos > 0 ? "🔴 " + nVencidos + " vencido(s)   " : "")
+                + (nProximos > 0 ? "🟡 " + nProximos + " para atender   " : "")
+                + (nVencidos + nProximos == 0 ? "✓ Nada pendiente por ahora. " : "")
+                + "\nToca uno para cumplirlo, corregir su fecha, editarlo o eliminarlo.");
+        caja.addView(resumen);
+
+        for (V v : lista) {
+            int est = estado(v, hoy);
+            long dias = ChronoUnit.DAYS.between(aFecha(hoy), aFecha(v.fecha));
+            String cuando = dias == 0 ? "hoy" : dias == 1 ? "mañana" : dias > 1 ? "en " + dias + " días"
+                    : "vencido hace " + (-dias) + " día(s)";
+            StringBuilder t = new StringBuilder();
+            t.append(est == 2 ? "🔴 " : est == 1 ? "🟡 " : "").append(v.nombre);
+            if (!v.cuenta.isEmpty()) t.append("  ·  ").append(v.cuenta);
+            t.append("\n📅 ").append(fecha(v.fecha)).append(" (").append(cuando).append(")  ·  ")
+                    .append(v.esUnico() ? "Inversión" : "Mensual, día " + v.dia);
+            if (v.aviso > 0 || !v.nota.isEmpty()) {
+                t.append("\n⏰ ");
+                if (v.aviso > 0) t.append("Desde el ").append(fecha(aEntero(aFecha(v.fecha).minusDays(v.aviso)))).append(": ");
+                t.append(v.nota.isEmpty() ? (v.esUnico() ? "analizar la renovación" : "preparar el pago") : v.nota);
+            }
+            TextView fila = opcion(ctx, t.toString());
+            GradientDrawable g = new GradientDrawable();
+            g.setCornerRadius(10 * d);
+            g.setColor(Color.parseColor(est == 2 ? "#EF9A9A" : est == 1 ? "#FFE082" : "#C5E1A5"));
+            g.setStroke((int) (1 * d), Color.parseColor(est == 2 ? "#C62828" : est == 1 ? "#F9A825" : "#7CB342"));
+            fila.setBackground(g);
+            fila.setOnClickListener(x -> {
+                dialogo.dismiss();
+                acciones(ctx, v);
+            });
+            caja.addView(fila);
+        }
+
+        TextView nuevo = opcion(ctx, "＋ Nuevo vencimiento");
+        nuevo.setOnClickListener(x -> {
+            dialogo.dismiss();
+            formulario(ctx, null);
+        });
+        caja.addView(nuevo);
+        dialogo.show();
+    }
+
+    private static void acciones(Context ctx, V v) {
+        String[] op = {"✔ Cumplido", "📅 Corregir la fecha de " + (v.esUnico() ? "vencimiento" : "este mes"),
+                "✎ Editar", "🗑 Eliminar"};
+        new AlertDialog.Builder(ctx)
+                .setTitle(v.nombre + " · " + fecha(v.fecha))
+                .setItems(op, (dd, w) -> {
+                    if (w == 0) cumplir(ctx, v);
+                    else if (w == 1) elegirFecha(ctx, v.fecha, f -> {
+                        abrir(ctx).execSQL("UPDATE " + T + " SET fecha_proxima = ? WHERE vencimiento_id = ?",
+                                new Object[]{f, v.id});
+                        Toast.makeText(ctx, v.nombre + ": " + fecha(f), Toast.LENGTH_SHORT).show();
+                        mostrar(ctx);
+                    }, () -> mostrar(ctx));
+                    else if (w == 2) formulario(ctx, v);
+                    else confirmarEliminar(ctx, v);
+                })
+                .setNegativeButton("Volver", (dd, w) -> mostrar(ctx))
+                .setOnCancelListener(dd -> mostrar(ctx))
+                .show();
+    }
+
+    private static void cumplir(Context ctx, V v) {
+        SQLiteDatabase db = abrir(ctx);
+        if (!v.esUnico()) {
+            int sig = siguienteMensual(v.fecha, v.dia);
+            db.execSQL("UPDATE " + T + " SET fecha_proxima = ?, ultimo_cumplido = ? WHERE vencimiento_id = ?",
+                    new Object[]{sig, hoy(), v.id});
+            Toast.makeText(ctx, "✔ " + v.nombre + ". Próximo: " + fecha(sig) + " (corrígelo si cambia).",
+                    Toast.LENGTH_LONG).show();
+            mostrar(ctx);
+            return;
+        }
+        new AlertDialog.Builder(ctx)
+                .setTitle("✔ " + v.nombre)
+                .setMessage("¿Qué pasó con la inversión?")
+                .setPositiveButton("🔁 Se renovó", (dd, w) -> elegirFecha(ctx, v.fecha, f -> {
+                    db.execSQL("UPDATE " + T + " SET fecha_proxima = ?, ultimo_cumplido = ? WHERE vencimiento_id = ?",
+                            new Object[]{f, hoy(), v.id});
+                    Toast.makeText(ctx, "🔁 " + v.nombre + ": nuevo vencimiento " + fecha(f), Toast.LENGTH_LONG).show();
+                    mostrar(ctx);
+                }, () -> mostrar(ctx)))
+                .setNeutralButton("✔ Se cerró", (dd, w) -> {
+                    db.execSQL("UPDATE " + T + " SET activo = 0, ultimo_cumplido = ? WHERE vencimiento_id = ?",
+                            new Object[]{hoy(), v.id});
+                    Toast.makeText(ctx, "✔ " + v.nombre + ": cerrada, sale de la lista.", Toast.LENGTH_LONG).show();
+                    mostrar(ctx);
+                })
+                .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
+                .show();
+    }
+
+    private static void confirmarEliminar(Context ctx, V v) {
+        new AlertDialog.Builder(ctx)
+                .setTitle("🗑 Eliminar vencimiento")
+                .setMessage("¿Eliminar \"" + v.nombre + "\"? La cuenta y sus registros no cambian.")
+                .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
+                .setPositiveButton("Eliminar", (dd, w) -> {
+                    abrir(ctx).delete(T, "vencimiento_id = ?", new String[]{String.valueOf(v.id)});
+                    mostrar(ctx);
+                })
+                .show();
+    }
+
+    // ─────────────────────────────────────────────
+    //  Nuevo / editar
+    // ─────────────────────────────────────────────
+
+    private static void formulario(Context ctx, V original) {
+        float d = ctx.getResources().getDisplayMetrics().density;
+        final boolean nuevo = original == null;
+        final V v = nuevo ? new V() : original;
+        if (nuevo) {
+            v.tipo = "MENSUAL";
+            v.fecha = hoy();
+            v.aviso = 1;
+            v.nota = "";
+            v.cuenta = "";
+        }
+
+        LinearLayout caja = new LinearLayout(ctx);
+        caja.setOrientation(LinearLayout.VERTICAL);
+        caja.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), 0);
+        ScrollView scroll = new ScrollView(ctx);
+        scroll.addView(caja);
+
+        EditText nombre = new EditText(ctx);
+        nombre.setHint("Nombre (p. ej. Claro, Tarjeta Nu, CDT Banco X)");
+        nombre.setSingleLine(true);
+        if (!nuevo) nombre.setText(v.nombre);
+        caja.addView(nombre);
+
+        RadioGroup tipo = new RadioGroup(ctx);
+        RadioButton mensual = new RadioButton(ctx);
+        mensual.setText("Mensual (tarjeta, servicio)");
+        mensual.setId(View.generateViewId());
+        RadioButton unico = new RadioButton(ctx);
+        unico.setText("Inversión de vencimiento único (CDT, ahorro fijo)");
+        unico.setId(View.generateViewId());
+        tipo.addView(mensual);
+        tipo.addView(unico);
+        tipo.check(v.esUnico() ? unico.getId() : mensual.getId());
+        caja.addView(tipo);
+
+        Button fechaBt = boton(ctx, "");
+        caja.addView(fechaBt);
+        Button cuentaBt = boton(ctx, "");
+        caja.addView(cuentaBt);
+
+        TextView avisoTx = new TextView(ctx);
+        avisoTx.setText("Días de aviso previo:");
+        avisoTx.setPadding(0, (int) (8 * d), 0, 0);
+        caja.addView(avisoTx);
+        EditText aviso = new EditText(ctx);
+        aviso.setInputType(InputType.TYPE_CLASS_NUMBER);
+        aviso.setText(String.valueOf(v.aviso));
+        caja.addView(aviso);
+
+        EditText nota = new EditText(ctx);
+        nota.setHint("Paso previo (p. ej. trasladar del bolsillo)");
+        nota.setText(v.nota);
+        caja.addView(nota);
+
+        final int[] fecha = {v.fecha};
+        final Long[] cuentaId = {v.cuentaId};
+        final String[] cuenta = {v.cuenta};
+        final boolean[] avisoTocado = {!nuevo};
+        Runnable pintar = () -> {
+            boolean esUnico = tipo.getCheckedRadioButtonId() == unico.getId();
+            fechaBt.setText("📅 " + (esUnico ? "Vence" : "Próximo vencimiento") + ": " + fecha(fecha[0])
+                    + (esUnico ? "" : "  (día habitual " + aFecha(fecha[0]).getDayOfMonth() + ")"));
+            cuentaBt.setText("Cuenta: " + (cuenta[0].isEmpty() ? "(ninguna)" : cuenta[0]));
+            nota.setHint(esUnico ? "Paso previo (p. ej. analizar la renovación)"
+                    : "Paso previo (p. ej. trasladar del bolsillo)");
+        };
+        pintar.run();
+        aviso.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { avisoTocado[0] = true; }
+            @Override public void afterTextChanged(Editable s) { }
+        });
+        tipo.setOnCheckedChangeListener((g, id) -> {
+            if (!avisoTocado[0]) {
+                aviso.setText(id == unico.getId() ? "2" : "1");
+                avisoTocado[0] = false;
+            }
+            pintar.run();
+        });
+        fechaBt.setOnClickListener(x -> elegirFecha(ctx, fecha[0], f -> {
+            fecha[0] = f;
+            pintar.run();
+        }, null));
+        cuentaBt.setOnClickListener(x -> elegirCuenta(ctx, (id, n) -> {
+            cuentaId[0] = id;
+            cuenta[0] = n;
+            pintar.run();
+        }));
+
+        AlertDialog dialogo = new AlertDialog.Builder(ctx)
+                .setTitle(nuevo ? "＋ Nuevo vencimiento" : "✎ " + v.nombre)
+                .setView(scroll)
+                .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
+                .setPositiveButton("Guardar", null)
+                .create();
+        dialogo.setOnShowListener(x -> dialogo.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(y -> {
+            String n = nombre.getText().toString().trim();
+            if (n.isEmpty()) {
+                nombre.setError("Escribe un nombre");
+                return;
+            }
+            int av;
+            try {
+                av = Integer.parseInt(aviso.getText().toString().trim());
+            } catch (NumberFormatException ex) {
+                av = 0;
+            }
+            boolean esUnico = tipo.getCheckedRadioButtonId() == unico.getId();
+            Object dia = esUnico ? null : aFecha(fecha[0]).getDayOfMonth();
+            SQLiteDatabase db = abrir(ctx);
+            String notaTx = nota.getText().toString().trim();
+            if (nuevo) {
+                db.execSQL("INSERT INTO " + T + " (nombre, cuenta_id, tipo, dia_habitual, fecha_proxima, dias_aviso, nota)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx});
+            } else {
+                db.execSQL("UPDATE " + T + " SET nombre = ?, cuenta_id = ?, tipo = ?, dia_habitual = ?, fecha_proxima = ?,"
+                        + " dias_aviso = ?, nota = ? WHERE vencimiento_id = ?",
+                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, v.id});
+            }
+            dialogo.dismiss();
+            mostrar(ctx);
+        }));
+        dialogo.show();
+    }
+
+    interface AlElegirFecha { void elegida(int aaaammdd); }
+
+    interface AlElegirCuenta { void elegida(Long cuentaId, String nombre); }
+
+    private static void elegirFecha(Context ctx, int actual, AlElegirFecha alElegir, Runnable alCancelar) {
+        LocalDate f = aFecha(actual);
+        DatePickerDialog dp = new DatePickerDialog(ctx, (vw, a, m, dia) -> alElegir.elegida(a * 10000 + (m + 1) * 100 + dia),
+                f.getYear(), f.getMonthValue() - 1, f.getDayOfMonth());
+        if (alCancelar != null) dp.setOnCancelListener(x -> alCancelar.run());
+        dp.show();
+    }
+
+    private static void elegirCuenta(Context ctx, AlElegirCuenta alElegir) {
+        final List<Long> ids = new ArrayList<>();
+        final List<String> nombres = new ArrayList<>();
+        ids.add(null);
+        nombres.add("(ninguna)");
+        try (Cursor c = abrir(ctx).rawQuery("SELECT cuenta_id, Cuenta FROM cuentas ORDER BY Cuenta COLLATE NOCASE", null)) {
+            while (c.moveToNext()) {
+                ids.add(c.getLong(0));
+                nombres.add(c.getString(1));
+            }
+        }
+        float d = ctx.getResources().getDisplayMetrics().density;
+        LinearLayout caja = new LinearLayout(ctx);
+        caja.setOrientation(LinearLayout.VERTICAL);
+        caja.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), 0);
+        EditText filtro = new EditText(ctx);
+        filtro.setHint("Escribe para filtrar");
+        filtro.setSingleLine(true);
+        caja.addView(filtro);
+        final List<Integer> visibles = new ArrayList<>();
+        ArrayAdapter<String> adaptador = new ArrayAdapter<>(ctx, android.R.layout.simple_list_item_1, new ArrayList<>());
+        ListView lista = new ListView(ctx);
+        lista.setAdapter(adaptador);
+        caja.addView(lista, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (ctx.getResources().getDisplayMetrics().heightPixels * 0.5)));
+        Runnable filtrar = () -> {
+            String q = filtro.getText().toString().trim().toLowerCase(Locale.ROOT);
+            visibles.clear();
+            adaptador.clear();
+            for (int i = 0; i < nombres.size(); i++) {
+                if (q.isEmpty() || nombres.get(i).toLowerCase(Locale.ROOT).contains(q)) {
+                    visibles.add(i);
+                    adaptador.add(nombres.get(i));
+                }
+            }
+            adaptador.notifyDataSetChanged();
+        };
+        filtro.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) { filtrar.run(); }
+        });
+        filtrar.run();
+        AlertDialog dialogo = new AlertDialog.Builder(ctx)
+                .setTitle("Cuenta del vencimiento")
+                .setView(caja)
+                .setNegativeButton("Cancelar", null)
+                .create();
+        lista.setOnItemClickListener((p, vw, pos, idx) -> {
+            int i = visibles.get(pos);
+            alElegir.elegida(ids.get(i), i == 0 ? "" : nombres.get(i));
+            dialogo.dismiss();
+        });
+        dialogo.show();
+    }
+
+    // ─────────────────────────────────────────────
+    //  Indicador en F1 (sin notificaciones del teléfono)
+    // ─────────────────────────────────────────────
+
+    private static void refrescarIndicador(Context ctx) {
+        if (ctx instanceof Activity && ((Activity) ctx).findViewById(android.R.id.content) != null) {
+            View viejo = ((Activity) ctx).findViewById(android.R.id.content).findViewWithTag(TAG_INDICADOR);
+            if (viejo != null) actualizarIndicador((Activity) ctx); // solo si ya estaba (F1 a la vista)
+        }
+    }
+
+    /** F1.onResume: "⏰ N" arriba a la izquierda si hay vencidos o dentro del aviso previo. */
+    public static void actualizarIndicador(Activity act) {
+        if (act == null) return;
+        ViewGroup content = act.findViewById(android.R.id.content);
+        if (content == null) return;
+        View viejo = content.findViewWithTag(TAG_INDICADOR);
+        if (viejo != null) content.removeView(viejo);
+        int hoy = hoy(), vencidos = 0, proximos = 0;
+        try {
+            for (V v : leer(abrir(act))) {
+                int est = estado(v, hoy);
+                if (est == 2) vencidos++;
+                if (est == 1) proximos++;
+            }
+        } catch (Exception e) {
+            return;
+        }
+        if (vencidos + proximos == 0) return;
+        float d = act.getResources().getDisplayMetrics().density;
+        TextView b = new TextView(act);
+        b.setTag(TAG_INDICADOR);
+        b.setText("⏰ " + (vencidos > 0 ? vencidos + " vencido(s)" : "")
+                + (vencidos > 0 && proximos > 0 ? "\n    " : "") + (proximos > 0 ? proximos + " por atender" : ""));
+        b.setTextSize(13);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextColor(Color.BLACK);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(10 * d);
+        g.setColor(Color.parseColor(vencidos > 0 ? "#EF9A9A" : "#FFE082"));
+        g.setStroke((int) (2 * d), Color.parseColor(vencidos > 0 ? "#C62828" : "#F9A825"));
+        b.setBackground(g);
+        b.setElevation(8 * d);
+        b.setPadding((int) (10 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+        p.setMargins((int) (6 * d), (int) (56 * d), 0, 0);
+        b.setLayoutParams(p);
+        b.setOnClickListener(x -> mostrar(act));
+        content.addView(b);
+    }
+
+    /** F1.onPause: el indicador solo se ve sobre F1. */
+    public static void ocultarIndicador(Activity act) {
+        if (act == null) return;
+        ViewGroup content = act.findViewById(android.R.id.content);
+        if (content == null) return;
+        View b = content.findViewWithTag(TAG_INDICADOR);
+        if (b != null) content.removeView(b);
+    }
+
+    // ─────────────────────────────────────────────
+    //  Utilidades
+    // ─────────────────────────────────────────────
+
+    static int hoy() {
+        return aEntero(LocalDate.now());
+    }
+
+    static LocalDate aFecha(int f) {
+        try {
+            return LocalDate.of(f / 10000, (f / 100) % 100, f % 100);
+        } catch (Exception e) {
+            return LocalDate.now();
+        }
+    }
+
+    static int aEntero(LocalDate d) {
+        return d.getYear() * 10000 + d.getMonthValue() * 100 + d.getDayOfMonth();
+    }
+
+    private static String fecha(int f) {
+        return (f % 100) + "/" + ((f / 100) % 100) + "/" + (f / 10000);
+    }
+
+    private static TextView opcion(Context ctx, String texto) {
+        float d = ctx.getResources().getDisplayMetrics().density;
+        TextView b = new TextView(ctx);
+        b.setText(texto);
+        b.setTextSize(15);
+        b.setTextColor(Color.BLACK);
+        b.setBackgroundResource(com.jj.appbalancev31.R.drawable.bg_opcion_accion);
+        b.setPadding((int) (12 * d), (int) (8 * d), (int) (12 * d), (int) (8 * d));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.setMargins(0, (int) (4 * d), 0, (int) (4 * d));
+        b.setLayoutParams(p);
+        return b;
+    }
+
+    private static Button boton(Context ctx, String texto) {
+        float d = ctx.getResources().getDisplayMetrics().density;
+        Button b = new Button(ctx);
+        b.setText(texto);
+        b.setAllCaps(false);
+        b.setTextSize(14);
+        b.setBackgroundResource(com.jj.appbalancev31.R.drawable.bg_opcion_accion);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.setMargins(0, (int) (4 * d), 0, (int) (4 * d));
+        b.setLayoutParams(p);
+        return b;
+    }
+}

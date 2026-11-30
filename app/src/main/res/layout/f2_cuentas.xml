@@ -134,6 +134,16 @@
                     android:text="⚖"
                     android:textAllCaps="false" />
 
+                <!-- ⭐ NUEVO (30-nov, Jorge): vencimientos (A42). -->
+                <Button
+                    android:id="@+id/vencimientos_XBt"
+                    style="@style/BotonBarraF2"
+                    android:tooltipText="Vencimientos"
+                    android:contentDescription="Vencimientos"
+                    android:minHeight="0dp"
+                    android:text="⏰"
+                    android:textAllCaps="false" />
+
                 <Button
                     android:id="@+id/calculadoraLibre_XBt"
                     style="@style/BotonBarraF2"

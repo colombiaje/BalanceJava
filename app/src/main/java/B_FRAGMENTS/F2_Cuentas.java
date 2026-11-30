@@ -957,6 +957,10 @@ public class F2_Cuentas extends DialogFragment {
         if (consultarCuentaF2_XTv != null) consultarCuentaF2_XTv.setOnClickListener(v -> abrirConsultaF2());
         View fusionar_XBt = inflarViews_View.findViewById(R.id.fusionarCuentas_XBt);
         if (fusionar_XBt != null) fusionar_XBt.setOnClickListener(v -> mostrarFusionCuentas());
+        View vencimientos_XBt = inflarViews_View.findViewById(R.id.vencimientos_XBt); // ⭐ (30-nov)
+        if (vencimientos_XBt != null) vencimientos_XBt.setOnClickListener(v -> {
+            if (getActivity() != null) A1BASES.A42_Vencimientos.mostrar(getActivity());
+        });
         View conciliar_XBt = inflarViews_View.findViewById(R.id.conciliarCuentas_XBt);
         if (conciliar_XBt != null) conciliar_XBt.setOnClickListener(v -> {
             if (getActivity() != null) A1BASES.A41_Conciliacion.mostrar(getActivity(), null); // null: A41 navega por sí misma (desde F1 o F2)
