@@ -71,6 +71,11 @@ public final class A41_Conciliacion {
     //  Cálculos (sin interfaz)
     // ─────────────────────────────────────────────
 
+    /** (30-nov) Saldo del banco ya escrito: no vacío y, si redondea a 0 mil, que sea un 0 exacto. */
+    static boolean bancoEscrito(Long pesos) {
+        return pesos != null && (pesos == 0 || aMiles(pesos) != 0);
+    }
+
     /** Pesos corrientes → miles, al mil más cercano con la mitad hacia arriba (10.500 → 11). */
     static long aMiles(long pesosSinSigno) {
         return (Math.abs(pesosSinSigno) + 500) / 1000;
@@ -391,7 +396,7 @@ public final class A41_Conciliacion {
                         + fechaHoraRegistro(db, id);
             }
         }
-        if (e.bancoPesos == null) return cuadre;
+        if (!bancoEscrito(e.bancoPesos)) return cuadre;
         long banco = e.signo * aMiles(e.bancoPesos);
         long dif = libros(db, id, e.corte) - banco;
         String curso = Math.abs(dif) <= TOLERANCIA
@@ -629,7 +634,10 @@ public final class A41_Conciliacion {
         };
         recalcular[0] = () -> {
             long lib = libros(db, e.cuentaId, e.corte);
-            Long bancoMiles = e.bancoPesos == null ? null : e.signo * aMiles(e.bancoPesos);
+            // ⭐ (30-nov, bug de Jorge) Menos de 500 pesos redondea a 0 mil: con libros en 0 el primer
+            // dígito ya "cuadraba" y sacaba al usuario. Se toma como saldo aún sin escribir, salvo
+            // un "0" exacto (banco en cero de verdad).
+            Long bancoMiles = !bancoEscrito(e.bancoPesos) ? null : e.signo * aMiles(e.bancoPesos);
             if (e.fechaUltima == null) {
                 ultima.setText("Nunca conciliada: se ven todas las líneas hasta el corte.");
             } else {
@@ -845,6 +853,9 @@ public final class A41_Conciliacion {
                     try {
                         e.cerrada = true; // desde aquí nada vuelve a escribir "en curso"
                         cerrarVerificado(db, e, banco, libros);
+                        // ⭐ (30-nov, bug de Jorge) Antes de armar la lista: el OnDismissListener corre
+                        // después y la lista quedaba resaltando la cuenta anterior.
+                        ultimaCuentaId = e.cuentaId;
                         dialogo.dismiss();
                         Toast.makeText(ctx, e.cuenta + ": conciliada al " + fecha(e.corte) + ".", Toast.LENGTH_LONG).show();
                         mostrar(ctx, acciones);
@@ -999,7 +1010,7 @@ public final class A41_Conciliacion {
             SQLiteDatabase db = abrir(act);
             Estado e = leerEstado(db, volverCuentaId, volverCuenta);
             long lib = libros(db, volverCuentaId, e.corte);
-            if (e.bancoPesos != null) {
+            if (bancoEscrito(e.bancoPesos)) {
                 long banco = e.signo * aMiles(e.bancoPesos);
                 datos = "\nLibros $ " + lib + "\nBanco $ " + banco + "\nDif. $ " + (lib - banco);
             } else {
