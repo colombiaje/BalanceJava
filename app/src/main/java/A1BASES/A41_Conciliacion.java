@@ -533,6 +533,9 @@ public final class A41_Conciliacion {
         acciones1.addView(conciliada);
         raiz.addView(acciones1);
         LinearLayout acciones2 = new LinearLayout(ctx);
+        // ⭐ (30-nov) Sin esto LinearLayout alinea los botones por la línea base del texto, y el de
+        // dos renglones queda más abajo que "◀ Cuentas".
+        acciones2.setBaselineAligned(false);
         // ⭐ (29-nov, Jorge) Si cuadra se concilia sola; el único botón es la decisión de dejarla
         // descuadrada por causas externas. "✔ Conciliada" ya no se muestra.
         Button conDiferencia = boton(ctx, "¿Queda descuadrada por causas externas?");
@@ -639,6 +642,9 @@ public final class A41_Conciliacion {
             conciliada.setVisibility(View.GONE);
             boolean cuadra = listo && Math.abs(lib - bancoMiles) <= TOLERANCIA;
             listoParaCerrar[0] = cuadra;
+            // ⭐ (30-nov, Jorge) Al cuadrar mientras se escribe, se guarda de una vez y se pasa a la
+            // lista, sin dejar la ventana en medio.
+            if (cuadra && !e.cerrada && dialogo.isShowing()) raiz.post(auto[0]);
             // (5) "¿Queda descuadrada…?" en dos renglones: la fila 2 sube de altura y se alinea
             int alto = (int) ((listo && !cuadra ? 56 : 36) * d);
             for (Button bt : new Button[]{conDiferencia, verLineasBt, volver}) {
