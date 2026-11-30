@@ -632,6 +632,11 @@ public final class A41_Conciliacion {
                         .show();
             }
         };
+        // Temporizador de los 2 s: solo actúa si la ventana sigue abierta (si se fue a F1, no).
+        final Runnable[] espera = new Runnable[1];
+        espera[0] = () -> {
+            if (dialogo.isShowing() && !saliendoAF1[0]) auto[0].run();
+        };
         recalcular[0] = () -> {
             long lib = libros(db, e.cuentaId, e.corte);
             // ⭐ (30-nov, bug de Jorge) Menos de 500 pesos redondea a 0 mil: con libros en 0 el primer
@@ -665,10 +670,10 @@ public final class A41_Conciliacion {
             } else {
                 long dif = lib - bancoMiles;
                 if (dif == 0) {
-                    estadoTv.setText("✓ Cuadra · se guarda con ✓ del teclado o al salir");
+                    estadoTv.setText("✓ Cuadra · se guarda en 2 s (sigue escribiendo si falta)");
                     estadoTv.setTextColor(Color.parseColor("#2E7D32"));
                 } else if (Math.abs(dif) <= TOLERANCIA) {
-                    estadoTv.setText("≈ Cuadra (redondeo $ " + dif + ") · se guarda con ✓ del teclado o al salir");
+                    estadoTv.setText("≈ Cuadra (redondeo $ " + dif + ") · se guarda en 2 s (sigue escribiendo si falta)");
                     estadoTv.setTextColor(Color.parseColor("#2E7D32"));
                 } else {
                     estadoTv.setText("⚠ Diferencia $ " + dif + "  (libros − banco)");
@@ -693,9 +698,11 @@ public final class A41_Conciliacion {
             conciliada.setVisibility(View.GONE);
             boolean cuadra = listo && Math.abs(lib - bancoMiles) <= TOLERANCIA;
             listoParaCerrar[0] = cuadra;
-            // ⭐ (30-nov, Jorge) Al cuadrar mientras se escribe, se guarda de una vez y se pasa a la
-            // lista, sin dejar la ventana en medio.
-            if (cuadra && !e.cerrada && dialogo.isShowing()) raiz.post(auto[0]);
+            // ⭐ (30-nov, Jorge) Al cuadrar mientras se escribe NO se cierra de inmediato: una cifra a
+            // medio escribir puede coincidir con los libros (p. ej. libros 1 y "1000" de 1.000.000).
+            // Se guarda tras 2 s sin escribir (cada tecla reinicia la espera) o al tocar ✓ del teclado.
+            raiz.removeCallbacks(espera[0]);
+            if (cuadra && !e.cerrada && dialogo.isShowing()) raiz.postDelayed(espera[0], 2000);
             // (5) "¿Queda descuadrada…?" en dos renglones: la fila 2 sube de altura y se alinea
             int alto = (int) ((listo && !cuadra ? 56 : 36) * d);
             for (Button bt : new Button[]{conDiferencia, verLineasBt, volver}) {
