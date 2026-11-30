@@ -348,8 +348,10 @@ public final class A41_Conciliacion {
                 cuadre = "⚠ Modificada después de conciliar al " + fecha(e.fechaUltima)
                         + ": libros $ " + hoyLibros + " (eran $ " + e.librosUltimo + ")";
             } else {
+                // ⭐ (30-nov, Jorge) Valores del cuadre al frente de la fecha.
                 cuadre = "✓ Conciliada al " + fecha(e.fechaUltima)
-                        + (e.diferenciaAceptada != 0 ? " · dif. aceptada $ " + e.diferenciaAceptada : "")
+                        + " · Libros $ " + e.librosUltimo + " · Banco $ " + e.bancoUltimo
+                        + " · Dif. $ " + e.diferenciaAceptada
                         + fechaHoraRegistro(db, id);
             }
         }
