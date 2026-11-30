@@ -196,6 +196,42 @@ public final class A41_Conciliacion {
         long valor;
         int fecha;
         boolean marcada;
+        String pista; // ⭐ (30-nov, fase 3) c1/c2/c3, o null
+    }
+
+    // ─────────────────────────────────────────────
+    //  ⭐ (30-nov, Jorge, fase 3) Ayudas para hallar la diferencia (libros − banco), solo entre
+    //  las líneas SIN ✓ (las marcadas ya se verificaron contra el extracto):
+    //   c1: la línea vale exactamente la diferencia → registrada de más (o duplicada).
+    //   c2: la línea vale la mitad de la diferencia → registrada con el signo cambiado.
+    //   c3: corrigiéndola por la diferencia quedan las mismas cifras con dos vecinas
+    //       intercambiadas (p. ej. 52 por 25) → error de digitación. Toda transposición deja
+    //       una diferencia divisible por 9.
+    // ─────────────────────────────────────────────
+    static String pistaPara(long valor, long dif) {
+        if (dif == 0) return null;
+        if (valor == dif) return "c1: vale la diferencia (¿registrada de más o duplicada?)";
+        if (dif % 2 == 0 && valor == dif / 2) return "c2: vale la mitad de la diferencia (¿signo cambiado?)";
+        if (Math.abs(dif) % 9 == 0) {
+            long correcto = valor - dif;
+            if (Long.signum(correcto) == Long.signum(valor) && esTransposicion(Math.abs(valor), Math.abs(correcto))) {
+                return "c3: ¿cifras intercambiadas? debería ser $ " + correcto;
+            }
+        }
+        return null;
+    }
+
+    /** true si a y b tienen las mismas cifras salvo dos vecinas intercambiadas. */
+    static boolean esTransposicion(long a, long b) {
+        String x = Long.toString(a), y = Long.toString(b);
+        if (x.length() != y.length() || x.equals(y)) return false;
+        for (int i = 0; i + 1 < x.length(); i++) {
+            if (x.charAt(i) != y.charAt(i)) {
+                return x.charAt(i) == y.charAt(i + 1) && x.charAt(i + 1) == y.charAt(i)
+                        && x.substring(i + 2).equals(y.substring(i + 2));
+            }
+        }
+        return false;
     }
 
     /** Líneas posteriores al último cuadre y hasta el corte, con su ✓ guardado. */
@@ -471,6 +507,9 @@ public final class A41_Conciliacion {
         raiz.addView(estadoTv);
         TextView marcasTv = texto(ctx, 13, "#1F3FA6");
         raiz.addView(marcasTv);
+        TextView pistasTv = texto(ctx, 13, "#6A1B9A"); // ⭐ fase 3
+        pistasTv.setTypeface(Typeface.DEFAULT_BOLD);
+        raiz.addView(pistasTv);
 
         final List<Linea> datos = new ArrayList<>();
         final AlertDialog[] dialogoAbierto = new AlertDialog[1];
@@ -501,7 +540,8 @@ public final class A41_Conciliacion {
                     tx = (TextView) fila.getChildAt(1);
                 }
                 final Linea li = datos.get(i);
-                fila.setBackgroundColor(i % 2 == 0 ? Color.WHITE : Color.parseColor("#F3E5F5"));
+                fila.setBackgroundColor(li.pista != null ? Color.parseColor("#FFF59D")
+                        : i % 2 == 0 ? Color.WHITE : Color.parseColor("#F3E5F5"));
                 cb.setOnCheckedChangeListener(null);
                 cb.setChecked(li.marcada);
                 cb.setOnCheckedChangeListener((b, si) -> {
@@ -509,7 +549,8 @@ public final class A41_Conciliacion {
                     marcar(db, e.cuentaId, li, si);
                     recalcular[0].run();
                 });
-                tx.setText(fechaCorta(li.fecha) + " · Doc " + li.documento + " · $ " + li.valor + "\n" + li.descripcion);
+                tx.setText((li.pista != null ? "🔎 " + li.pista + "\n" : "")
+                        + fechaCorta(li.fecha) + " · Doc " + li.documento + " · $ " + li.valor + "\n" + li.descripcion);
                 tx.setOnClickListener(x -> {
                     if ("0".equals(li.documento.trim())) {
                         Toast.makeText(ctx, "Saldo inicial (doc 0): no se modifica desde aquí.", Toast.LENGTH_LONG).show();
@@ -652,6 +693,42 @@ public final class A41_Conciliacion {
             for (Button bt : new Button[]{conDiferencia, verLineasBt, volver}) {
                 bt.getLayoutParams().height = alto;
                 bt.requestLayout();
+            }
+            // ⭐ fase 3: pistas para hallar la diferencia
+            boolean cambio = false;
+            int nPistas = 0, primera = -1;
+            long difActual = listo ? lib - bancoMiles : 0;
+            for (int k = 0; k < datos.size(); k++) {
+                Linea li = datos.get(k);
+                String nueva = listo && !cuadra && !li.marcada ? pistaPara(li.valor, difActual) : null;
+                if (nueva != null) {
+                    nPistas++;
+                    if (primera < 0) primera = k;
+                }
+                if (nueva == null ? li.pista != null : !nueva.equals(li.pista)) {
+                    li.pista = nueva;
+                    cambio = true;
+                }
+            }
+            if (listo && !cuadra) {
+                String t = nPistas > 0
+                        ? "🔎 " + nPistas + " línea(s) sospechosa(s) resaltada(s) en amarillo."
+                        : "🔎 Ninguna línea sin ✓ explica la diferencia: puede faltar un registro (＋ Registrar)"
+                          + " o ser varias líneas.";
+                if (Math.abs(difActual) % 9 == 0 && nPistas == 0) {
+                    t += "\n   La diferencia es divisible por 9: revisa cifras intercambiadas al digitar.";
+                }
+                pistasTv.setText(t);
+                pistasTv.setVisibility(View.VISIBLE);
+            } else {
+                pistasTv.setVisibility(View.GONE);
+            }
+            if (cambio) {
+                final int ir = primera;
+                lista.post(() -> {
+                    adaptador.notifyDataSetChanged();
+                    if (ir >= 0) lista.setSelection(ir);
+                });
             }
             boolean todo = !cuadra || verLineas[0];
             int vis = todo ? View.VISIBLE : View.GONE;
