@@ -201,7 +201,9 @@ public final class A41_Conciliacion {
     /** Líneas posteriores al último cuadre y hasta el corte, con su ✓ guardado. */
     private static List<Linea> lineas(SQLiteDatabase db, Estado e) {
         List<Linea> l = new ArrayList<>();
-        int desde = e.fechaUltima != null ? e.fechaUltima : 0;
+        // ⭐ (30-nov, Jorge) Siempre todas las líneas hasta el corte, como la primera vez: así se
+        // puede retomar una conciliación ya hecha o ver cómo quedó.
+        int desde = 0;
         try (Cursor c = db.rawQuery("SELECT t.c1_Documento, t.c2_ItemDoc, IFNULL(t.c5_Valor, 0), IFNULL(t.c6_Descripcion, ''), "
                 + FECHA + " AS f, (m.cuenta_id IS NOT NULL) FROM transacciones t"
                 + " LEFT JOIN " + M + " m ON m.cuenta_id = t.cuenta_id AND m.c1_Documento = t.c1_Documento"
@@ -259,8 +261,9 @@ public final class A41_Conciliacion {
         AlertDialog dialogo = new AlertDialog.Builder(ctx)
                 .setTitle("⚖ Conciliación de cuentas")
                 .setView(scroll)
-                .setNegativeButton("Cerrar", null)
+                .setNegativeButton("Cerrar", (dd, w) -> ultimaCuentaId = null)
                 .create();
+        dialogo.setOnCancelListener(dd -> ultimaCuentaId = null);
 
         TextView ayuda = new TextView(ctx);
         ayuda.setText(filas.isEmpty()
@@ -275,6 +278,14 @@ public final class A41_Conciliacion {
             final String nombre = (String) f[1];
             String estado = estadoParaLista(db, id, nombre);
             TextView b = opcion(ctx, nombre + "\n" + estado);
+            if (ultimaCuentaId != null && ultimaCuentaId == id) {
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                        new int[]{Color.parseColor("#FFE082"), Color.parseColor("#C5E1A5"), Color.parseColor("#9CCC65")});
+                g.setCornerRadius(10 * d);
+                g.setStroke((int) (2 * d), Color.parseColor("#F9A825"));
+                b.setBackground(g);
+            }
             b.setOnClickListener(x -> {
                 dialogo.dismiss();
                 conciliar(ctx, id, nombre, acciones);
@@ -314,6 +325,18 @@ public final class A41_Conciliacion {
      *  - la conciliación en curso, si se escribió el saldo del banco: "cuadra (falta confirmar)"
      *    o "no cuadra: diferencia $ …", a su fecha de corte.
      */
+    /** "\n  hecha el 30/11/2026 00:22" a partir de fecha_registro (yyyy-MM-dd HH:mm:ss). */
+    private static String fechaHoraRegistro(SQLiteDatabase db, long id) {
+        try (Cursor c = db.rawQuery("SELECT fecha_registro FROM " + T + " WHERE cuenta_id = ?",
+                new String[]{String.valueOf(id)})) {
+            if (!c.moveToFirst() || c.isNull(0)) return "";
+            String r = c.getString(0); // 2026-11-30 00:22:04
+            if (r.length() < 16) return "";
+            return "\n   hecha el " + r.substring(8, 10) + "/" + r.substring(5, 7) + "/" + r.substring(0, 4)
+                    + " " + r.substring(11, 16);
+        }
+    }
+
     private static String estadoParaLista(SQLiteDatabase db, long id, String nombre) {
         Estado e = leerEstado(db, id, nombre);
         String cuadre;
@@ -326,7 +349,8 @@ public final class A41_Conciliacion {
                         + ": libros $ " + hoyLibros + " (eran $ " + e.librosUltimo + ")";
             } else {
                 cuadre = "✓ Conciliada al " + fecha(e.fechaUltima)
-                        + (e.diferenciaAceptada != 0 ? " · dif. aceptada $ " + e.diferenciaAceptada : "");
+                        + (e.diferenciaAceptada != 0 ? " · dif. aceptada $ " + e.diferenciaAceptada : "")
+                        + fechaHoraRegistro(db, id);
             }
         }
         if (e.bancoPesos == null) return cuadre;
@@ -448,6 +472,9 @@ public final class A41_Conciliacion {
 
         final List<Linea> datos = new ArrayList<>();
         final AlertDialog[] dialogoAbierto = new AlertDialog[1];
+        final boolean[] saliendoAF1 = {false};   // ir a F1: no cerrar ni ir a la lista
+        final boolean[] irALista = {false};      // ◀ Cuentas
+        final boolean[] listoParaCerrar = {false}; // cuadra y hay saldo del banco
         final Runnable[] recalcular = new Runnable[1];
         BaseAdapter adaptador = new BaseAdapter() {
             @Override public int getCount() { return datos.size(); }
@@ -487,6 +514,7 @@ public final class A41_Conciliacion {
                         return;
                     }
                     marcarSalida(e);
+                    saliendoAF1[0] = true;
                     dialogoAbierto[0].dismiss();
                     acciones.abrirDocumento(li.documento);
                 });
@@ -510,6 +538,8 @@ public final class A41_Conciliacion {
         Button conDiferencia = boton(ctx, "¿Queda descuadrada por causas externas?");
         Button verLineasBt = boton(ctx, "☰ Ver líneas");
         Button volver = boton(ctx, "◀ Cuentas");
+        conDiferencia.setTextSize(13);
+        conDiferencia.setMaxLines(2);
         acciones2.addView(conDiferencia);
         acciones2.addView(verLineasBt);
         acciones2.addView(volver);
@@ -530,13 +560,14 @@ public final class A41_Conciliacion {
         // dato se queda quieto 1,5 s (para no cerrar con cifras a medio escribir), se cierra sola.
         final Runnable[] auto = new Runnable[1];
         auto[0] = () -> {
-            if (!dialogo.isShowing() || e.cerrada) return;
+            if (e.cerrada) return;
             long dif = calc[1] - calc[0];
             try {
                 e.cerrada = true;
                 cerrarVerificado(db, e, calc[0], calc[1]);
                 // ⭐ (29-nov, Jorge) Terminado el paso, se va a la lista de cuentas con su estado.
-                dialogo.dismiss();
+                ultimaCuentaId = e.cuentaId;
+                if (dialogo.isShowing()) dialogo.dismiss();
                 Toast.makeText(ctx, "✓ " + e.cuenta + ": conciliada al " + fecha(e.corte)
                         + (dif != 0 ? " (redondeo $ " + dif + ")" : ""), Toast.LENGTH_LONG).show();
                 mostrar(ctx, acciones);
@@ -551,7 +582,6 @@ public final class A41_Conciliacion {
             }
         };
         recalcular[0] = () -> {
-            raiz.removeCallbacks(auto[0]);
             long lib = libros(db, e.cuentaId, e.corte);
             Long bancoMiles = e.bancoPesos == null ? null : e.signo * aMiles(e.bancoPesos);
             if (e.fechaUltima == null) {
@@ -581,10 +611,10 @@ public final class A41_Conciliacion {
             } else {
                 long dif = lib - bancoMiles;
                 if (dif == 0) {
-                    estadoTv.setText("✓ Cuadra · guardando la conciliación…");
+                    estadoTv.setText("✓ Cuadra · se guarda con ✓ del teclado o al salir");
                     estadoTv.setTextColor(Color.parseColor("#2E7D32"));
                 } else if (Math.abs(dif) <= TOLERANCIA) {
-                    estadoTv.setText("≈ Cuadra (redondeo $ " + dif + ") · guardando la conciliación…");
+                    estadoTv.setText("≈ Cuadra (redondeo $ " + dif + ") · se guarda con ✓ del teclado o al salir");
                     estadoTv.setTextColor(Color.parseColor("#2E7D32"));
                 } else {
                     estadoTv.setText("⚠ Diferencia $ " + dif + "  (libros − banco)");
@@ -608,7 +638,13 @@ public final class A41_Conciliacion {
             boolean listo = corteValido && bancoMiles != null;
             conciliada.setVisibility(View.GONE);
             boolean cuadra = listo && Math.abs(lib - bancoMiles) <= TOLERANCIA;
-            if (cuadra && !e.cerrada) raiz.postDelayed(auto[0], 1500);
+            listoParaCerrar[0] = cuadra;
+            // (5) "¿Queda descuadrada…?" en dos renglones: la fila 2 sube de altura y se alinea
+            int alto = (int) ((listo && !cuadra ? 56 : 36) * d);
+            for (Button bt : new Button[]{conDiferencia, verLineasBt, volver}) {
+                bt.getLayoutParams().height = alto;
+                bt.requestLayout();
+            }
             boolean todo = !cuadra || verLineas[0];
             int vis = todo ? View.VISIBLE : View.GONE;
             lista.setVisibility(vis);
@@ -654,27 +690,52 @@ public final class A41_Conciliacion {
                 recalcular[0].run();
             }
         });
-        registrar.setOnClickListener(x -> {
-            guardarEnCurso(db, e);
-            marcarSalida(e);
-            dialogo.dismiss();
-            acciones.nuevoDocumento();
-            Toast.makeText(ctx, "Al guardar el documento vuelves a la conciliación (o con ⚖ Volver).",
-                    Toast.LENGTH_LONG).show();
-        });
         verLineasBt.setOnClickListener(x -> {
             verLineas[0] = !verLineas[0];
             recalcular[0].run();
         });
         volver.setOnClickListener(x -> {
+            irALista[0] = true;
             dialogo.dismiss();
-            mostrar(ctx, acciones);
+        });
+        registrar.setOnClickListener(x -> {
+            guardarEnCurso(db, e);
+            marcarSalida(e);
+            saliendoAF1[0] = true;
+            dialogo.dismiss();
+            acciones.nuevoDocumento();
+            Toast.makeText(ctx, "Al guardar el documento vuelves a la conciliación (o con ⚖ Volver).",
+                    Toast.LENGTH_LONG).show();
+        });
+        // ⭐ (30-nov, Jorge) Si cuadra se guarda sola: con ✓ del teclado, o al salir de la ventana
+        // (◀ Cuentas, Cerrar, atrás). Ir a F1 no la cierra. Al salir, esta cuenta queda resaltada.
+        banco.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        banco.setOnEditorActionListener((v, accion, ev) -> {
+            if (listoParaCerrar[0]) {
+                auto[0].run();
+                return true;
+            }
+            return false;
+        });
+        dialogo.setOnDismissListener(di -> {
+            ultimaCuentaId = e.cuentaId;
+            if (saliendoAF1[0] || e.cerrada) return;
+            if (listoParaCerrar[0]) {
+                auto[0].run(); // guarda y muestra la lista
+            } else if (irALista[0]) {
+                mostrar(ctx, acciones);
+            }
         });
         conciliada.setOnClickListener(x -> confirmarCierre(ctx, db, e, calc, false, dialogo, acciones));
         conDiferencia.setOnClickListener(x -> confirmarCierre(ctx, db, e, calc, true, dialogo, acciones));
 
         // ⭐ Si se abre una cuenta por primera vez, la fila nace al escribir algo (guardarEnCurso).
         recargar.run();
+        // (1) Si al abrir (p. ej. al volver de F1) ya cuadra, se guarda sin mostrar la ventana.
+        if (listoParaCerrar[0]) {
+            auto[0].run();
+            return;
+        }
         if (avisoAlAbrir != null) {
             estadoTv.setText(avisoAlAbrir);
             estadoTv.setTextColor(Color.parseColor("#2E7D32"));
@@ -728,6 +789,8 @@ public final class A41_Conciliacion {
 
     /** Mensaje para la próxima apertura de una cuenta (tras la conciliación automática). */
     private static String avisoAlAbrir;
+    /** (30-nov, Jorge) Última cuenta de la que se salió: se resalta en la lista hasta cerrarla. */
+    private static Long ultimaCuentaId;
 
     private static Long volverCuentaId;
     private static String volverCuenta;
