@@ -902,13 +902,13 @@ public final class A42_Vencimientos {
         final List<String> nombres = new ArrayList<>();
         ids.add(null);
         nombres.add("(ninguna)");
-        boolean filtrar = clase != null && !clase.isEmpty();
+        boolean porClase = clase != null && !clase.isEmpty();
         try (Cursor c = abrir(ctx).rawQuery("SELECT cu.cuenta_id, cu.Cuenta FROM cuentas cu"
                 + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_TIPO_CUENTA + " tc ON tc.tipo_cuenta_id = cu.tipo_cuenta_id"
                 + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASIFICACION_CONTABLE + " cc ON cc.clasificacion_id = tc.clasificacion_id"
                 + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASE_CONTABLE + " cl ON cl.clase_id = cc.clase_id"
-                + (filtrar ? " WHERE cl.nombre = ?" : "")
-                + " ORDER BY cu.Cuenta COLLATE NOCASE", filtrar ? new String[]{clase} : null)) {
+                + (porClase ? " WHERE cl.nombre = ?" : "")
+                + " ORDER BY cu.Cuenta COLLATE NOCASE", porClase ? new String[]{clase} : null)) {
             while (c.moveToNext()) {
                 ids.add(c.getLong(0));
                 nombres.add(c.getString(1));
@@ -947,7 +947,7 @@ public final class A42_Vencimientos {
         });
         filtrar.run();
         AlertDialog dialogo = new AlertDialog.Builder(ctx)
-                .setTitle(filtrar ? "Cuenta del " + clase : "Cuenta del vencimiento")
+                .setTitle(porClase ? "Cuenta del " + clase : "Cuenta del vencimiento")
                 .setView(caja)
                 .setNegativeButton("Cancelar", null)
                 .create();
