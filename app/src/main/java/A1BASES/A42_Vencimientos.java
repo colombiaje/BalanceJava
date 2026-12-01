@@ -298,7 +298,7 @@ public final class A42_Vencimientos {
                 : (nVencidos > 0 ? "🔴 " + nVencidos + " vencido(s)   " : "")
                 + (nProximos > 0 ? "🟡 " + nProximos + " para atender   " : "")
                 + (nVencidos + nProximos == 0 ? "✓ Nada pendiente por ahora. " : "")
-                + "\nToca uno para cumplirlo, corregir su fecha, editarlo o eliminarlo.");
+                + "\nToca uno para abrirlo: fecha vencida, corregir fecha, historial, editar o eliminar.");
         caja.addView(resumen);
 
         String claseActual = null, subActual = null;
@@ -346,7 +346,7 @@ public final class A42_Vencimientos {
             fila.setBackground(g);
             fila.setOnClickListener(x -> {
                 dialogo.dismiss();
-                acciones(ctx, v);
+                formulario(ctx, v); // ⭐ (1-dic, Jorge) directo a la edición, con todas las acciones
             });
             caja.addView(fila);
         }
@@ -396,7 +396,7 @@ public final class A42_Vencimientos {
             int sig = siguientePeriodo(v.fecha, v.dia, v.periodo);
             db.execSQL("UPDATE " + T + " SET fecha_proxima = ?, ultimo_cumplido = ? WHERE vencimiento_id = ?",
                     new Object[]{sig, hoy(), v.id});
-            Toast.makeText(ctx, "✔ " + v.nombre + ". Próximo: " + fecha(sig) + " (corrígelo si cambia).",
+            Toast.makeText(ctx, "✔ " + v.nombre + ": fecha vencida. Próximo: " + fecha(sig) + " (corrígelo con la factura).",
                     Toast.LENGTH_LONG).show();
             mostrar(ctx);
             return;
@@ -484,6 +484,45 @@ public final class A42_Vencimientos {
         nombre.setHint("Nombre (p. ej. Claro, Tarjeta Nu, CDT Banco X)");
         nombre.setSingleLine(true);
         if (!nuevo) nombre.setText(v.nombre);
+        // ⭐ (1-dic, Jorge) Acciones arriba de la edición: flujo corto y directo.
+        final AlertDialog[] dlg = new AlertDialog[1];
+        if (!nuevo) {
+            LinearLayout fila1 = new LinearLayout(ctx);
+            fila1.setBaselineAligned(false);
+            Button vencidaBt = boton(ctx, "✔ Fecha vencida\n(pasar a la siguiente)");
+            Button corregirBt = boton(ctx, "📅 Corregir\nfecha");
+            fila1.addView(vencidaBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.4f));
+            fila1.addView(corregirBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+            LinearLayout fila2 = new LinearLayout(ctx);
+            fila2.setBaselineAligned(false);
+            Button historialBt = boton(ctx, "🧾 Historial de pagos");
+            Button eliminarBt = boton(ctx, "🗑 Eliminar");
+            fila2.addView(historialBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f));
+            fila2.addView(eliminarBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            for (Button bt : new Button[]{vencidaBt, corregirBt, historialBt, eliminarBt}) {
+                ((LinearLayout.LayoutParams) bt.getLayoutParams()).setMargins((int) (2 * d), (int) (2 * d), (int) (2 * d), (int) (2 * d));
+            }
+            caja.addView(fila1);
+            caja.addView(fila2);
+            vencidaBt.setOnClickListener(x -> {
+                dlg[0].dismiss();
+                cumplir(ctx, v);
+            });
+            corregirBt.setOnClickListener(x -> {
+                dlg[0].dismiss();
+                elegirFecha(ctx, v.fecha, f -> {
+                    abrir(ctx).execSQL("UPDATE " + T + " SET fecha_proxima = ? WHERE vencimiento_id = ?",
+                            new Object[]{f, v.id});
+                    Toast.makeText(ctx, v.nombre + ": " + fecha(f), Toast.LENGTH_SHORT).show();
+                    mostrar(ctx);
+                }, () -> mostrar(ctx));
+            });
+            historialBt.setOnClickListener(x -> historialPagos(ctx, v.cuentaId, v.cuenta.isEmpty() ? v.nombre : v.cuenta));
+            eliminarBt.setOnClickListener(x -> {
+                dlg[0].dismiss();
+                confirmarEliminar(ctx, v);
+            });
+        }
         caja.addView(nombre);
 
         RadioGroup tipo = new RadioGroup(ctx);
@@ -535,15 +574,25 @@ public final class A42_Vencimientos {
         final Long[] cuentaId = {v.cuentaId};
         final String[] cuenta = {v.cuenta};
         final boolean[] avisoTocado = {!nuevo};
+        final String[] claseCuenta = {claseDe(ctx, v.cuentaId)};
         Runnable pintar = () -> {
             boolean esUnico = tipo.getCheckedRadioButtonId() == unico.getId();
             fechaBt.setText("📅 " + (esUnico ? "Vence" : "Próximo vencimiento") + ": " + fecha(fecha[0])
                     + (esUnico ? "" : "  (día habitual " + aFecha(fecha[0]).getDayOfMonth() + ")"));
             cuentaBt.setText("Cuenta: " + (cuenta[0].isEmpty() ? "(ninguna)" : cuenta[0]));
             periodoBt.setVisibility(esUnico ? View.GONE : View.VISIBLE);
-            sugerirBt.setVisibility(esUnico ? View.GONE : View.VISIBLE);
-            holguraTx.setVisibility(esUnico ? View.GONE : View.VISIBLE);
-            holgura.setVisibility(esUnico ? View.GONE : View.VISIBLE);
+            // ⭐ (1-dic, Jorge) Sugerencia desde los pagos retirada: los servicios se pagan antes del
+            // vencimiento real y la fecha salía muy temprano. Por ahora la fecha es manual (de la
+            // factura). El código de sugerir() queda para cuando se aprenda de las facturas.
+            sugerirBt.setVisibility(View.GONE);
+            holguraTx.setVisibility(View.GONE);
+            holgura.setVisibility(View.GONE);
+            // ⭐ (1-dic, Jorge) Tipo según la clase de la cuenta: en Pasivo solo "Periódico"; la
+            // inversión de vencimiento único queda para el Activo. Sin cuenta, los dos.
+            boolean esPasivo = "Pasivo".equalsIgnoreCase(claseCuenta[0]);
+            unico.setVisibility(esPasivo ? View.GONE : View.VISIBLE);
+            mensual.setVisibility(View.VISIBLE);
+            if (esPasivo && esUnico) tipo.check(mensual.getId());
             periodoBt.setText("🔁 Periodicidad: " + periodoTx(periodo[0]));
             nota.setHint(esUnico ? "Paso previo (p. ej. analizar la renovación)"
                     : "Paso previo (p. ej. trasladar del bolsillo)");
@@ -588,6 +637,7 @@ public final class A42_Vencimientos {
         cuentaBt.setOnClickListener(x -> elegirCuenta(ctx, (id, n) -> {
             cuentaId[0] = id;
             cuenta[0] = n;
+            claseCuenta[0] = claseDe(ctx, id);
             pintar.run();
         }));
 
@@ -597,6 +647,7 @@ public final class A42_Vencimientos {
                 .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
                 .setPositiveButton("Guardar", null)
                 .create();
+        dlg[0] = dialogo;
         dialogo.setOnShowListener(x -> dialogo.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(y -> {
             String n = nombre.getText().toString().trim();
             if (n.isEmpty()) {
@@ -632,6 +683,58 @@ public final class A42_Vencimientos {
             mostrar(ctx);
         }));
         dialogo.show();
+    }
+
+    /** Clase contable (Activo, Pasivo, …) de la cuenta, o "" si no tiene. */
+    private static String claseDe(Context ctx, Long cuentaId) {
+        if (cuentaId == null) return "";
+        try (Cursor c = abrir(ctx).rawQuery("SELECT IFNULL(cl.nombre, '') FROM cuentas cu"
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_TIPO_CUENTA + " tc ON tc.tipo_cuenta_id = cu.tipo_cuenta_id"
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASIFICACION_CONTABLE + " cc ON cc.clasificacion_id = tc.clasificacion_id"
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASE_CONTABLE + " cl ON cl.clase_id = cc.clase_id"
+                + " WHERE cu.cuenta_id = ?", new String[]{String.valueOf(cuentaId)})) {
+            return c.moveToFirst() ? c.getString(0) : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /**
+     * ⭐ (1-dic, Jorge) Historial de la cuenta como una consulta: los registros más recientes
+     * (período abierto e historial), con los pagos marcados con 💳.
+     */
+    private static void historialPagos(Context ctx, Long cuentaId, String titulo) {
+        if (cuentaId == null) {
+            Toast.makeText(ctx, "El vencimiento no tiene cuenta.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String f = A12_InventarioHelper.SQL_FECHA_LINEA;
+        String sql = "SELECT f, doc, v, d FROM ("
+                + "SELECT " + f + " AS f, t.c1_Documento AS doc, t.c5_Valor AS v, IFNULL(t.c6_Descripcion, '') AS d"
+                + " FROM transacciones t WHERE t.cuenta_id = ?"
+                + " UNION ALL SELECT " + f.replace("t.", "h.") + ", h.c1_Documento, h.c5_Valor, IFNULL(h.c6_Descripcion, '')"
+                + " FROM historial h WHERE h.cuenta_id = ?)"
+                + " ORDER BY f DESC, CAST(doc AS INTEGER) DESC LIMIT 80";
+        List<String> filas = new ArrayList<>();
+        try (Cursor c = abrir(ctx).rawQuery(sql, new String[]{String.valueOf(cuentaId), String.valueOf(cuentaId)})) {
+            while (c.moveToNext()) {
+                int fe = c.getInt(0);
+                long val = c.getLong(2);
+                String desc = c.getString(3);
+                String dl = desc.toLowerCase(Locale.ROOT);
+                boolean pago = val > 0 && (dl.contains("pago") || dl.contains("abono"));
+                filas.add((pago ? "💳 " : "      ") + String.format(Locale.ROOT, "%02d/%02d/%02d", fe % 100, (fe / 100) % 100,
+                        (fe / 10000) % 100) + " · Doc " + c.getString(1) + " · $ " + val + "\n      " + desc);
+            }
+        } catch (Exception e) {
+            filas.add("No se pudo leer la historia: " + e.getMessage());
+        }
+        if (filas.isEmpty()) filas.add("Sin registros.");
+        new AlertDialog.Builder(ctx)
+                .setTitle("🧾 " + titulo + " (💳 = pago)")
+                .setItems(filas.toArray(new String[0]), null)
+                .setPositiveButton("Cerrar", null)
+                .show();
     }
 
     interface AlElegirFecha { void elegida(int aaaammdd); }
