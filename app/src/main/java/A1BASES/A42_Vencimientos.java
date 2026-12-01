@@ -150,6 +150,118 @@ public final class A42_Vencimientos {
     }
 
     // ─────────────────────────────────────────────
+    //  ⭐ (30-nov, Jorge, fase 2b) Sugerencia desde la historia de pagos de la cuenta.
+    //  Pagos = valores positivos de la cuenta (en el pasivo el pago la acerca a cero) cuya
+    //  descripción dice "pago" o "abono" (deja fuera ajustes y traslados), en el período abierto y
+    //  en el historial de períodos cerrados. Con los últimos 6:
+    //   - periodicidad = mediana de los días entre pagos, llevada a 1, 2, 3, 6 o 12 meses;
+    //   - día = el más temprano de los pagos (circular, para que 30 y 2 queden juntos), sin los
+    //     atípicos (a más de 7 días de la mediana), menos la holgura → nunca después del pago real;
+    //   - próximo = el último pago llevado a ese día, más un período.
+    //  Probado sobre la base de Jorge (30-nov): Agua bimestral día 1; TC Nu día 15; Davibank día 2.
+    // ─────────────────────────────────────────────
+
+    static class Sugerencia {
+        List<LocalDate> pagos = new ArrayList<>();
+        int periodo, dia, proxima;
+        long mediana;
+        boolean antigua;
+    }
+
+    static Sugerencia sugerir(SQLiteDatabase db, long cuentaId, int holgura) {
+        String f = A12_InventarioHelper.SQL_FECHA_LINEA;
+        String sql = "SELECT f FROM ("
+                + "SELECT " + f + " AS f, t.c5_Valor AS v, LOWER(IFNULL(t.c6_Descripcion, '')) AS d FROM transacciones t"
+                + " WHERE t.cuenta_id = ? AND t.c1_Documento <> '0'"
+                + " UNION ALL SELECT " + f.replace("t.", "h.") + ", h.c5_Valor, LOWER(IFNULL(h.c6_Descripcion, ''))"
+                + " FROM historial h WHERE h.cuenta_id = ?)"
+                + " WHERE v > 0 AND (d LIKE '%pago%' OR d LIKE '%abono%') AND f BETWEEN 19000101 AND 21001231"
+                + " ORDER BY f";
+        java.util.TreeSet<Integer> todas = new java.util.TreeSet<>();
+        try (Cursor c = db.rawQuery(sql, new String[]{String.valueOf(cuentaId), String.valueOf(cuentaId)})) {
+            while (c.moveToNext()) todas.add(c.getInt(0));
+        } catch (Exception e) {
+            return null;
+        }
+        if (todas.size() < 3) return null;
+        List<Integer> l = new ArrayList<>(todas);
+        Sugerencia s = new Sugerencia();
+        for (int i = Math.max(0, l.size() - 6); i < l.size(); i++) s.pagos.add(aFecha(l.get(i)));
+        List<Long> brechas = new ArrayList<>();
+        for (int i = 1; i < s.pagos.size(); i++) brechas.add(ChronoUnit.DAYS.between(s.pagos.get(i - 1), s.pagos.get(i)));
+        java.util.Collections.sort(brechas);
+        s.mediana = brechas.get(brechas.size() / 2);
+        s.periodo = 1;
+        for (int p : PERIODOS) if (Math.abs(p * 30.44 - s.mediana) < Math.abs(s.periodo * 30.44 - s.mediana)) s.periodo = p;
+        // referencia circular que minimiza la distancia a todos los días
+        int mejorRef = 1;
+        long mejorSuma = Long.MAX_VALUE;
+        for (int r = 1; r <= 31; r++) {
+            long suma = 0;
+            for (LocalDate d : s.pagos) suma += Math.abs(desfase(d.getDayOfMonth(), r));
+            if (suma < mejorSuma) {
+                mejorSuma = suma;
+                mejorRef = r;
+            }
+        }
+        List<Integer> des = new ArrayList<>();
+        for (LocalDate d : s.pagos) des.add(desfase(d.getDayOfMonth(), mejorRef));
+        List<Integer> orden = new ArrayList<>(des);
+        java.util.Collections.sort(orden);
+        int med = orden.get(orden.size() / 2);
+        int temprano = Integer.MAX_VALUE;
+        for (int o : des) if (Math.abs(o - med) <= 7 && o < temprano) temprano = o;
+        s.dia = Math.floorMod(mejorRef + temprano - Math.max(0, holgura) - 1, 30) + 1;
+        LocalDate u = s.pagos.get(s.pagos.size() - 1);
+        LocalDate ancla = null;
+        for (int k = -1; k <= 1; k++) {
+            LocalDate c = conDia(u.withDayOfMonth(1).plusMonths(k), s.dia);
+            if (ancla == null || Math.abs(ChronoUnit.DAYS.between(u, c)) < Math.abs(ChronoUnit.DAYS.between(u, ancla))) ancla = c;
+        }
+        s.proxima = aEntero(conDia(ancla.withDayOfMonth(1).plusMonths(s.periodo), s.dia));
+        s.antigua = ChronoUnit.DAYS.between(u, LocalDate.now()) > 3L * 31 * s.periodo;
+        return s;
+    }
+
+    private static int desfase(int dia, int ref) {
+        return Math.floorMod(dia - ref + 15, 30) - 15;
+    }
+
+    private static LocalDate conDia(LocalDate primeroDelMes, int dia) {
+        return primeroDelMes.withDayOfMonth(Math.min(dia, primeroDelMes.lengthOfMonth()));
+    }
+
+    /** Ventana con la sugerencia; "Aplicar" entrega periodicidad y fecha. */
+    interface AlAplicar { void aplicar(int periodo, int fecha); }
+
+    static void mostrarSugerencia(Context ctx, Long cuentaId, String cuenta, int holgura, AlAplicar alAplicar) {
+        if (cuentaId == null) {
+            Toast.makeText(ctx, "Primero escoge la cuenta del vencimiento.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Sugerencia s = sugerir(abrir(ctx), cuentaId, holgura);
+        if (s == null) {
+            new AlertDialog.Builder(ctx).setTitle("📊 " + cuenta)
+                    .setMessage("No hay suficientes pagos en la historia (al menos 3 valores positivos con"
+                            + " \"pago\" o \"abono\" en la descripción).")
+                    .setPositiveButton("Entendido", null).show();
+            return;
+        }
+        StringBuilder p = new StringBuilder();
+        for (LocalDate d : s.pagos) p.append(p.length() == 0 ? "" : ", ").append(d.getDayOfMonth()).append("/").append(d.getMonthValue());
+        String msg = "Pagos recientes: " + p
+                + "\n\nCada ~" + s.mediana + " días → " + periodoTx(s.periodo)
+                + "\nDía sugerido: " + s.dia + " (el pago más temprano menos " + holgura + " día(s) de holgura)"
+                + "\nPróximo vencimiento: " + fecha(s.proxima)
+                + (s.antigua ? "\n\n⚠ El último pago es antiguo: la sugerencia puede no estar vigente." : "");
+        new AlertDialog.Builder(ctx).setTitle("📊 Sugerencia · " + cuenta)
+                .setMessage(msg)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Aplicar", (dd, w) -> alAplicar.aplicar(s.periodo, s.proxima))
+                .show();
+    }
+
+    // ─────────────────────────────────────────────
     //  Lista
     // ─────────────────────────────────────────────
 
@@ -250,7 +362,7 @@ public final class A42_Vencimientos {
 
     private static void acciones(Context ctx, V v) {
         String[] op = {"✔ Cumplido", "📅 Corregir la fecha de " + (v.esUnico() ? "vencimiento" : "este mes"),
-                "✎ Editar", "🗑 Eliminar"};
+                "✎ Editar", "🗑 Eliminar", "📊 Recalcular desde la historia de pagos"};
         new AlertDialog.Builder(ctx)
                 .setTitle(v.nombre + " · " + fecha(v.fecha))
                 .setItems(op, (dd, w) -> {
@@ -262,7 +374,16 @@ public final class A42_Vencimientos {
                         mostrar(ctx);
                     }, () -> mostrar(ctx));
                     else if (w == 2) formulario(ctx, v);
-                    else confirmarEliminar(ctx, v);
+                    else if (w == 3) confirmarEliminar(ctx, v);
+                    else {
+                        mostrarSugerencia(ctx, v.cuentaId, v.cuenta.isEmpty() ? v.nombre : v.cuenta, v.holgura, (per, f) -> {
+                            abrir(ctx).execSQL("UPDATE " + T + " SET periodo_meses = ?, fecha_proxima = ?, dia_habitual = ?,"
+                                    + " tipo = 'MENSUAL' WHERE vencimiento_id = ?",
+                                    new Object[]{per, f, aFecha(f).getDayOfMonth(), v.id});
+                            Toast.makeText(ctx, v.nombre + ": " + periodoTx(per) + ", próximo " + fecha(f), Toast.LENGTH_LONG).show();
+                            mostrar(ctx);
+                        });
+                    }
                 })
                 .setNegativeButton("Volver", (dd, w) -> mostrar(ctx))
                 .setOnCancelListener(dd -> mostrar(ctx))
@@ -395,6 +516,16 @@ public final class A42_Vencimientos {
         aviso.setText(String.valueOf(v.aviso));
         caja.addView(aviso);
 
+        TextView holguraTx = new TextView(ctx);
+        holguraTx.setText("Días de holgura para la sugerencia:");
+        caja.addView(holguraTx);
+        EditText holgura = new EditText(ctx);
+        holgura.setInputType(InputType.TYPE_CLASS_NUMBER);
+        holgura.setText(String.valueOf(nuevo ? 1 : v.holgura));
+        caja.addView(holgura);
+        Button sugerirBt = boton(ctx, "📊 Sugerir periodicidad y fecha desde la historia de pagos");
+        caja.addView(sugerirBt);
+
         EditText nota = new EditText(ctx);
         nota.setHint("Paso previo (p. ej. trasladar del bolsillo)");
         nota.setText(v.nota);
@@ -410,6 +541,9 @@ public final class A42_Vencimientos {
                     + (esUnico ? "" : "  (día habitual " + aFecha(fecha[0]).getDayOfMonth() + ")"));
             cuentaBt.setText("Cuenta: " + (cuenta[0].isEmpty() ? "(ninguna)" : cuenta[0]));
             periodoBt.setVisibility(esUnico ? View.GONE : View.VISIBLE);
+            sugerirBt.setVisibility(esUnico ? View.GONE : View.VISIBLE);
+            holguraTx.setVisibility(esUnico ? View.GONE : View.VISIBLE);
+            holgura.setVisibility(esUnico ? View.GONE : View.VISIBLE);
             periodoBt.setText("🔁 Periodicidad: " + periodoTx(periodo[0]));
             nota.setHint(esUnico ? "Paso previo (p. ej. analizar la renovación)"
                     : "Paso previo (p. ej. trasladar del bolsillo)");
@@ -438,6 +572,19 @@ public final class A42_Vencimientos {
                     pintar.run();
                 })
                 .show());
+        sugerirBt.setOnClickListener(x -> {
+            int h;
+            try {
+                h = Integer.parseInt(holgura.getText().toString().trim());
+            } catch (NumberFormatException ex) {
+                h = 1;
+            }
+            mostrarSugerencia(ctx, cuentaId[0], cuenta[0], h, (per, f) -> {
+                periodo[0] = per;
+                fecha[0] = f;
+                pintar.run();
+            });
+        });
         cuentaBt.setOnClickListener(x -> elegirCuenta(ctx, (id, n) -> {
             cuentaId[0] = id;
             cuenta[0] = n;
@@ -466,14 +613,20 @@ public final class A42_Vencimientos {
             Object dia = esUnico ? null : aFecha(fecha[0]).getDayOfMonth();
             SQLiteDatabase db = abrir(ctx);
             String notaTx = nota.getText().toString().trim();
+            int hol;
+            try {
+                hol = Integer.parseInt(holgura.getText().toString().trim());
+            } catch (NumberFormatException ex) {
+                hol = 1;
+            }
             if (nuevo) {
                 db.execSQL("INSERT INTO " + T + " (nombre, cuenta_id, tipo, dia_habitual, fecha_proxima, dias_aviso, nota,"
-                        + " periodo_meses) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, periodo[0]});
+                        + " periodo_meses, holgura) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, periodo[0], hol});
             } else {
                 db.execSQL("UPDATE " + T + " SET nombre = ?, cuenta_id = ?, tipo = ?, dia_habitual = ?, fecha_proxima = ?,"
-                        + " dias_aviso = ?, nota = ?, periodo_meses = ? WHERE vencimiento_id = ?",
-                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, periodo[0], v.id});
+                        + " dias_aviso = ?, nota = ?, periodo_meses = ?, holgura = ? WHERE vencimiento_id = ?",
+                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, periodo[0], hol, v.id});
             }
             dialogo.dismiss();
             mostrar(ctx);
