@@ -197,7 +197,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // ⭐ CAMBIO: versión 14 → 15 para disparar onUpgrade en dispositivos existentes — agrega
     // transacciones_inventario.costo_total (ver comentario de clase arriba y la migración
     // "if (oldVersion < 15)" en onUpgrade()).
-    public static final int version1BalanceSqlite_int_PSF = 36; // v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
+    public static final int version1BalanceSqlite_int_PSF = 37; // v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
 
     // ─────────────────────────────────────────────
     //  CONSTANTES DE LOS CATÁLOGOS DE GRUPO1/GRUPO2  ⭐ NUEVO v4
@@ -2425,6 +2425,21 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                 + "nota TEXT, "
                 + "activo INTEGER NOT NULL DEFAULT 1, "
                 + "ultimo_cumplido INTEGER)");                // AAAAMMDD
+        // ⭐ (30-nov, BD v37) Periodicidad en meses (1 mensual, 2 bimestral, 3, 6, 12) y días de
+        // holgura para la fecha sugerida desde la historia de pagos.
+        if (!columnaEn(db, TABLE_VENCIMIENTOS, "periodo_meses")) {
+            db.execSQL("ALTER TABLE " + TABLE_VENCIMIENTOS + " ADD COLUMN periodo_meses INTEGER NOT NULL DEFAULT 1");
+        }
+        if (!columnaEn(db, TABLE_VENCIMIENTOS, "holgura")) {
+            db.execSQL("ALTER TABLE " + TABLE_VENCIMIENTOS + " ADD COLUMN holgura INTEGER NOT NULL DEFAULT 1");
+        }
+    }
+
+    private static boolean columnaEn(SQLiteDatabase db, String tabla, String columna) {
+        try (android.database.Cursor c = db.rawQuery("PRAGMA table_info(" + tabla + ")", null)) {
+            while (c.moveToNext()) if (columna.equalsIgnoreCase(c.getString(1))) return true;
+        }
+        return false;
     }
 
     public static final String TABLE_CONCILIACION = "conciliacion";
@@ -4029,7 +4044,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         }
 
         // ⭐ NUEVO (30-nov, Jorge): versión 36 — vencimientos (aditivo: una tabla vacía).
-        if (oldVersion < 36) {
+        if (oldVersion < 37) { // v36 crea la tabla; v37 le agrega periodicidad y holgura
             asegurarVencimientos(db);
         }
     }

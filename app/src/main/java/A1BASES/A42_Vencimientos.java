@@ -68,18 +68,29 @@ public final class A42_Vencimientos {
     static class V {
         long id;
         String nombre, cuenta, tipo, nota;
+        String clase = "", subcategoria = ""; // ⭐ (30-nov) agrupación: Pasivo › Tarjetas de crédito
         Long cuentaId;
         int dia, fecha, aviso;
+        int periodo = 1, holgura = 1;         // ⭐ (30-nov, BD v37) meses entre vencimientos
 
         boolean esUnico() { return "UNICO".equals(tipo); }
     }
 
     private static List<V> leer(SQLiteDatabase db) {
         List<V> l = new ArrayList<>();
+        // ⭐ (30-nov, Jorge) Agrupado por clase (Pasivo primero, luego Activo, luego el resto) y tipo
+        // de cuenta; dentro de cada grupo, por fecha.
         try (Cursor c = db.rawQuery("SELECT v.vencimiento_id, v.nombre, v.cuenta_id, IFNULL(cu.Cuenta, ''), v.tipo,"
-                + " IFNULL(v.dia_habitual, 0), v.fecha_proxima, v.dias_aviso, IFNULL(v.nota, '')"
+                + " IFNULL(v.dia_habitual, 0), v.fecha_proxima, v.dias_aviso, IFNULL(v.nota, ''),"
+                + " v.periodo_meses, v.holgura, IFNULL(cl.nombre, ''), IFNULL(tc.nombre, '')"
                 + " FROM " + T + " v LEFT JOIN cuentas cu ON cu.cuenta_id = v.cuenta_id"
-                + " WHERE v.activo = 1 ORDER BY v.fecha_proxima, v.nombre COLLATE NOCASE", null)) {
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_TIPO_CUENTA + " tc ON tc.tipo_cuenta_id = cu.tipo_cuenta_id"
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASIFICACION_CONTABLE + " cc ON cc.clasificacion_id = tc.clasificacion_id"
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASE_CONTABLE + " cl ON cl.clase_id = cc.clase_id"
+                + " WHERE v.activo = 1"
+                + " ORDER BY CASE WHEN cl.nombre = 'Pasivo' THEN 0 WHEN cl.nombre = 'Activo' THEN 1"
+                + " WHEN cl.nombre IS NULL THEN 9 ELSE 2 END, cl.nombre, tc.nombre COLLATE NOCASE,"
+                + " v.fecha_proxima, v.nombre COLLATE NOCASE", null)) {
             while (c.moveToNext()) {
                 V v = new V();
                 v.id = c.getLong(0);
@@ -91,6 +102,10 @@ public final class A42_Vencimientos {
                 v.fecha = c.getInt(6);
                 v.aviso = c.getInt(7);
                 v.nota = c.getString(8);
+                v.periodo = Math.max(1, c.getInt(9));
+                v.holgura = c.getInt(10);
+                v.clase = c.getString(11);
+                v.subcategoria = c.getString(12);
                 l.add(v);
             }
         }
@@ -115,9 +130,21 @@ public final class A42_Vencimientos {
         }
     }
 
-    /** Día habitual del mes siguiente (si el mes es más corto, su último día). */
+    static final int[] PERIODOS = {1, 2, 3, 6, 12};
+    static final String[] PERIODOS_TX = {"Mensual", "Bimestral", "Trimestral", "Semestral", "Anual"};
+
+    static String periodoTx(int meses) {
+        for (int i = 0; i < PERIODOS.length; i++) if (PERIODOS[i] == meses) return PERIODOS_TX[i];
+        return "Cada " + meses + " meses";
+    }
+
+    /** Día habitual del período siguiente (si el mes es más corto, su último día). */
     static int siguienteMensual(int fecha, int dia) {
-        LocalDate d = aFecha(fecha).withDayOfMonth(1).plusMonths(1);
+        return siguientePeriodo(fecha, dia, 1);
+    }
+
+    static int siguientePeriodo(int fecha, int dia, int meses) {
+        LocalDate d = aFecha(fecha).withDayOfMonth(1).plusMonths(Math.max(1, meses));
         int diaReal = Math.min(dia <= 0 ? aFecha(fecha).getDayOfMonth() : dia, d.lengthOfMonth());
         return aEntero(d.withDayOfMonth(diaReal));
     }
@@ -162,7 +189,29 @@ public final class A42_Vencimientos {
                 + "\nToca uno para cumplirlo, corregir su fecha, editarlo o eliminarlo.");
         caja.addView(resumen);
 
+        String claseActual = null, subActual = null;
         for (V v : lista) {
+            String clase = v.clase.isEmpty() ? "Sin cuenta" : v.clase;
+            if (!clase.equals(claseActual)) {
+                TextView h = new TextView(ctx);
+                h.setText(clase.toUpperCase(Locale.ROOT));
+                h.setTextSize(16);
+                h.setTypeface(Typeface.DEFAULT_BOLD);
+                h.setTextColor(Color.parseColor("#4A148C"));
+                h.setPadding(0, (int) (10 * d), 0, (int) (2 * d));
+                caja.addView(h);
+                claseActual = clase;
+                subActual = null;
+            }
+            if (!v.subcategoria.isEmpty() && !v.subcategoria.equals(subActual)) {
+                TextView h = new TextView(ctx);
+                h.setText("  " + v.subcategoria);
+                h.setTextSize(14);
+                h.setTypeface(Typeface.DEFAULT_BOLD);
+                h.setTextColor(Color.parseColor("#1F3FA6"));
+                caja.addView(h);
+                subActual = v.subcategoria;
+            }
             int est = estado(v, hoy);
             long dias = ChronoUnit.DAYS.between(aFecha(hoy), aFecha(v.fecha));
             String cuando = dias == 0 ? "hoy" : dias == 1 ? "mañana" : dias > 1 ? "en " + dias + " días"
@@ -171,7 +220,7 @@ public final class A42_Vencimientos {
             t.append(est == 2 ? "🔴 " : est == 1 ? "🟡 " : "").append(v.nombre);
             if (!v.cuenta.isEmpty()) t.append("  ·  ").append(v.cuenta);
             t.append("\n📅 ").append(fecha(v.fecha)).append(" (").append(cuando).append(")  ·  ")
-                    .append(v.esUnico() ? "Inversión" : "Mensual, día " + v.dia);
+                    .append(v.esUnico() ? "Inversión" : periodoTx(v.periodo) + ", día " + v.dia);
             if (v.aviso > 0 || !v.nota.isEmpty()) {
                 t.append("\n⏰ ");
                 if (v.aviso > 0) t.append("Desde el ").append(fecha(aEntero(aFecha(v.fecha).minusDays(v.aviso)))).append(": ");
@@ -223,7 +272,7 @@ public final class A42_Vencimientos {
     private static void cumplir(Context ctx, V v) {
         SQLiteDatabase db = abrir(ctx);
         if (!v.esUnico()) {
-            int sig = siguienteMensual(v.fecha, v.dia);
+            int sig = siguientePeriodo(v.fecha, v.dia, v.periodo);
             db.execSQL("UPDATE " + T + " SET fecha_proxima = ?, ultimo_cumplido = ? WHERE vencimiento_id = ?",
                     new Object[]{sig, hoy(), v.id});
             Toast.makeText(ctx, "✔ " + v.nombre + ". Próximo: " + fecha(sig) + " (corrígelo si cambia).",
@@ -234,12 +283,7 @@ public final class A42_Vencimientos {
         new AlertDialog.Builder(ctx)
                 .setTitle("✔ " + v.nombre)
                 .setMessage("¿Qué pasó con la inversión?")
-                .setPositiveButton("🔁 Se renovó", (dd, w) -> elegirFecha(ctx, v.fecha, f -> {
-                    db.execSQL("UPDATE " + T + " SET fecha_proxima = ?, ultimo_cumplido = ? WHERE vencimiento_id = ?",
-                            new Object[]{f, hoy(), v.id});
-                    Toast.makeText(ctx, "🔁 " + v.nombre + ": nuevo vencimiento " + fecha(f), Toast.LENGTH_LONG).show();
-                    mostrar(ctx);
-                }, () -> mostrar(ctx)))
+                .setPositiveButton("🔁 Se renovó", (dd, w) -> renovar(ctx, v))
                 .setNeutralButton("✔ Se cerró", (dd, w) -> {
                     db.execSQL("UPDATE " + T + " SET activo = 0, ultimo_cumplido = ? WHERE vencimiento_id = ?",
                             new Object[]{hoy(), v.id});
@@ -248,6 +292,37 @@ public final class A42_Vencimientos {
                 })
                 .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
                 .show();
+    }
+
+    /**
+     * ⭐ (30-nov, Jorge) Renovación de una inversión: plazo de 90, 180 o 360 días contados desde el
+     * vencimiento (la fecha nueva se calcula sola), otra fecha, o cambio de destino (otra entidad o
+     * cuenta, con su nueva fecha).
+     */
+    private static void renovar(Context ctx, V v) {
+        String[] op = {"90 días", "180 días", "360 días", "📅 Otra fecha", "🔀 Cambió de destino (otra entidad)"};
+        new AlertDialog.Builder(ctx)
+                .setTitle("🔁 " + v.nombre + ": nuevo plazo")
+                .setItems(op, (dd, w) -> {
+                    if (w <= 2) {
+                        int dias = w == 0 ? 90 : w == 1 ? 180 : 360;
+                        guardarRenovacion(ctx, v, v.cuentaId, aEntero(aFecha(v.fecha).plusDays(dias)));
+                    } else if (w == 3) {
+                        elegirFecha(ctx, v.fecha, f -> guardarRenovacion(ctx, v, v.cuentaId, f), () -> mostrar(ctx));
+                    } else {
+                        elegirCuenta(ctx, (id, n) -> elegirFecha(ctx, v.fecha,
+                                f -> guardarRenovacion(ctx, v, id, f), () -> mostrar(ctx)));
+                    }
+                })
+                .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
+                .show();
+    }
+
+    private static void guardarRenovacion(Context ctx, V v, Long cuentaId, int f) {
+        abrir(ctx).execSQL("UPDATE " + T + " SET fecha_proxima = ?, cuenta_id = ?, ultimo_cumplido = ? WHERE vencimiento_id = ?",
+                new Object[]{f, cuentaId, hoy(), v.id});
+        Toast.makeText(ctx, "🔁 " + v.nombre + ": nuevo vencimiento " + fecha(f), Toast.LENGTH_LONG).show();
+        mostrar(ctx);
     }
 
     private static void confirmarEliminar(Context ctx, V v) {
@@ -292,7 +367,7 @@ public final class A42_Vencimientos {
 
         RadioGroup tipo = new RadioGroup(ctx);
         RadioButton mensual = new RadioButton(ctx);
-        mensual.setText("Mensual (tarjeta, servicio)");
+        mensual.setText("Periódico (tarjeta, servicio)");
         mensual.setId(View.generateViewId());
         RadioButton unico = new RadioButton(ctx);
         unico.setText("Inversión de vencimiento único (CDT, ahorro fijo)");
@@ -302,6 +377,10 @@ public final class A42_Vencimientos {
         tipo.check(v.esUnico() ? unico.getId() : mensual.getId());
         caja.addView(tipo);
 
+        // ⭐ (30-nov) periodicidad del periódico: toca para cambiarla
+        final int[] periodo = {nuevo ? 1 : v.periodo};
+        Button periodoBt = boton(ctx, "");
+        caja.addView(periodoBt);
         Button fechaBt = boton(ctx, "");
         caja.addView(fechaBt);
         Button cuentaBt = boton(ctx, "");
@@ -330,6 +409,8 @@ public final class A42_Vencimientos {
             fechaBt.setText("📅 " + (esUnico ? "Vence" : "Próximo vencimiento") + ": " + fecha(fecha[0])
                     + (esUnico ? "" : "  (día habitual " + aFecha(fecha[0]).getDayOfMonth() + ")"));
             cuentaBt.setText("Cuenta: " + (cuenta[0].isEmpty() ? "(ninguna)" : cuenta[0]));
+            periodoBt.setVisibility(esUnico ? View.GONE : View.VISIBLE);
+            periodoBt.setText("🔁 Periodicidad: " + periodoTx(periodo[0]));
             nota.setHint(esUnico ? "Paso previo (p. ej. analizar la renovación)"
                     : "Paso previo (p. ej. trasladar del bolsillo)");
         };
@@ -350,6 +431,13 @@ public final class A42_Vencimientos {
             fecha[0] = f;
             pintar.run();
         }, null));
+        periodoBt.setOnClickListener(x -> new AlertDialog.Builder(ctx)
+                .setTitle("Periodicidad")
+                .setItems(PERIODOS_TX, (dd, w) -> {
+                    periodo[0] = PERIODOS[w];
+                    pintar.run();
+                })
+                .show());
         cuentaBt.setOnClickListener(x -> elegirCuenta(ctx, (id, n) -> {
             cuentaId[0] = id;
             cuenta[0] = n;
@@ -379,13 +467,13 @@ public final class A42_Vencimientos {
             SQLiteDatabase db = abrir(ctx);
             String notaTx = nota.getText().toString().trim();
             if (nuevo) {
-                db.execSQL("INSERT INTO " + T + " (nombre, cuenta_id, tipo, dia_habitual, fecha_proxima, dias_aviso, nota)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx});
+                db.execSQL("INSERT INTO " + T + " (nombre, cuenta_id, tipo, dia_habitual, fecha_proxima, dias_aviso, nota,"
+                        + " periodo_meses) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, periodo[0]});
             } else {
                 db.execSQL("UPDATE " + T + " SET nombre = ?, cuenta_id = ?, tipo = ?, dia_habitual = ?, fecha_proxima = ?,"
-                        + " dias_aviso = ?, nota = ? WHERE vencimiento_id = ?",
-                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, v.id});
+                        + " dias_aviso = ?, nota = ?, periodo_meses = ? WHERE vencimiento_id = ?",
+                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, periodo[0], v.id});
             }
             dialogo.dismiss();
             mostrar(ctx);
