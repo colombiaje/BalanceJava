@@ -503,17 +503,14 @@ public final class A42_Vencimientos {
             LinearLayout fila2 = new LinearLayout(ctx);
             fila2.setBaselineAligned(false);
             Button historialBt = boton(ctx, "🧾 Historial de pagos");
-            Button eliminarBt = boton(ctx, "🗑 Eliminar");
-            fila2.addView(historialBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f));
-            fila2.addView(eliminarBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            for (Button bt : new Button[]{vencidaBt, corregirBt, historialBt, eliminarBt}) {
+            fila2.addView(historialBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            for (Button bt : new Button[]{vencidaBt, corregirBt, historialBt}) {
                 ((LinearLayout.LayoutParams) bt.getLayoutParams()).setMargins((int) (2 * d), (int) (2 * d), (int) (2 * d), (int) (2 * d));
             }
             caja.addView(fila1);
             caja.addView(fila2);
             acc[0] = vencidaBt;
             acc[1] = corregirBt;
-            acc[2] = eliminarBt;
             historialBt.setOnClickListener(x -> historialPagos(ctx, v.cuentaId, v.cuenta.isEmpty() ? v.nombre : v.cuenta));
         }
         caja.addView(nombre);
@@ -558,9 +555,20 @@ public final class A42_Vencimientos {
         Button sugerirBt = boton(ctx, "📊 Sugerir periodicidad y fecha desde la historia de pagos");
         caja.addView(sugerirBt);
 
-        EditText nota = new EditText(ctx);
+        // ⭐ (1-dic, Jorge) El paso previo es un filtro: ofrece los ya escritos en otros
+        // vencimientos (suelen repetirse) y deja escribir uno nuevo.
+        android.widget.AutoCompleteTextView nota = new android.widget.AutoCompleteTextView(ctx);
         nota.setHint("Paso previo (p. ej. trasladar del bolsillo)");
         nota.setText(v.nota);
+        List<String> notasUsadas = new ArrayList<>();
+        try (Cursor c = abrir(ctx).rawQuery("SELECT DISTINCT TRIM(nota) FROM " + T
+                + " WHERE IFNULL(TRIM(nota), '') <> '' ORDER BY TRIM(nota) COLLATE NOCASE", null)) {
+            while (c.moveToNext()) notasUsadas.add(c.getString(0));
+        } catch (Exception ignored) { }
+        nota.setAdapter(new ArrayAdapter<>(ctx, android.R.layout.simple_dropdown_item_1line, notasUsadas));
+        nota.setThreshold(1);
+        nota.setOnClickListener(x -> { if (!notasUsadas.isEmpty()) nota.showDropDown(); });
+        nota.setOnFocusChangeListener((vw, foco) -> { if (foco && !notasUsadas.isEmpty()) nota.post(nota::showDropDown); });
         caja.addView(nota);
 
         final int[] fecha = {v.fecha};
@@ -578,6 +586,20 @@ public final class A42_Vencimientos {
             if (soloPeriodico && tipo.getCheckedRadioButtonId() != mensual.getId()) tipo.check(mensual.getId());
             if (soloInversion && tipo.getCheckedRadioButtonId() != unico.getId()) tipo.check(unico.getId());
             boolean esUnico = tipo.getCheckedRadioButtonId() == unico.getId();
+            // ⭐ (1-dic, Jorge) "Fecha vencida" en rojo mientras la fecha ya pasó.
+            if (acc[0] != null) {
+                if (fecha[0] < hoy() && !cerrada[0]) {
+                    GradientDrawable rojo = new GradientDrawable();
+                    rojo.setCornerRadius(10 * d);
+                    rojo.setColor(Color.parseColor("#EF5350"));
+                    rojo.setStroke((int) (2 * d), Color.parseColor("#B71C1C"));
+                    acc[0].setBackground(rojo);
+                    acc[0].setTextColor(Color.WHITE);
+                } else {
+                    acc[0].setBackgroundResource(com.jj.appbalancev31.R.drawable.bg_opcion_accion);
+                    acc[0].setTextColor(Color.BLACK);
+                }
+            }
             tipo.setVisibility(soloPeriodico || soloInversion ? View.GONE : View.VISIBLE);
             subtitulo.setVisibility(soloPeriodico || soloInversion ? View.VISIBLE : View.GONE);
             subtitulo.setText(esUnico ? "Inversión de vencimiento único (CDT, ahorro fijo)" : "Periódico (tarjeta, servicio)");
@@ -692,7 +714,9 @@ public final class A42_Vencimientos {
                 fecha[0] = f;
                 pintar.run();
             }, null));
-            acc[2].setOnClickListener(x -> new AlertDialog.Builder(ctx)
+            acc[2] = null; // ⭐ (1-dic) Eliminar pasa abajo a la izquierda (botón del diálogo)
+        }
+        final Runnable confirmarBorrado = () -> new AlertDialog.Builder(ctx)
                     .setTitle("🗑 Eliminar vencimiento")
                     .setMessage("¿Eliminar \"" + v.nombre + "\"? La cuenta y sus registros no cambian.")
                     .setNegativeButton("Cancelar", null)
@@ -701,19 +725,25 @@ public final class A42_Vencimientos {
                         dlg[0].dismiss();
                         mostrar(ctx);
                     })
-                    .show());
-        }
+                    .show();
 
         AlertDialog dialogo = new AlertDialog.Builder(ctx)
                 .setTitle(nuevo ? "＋ Nuevo vencimiento" : "✎ " + v.nombre)
                 .setView(scroll)
                 .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
                 .setPositiveButton("Guardar", null)
+                .setNeutralButton(nuevo ? null : "🗑 Eliminar", null)
                 .create();
         dlg[0] = dialogo;
         dialogo.setCancelable(false);            // (1-dic) solo Cancelar o Guardar
         dialogo.setCanceledOnTouchOutside(false);
-        dialogo.setOnShowListener(x -> dialogo.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(y -> {
+        dialogo.setOnShowListener(x -> {
+            if (!nuevo) {
+                Button del = dialogo.getButton(AlertDialog.BUTTON_NEUTRAL);
+                del.setTextColor(Color.parseColor("#C62828"));
+                del.setOnClickListener(z -> confirmarBorrado.run()); // no cierra: pregunta antes
+            }
+            dialogo.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(y -> {
             String n = nombre.getText().toString().trim();
             if (n.isEmpty()) {
                 nombre.setError("Escribe un nombre");
@@ -750,7 +780,8 @@ public final class A42_Vencimientos {
             }
             dialogo.dismiss();
             mostrar(ctx);
-        }));
+            });
+        });
         dialogo.show();
     }
 
