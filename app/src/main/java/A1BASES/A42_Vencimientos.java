@@ -358,7 +358,13 @@ public final class A42_Vencimientos {
         TextView nuevo = opcion(ctx, "＋ Nuevo vencimiento");
         nuevo.setOnClickListener(x -> {
             dialogo.dismiss();
-            formulario(ctx, null);
+            // ⭐ (1-dic, Jorge) Primero la categoría: define el tipo y filtra las cuentas.
+            new AlertDialog.Builder(ctx)
+                    .setTitle("＋ Nuevo vencimiento: categoría")
+                    .setItems(new String[]{"PASIVO  (tarjetas, servicios)", "ACTIVO  (inversiones)"},
+                            (dd, w) -> formulario(ctx, null, w == 0 ? "Pasivo" : "Activo"))
+                    .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
+                    .show();
         });
         caja.addView(nuevo);
         dialogo.show();
@@ -435,7 +441,7 @@ public final class A42_Vencimientos {
                     } else if (w == 3) {
                         elegirFecha(ctx, v.fecha, f -> guardarRenovacion(ctx, v, v.cuentaId, f), () -> mostrar(ctx));
                     } else {
-                        elegirCuenta(ctx, (id, n) -> elegirFecha(ctx, v.fecha,
+                        elegirCuenta(ctx, "Activo", (id, n) -> elegirFecha(ctx, v.fecha,
                                 f -> guardarRenovacion(ctx, v, id, f), () -> mostrar(ctx)));
                     }
                 })
@@ -467,16 +473,27 @@ public final class A42_Vencimientos {
     // ─────────────────────────────────────────────
 
     private static void formulario(Context ctx, V original) {
+        formulario(ctx, original, null);
+    }
+
+    /**
+     * @param claseNueva para un vencimiento nuevo, la categoría escogida ("Pasivo"/"Activo"); en la
+     *                   edición se toma de la cuenta. ⭐ (1-dic, Jorge) La categoría va de título, fija el
+     *                   tipo y filtra las cuentas (en Pasivo no puede quedar una cuenta del Activo).
+     */
+    private static void formulario(Context ctx, V original, String claseNueva) {
         float d = ctx.getResources().getDisplayMetrics().density;
         final boolean nuevo = original == null;
         final V v = nuevo ? new V() : original;
         if (nuevo) {
-            v.tipo = "MENSUAL";
+            boolean activo = "Activo".equalsIgnoreCase(claseNueva);
+            v.tipo = activo ? "UNICO" : "MENSUAL";
             v.fecha = hoy();
-            v.aviso = 1;
+            v.aviso = activo ? 2 : 1;
             v.nota = "";
             v.cuenta = "";
         }
+        final String claseFija = nuevo ? (claseNueva == null ? "" : claseNueva) : claseDe(ctx, v.cuentaId);
 
         LinearLayout caja = new LinearLayout(ctx);
         caja.setOrientation(LinearLayout.VERTICAL);
@@ -487,6 +504,8 @@ public final class A42_Vencimientos {
         EditText nombre = new EditText(ctx);
         nombre.setHint("Nombre (p. ej. Claro, Tarjeta Nu, CDT Banco X)");
         nombre.setSingleLine(true);
+        nombre.setTextSize(20);                 // ⭐ (1-dic) el nombre, una sola vez y arriba
+        nombre.setTypeface(Typeface.DEFAULT_BOLD);
         if (!nuevo) nombre.setText(v.nombre);
         // ⭐ (1-dic, Jorge) Subtítulo con el tipo cuando la categoría deja una sola opción.
         TextView subtitulo = new TextView(ctx);
@@ -568,7 +587,7 @@ public final class A42_Vencimientos {
         // inversiones ("Analizar otras rentabilidades") no debe ofrecerse en una obligación.
         final List<String> notasUsadas = new ArrayList<>();
         final Runnable[] cargarNotas = new Runnable[1];
-        final String[] claseNotas = {claseDe(ctx, v.cuentaId)};
+        final String[] claseNotas = {claseFija.isEmpty() ? claseDe(ctx, v.cuentaId) : claseFija};
         cargarNotas[0] = () -> {
             notasUsadas.clear();
             notasUsadas.addAll(notasDeClase(ctx, claseNotas[0]));
@@ -584,7 +603,7 @@ public final class A42_Vencimientos {
         final Long[] cuentaId = {v.cuentaId};
         final String[] cuenta = {v.cuenta};
         final boolean[] avisoTocado = {!nuevo};
-        final String[] claseCuenta = {claseDe(ctx, v.cuentaId)};
+        final String[] claseCuenta = {claseFija.isEmpty() ? claseDe(ctx, v.cuentaId) : claseFija};
         final boolean[] vencida = {false}; // se aplicó "Fecha vencida" (se guarda con Guardar)
         final boolean[] cerrada = {false}; // inversión que se cerró: sale de la lista al guardar
         Runnable pintar = () -> {
@@ -668,7 +687,7 @@ public final class A42_Vencimientos {
                 pintar.run();
             });
         });
-        cuentaBt.setOnClickListener(x -> elegirCuenta(ctx, (id, n) -> {
+        cuentaBt.setOnClickListener(x -> elegirCuenta(ctx, claseFija, (id, n) -> {
             cuentaId[0] = id;
             cuenta[0] = n;
             claseCuenta[0] = claseDe(ctx, id);
@@ -702,7 +721,7 @@ public final class A42_Vencimientos {
                                     pintar.run();
                                 }, null);
                             } else if (w == 4) {
-                                elegirCuenta(ctx, (id, n) -> {
+                                elegirCuenta(ctx, claseFija, (id, n) -> {
                                     cuentaId[0] = id;
                                     cuenta[0] = n;
                                     claseCuenta[0] = claseDe(ctx, id);
@@ -739,7 +758,8 @@ public final class A42_Vencimientos {
                     .show();
 
         AlertDialog dialogo = new AlertDialog.Builder(ctx)
-                .setTitle(nuevo ? "＋ Nuevo vencimiento" : "✎ " + v.nombre)
+                .setTitle(claseFija.isEmpty() ? (nuevo ? "＋ Nuevo vencimiento" : "VENCIMIENTO")
+                        : claseFija.toUpperCase(Locale.ROOT))
                 .setView(scroll)
                 .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
                 .setPositiveButton("Guardar", null)
@@ -876,12 +896,19 @@ public final class A42_Vencimientos {
         dp.show();
     }
 
-    private static void elegirCuenta(Context ctx, AlElegirCuenta alElegir) {
+    /** Cuentas de una clase contable ("" = todas). */
+    private static void elegirCuenta(Context ctx, String clase, AlElegirCuenta alElegir) {
         final List<Long> ids = new ArrayList<>();
         final List<String> nombres = new ArrayList<>();
         ids.add(null);
         nombres.add("(ninguna)");
-        try (Cursor c = abrir(ctx).rawQuery("SELECT cuenta_id, Cuenta FROM cuentas ORDER BY Cuenta COLLATE NOCASE", null)) {
+        boolean filtrar = clase != null && !clase.isEmpty();
+        try (Cursor c = abrir(ctx).rawQuery("SELECT cu.cuenta_id, cu.Cuenta FROM cuentas cu"
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_TIPO_CUENTA + " tc ON tc.tipo_cuenta_id = cu.tipo_cuenta_id"
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASIFICACION_CONTABLE + " cc ON cc.clasificacion_id = tc.clasificacion_id"
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASE_CONTABLE + " cl ON cl.clase_id = cc.clase_id"
+                + (filtrar ? " WHERE cl.nombre = ?" : "")
+                + " ORDER BY cu.Cuenta COLLATE NOCASE", filtrar ? new String[]{clase} : null)) {
             while (c.moveToNext()) {
                 ids.add(c.getLong(0));
                 nombres.add(c.getString(1));
@@ -920,7 +947,7 @@ public final class A42_Vencimientos {
         });
         filtrar.run();
         AlertDialog dialogo = new AlertDialog.Builder(ctx)
-                .setTitle("Cuenta del vencimiento")
+                .setTitle(filtrar ? "Cuenta del " + clase : "Cuenta del vencimiento")
                 .setView(caja)
                 .setNegativeButton("Cancelar", null)
                 .create();
