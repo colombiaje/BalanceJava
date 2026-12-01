@@ -484,12 +484,19 @@ public final class A42_Vencimientos {
         nombre.setHint("Nombre (p. ej. Claro, Tarjeta Nu, CDT Banco X)");
         nombre.setSingleLine(true);
         if (!nuevo) nombre.setText(v.nombre);
-        // ⭐ (1-dic, Jorge) Acciones arriba de la edición: flujo corto y directo.
+        // ⭐ (1-dic, Jorge) Subtítulo con el tipo cuando la categoría deja una sola opción.
+        TextView subtitulo = new TextView(ctx);
+        subtitulo.setTextColor(Color.parseColor("#4A148C"));
+        subtitulo.setTypeface(Typeface.DEFAULT_BOLD);
+        caja.addView(subtitulo);
+        // ⭐ (1-dic, Jorge) Acciones arriba de la edición. Todo cambia dentro de este diálogo: se
+        // cierra solo con Cancelar (sin guardar) o Guardar.
         final AlertDialog[] dlg = new AlertDialog[1];
+        final Button[] acc = new Button[3]; // fecha vencida, corregir fecha, eliminar
         if (!nuevo) {
             LinearLayout fila1 = new LinearLayout(ctx);
             fila1.setBaselineAligned(false);
-            Button vencidaBt = boton(ctx, "✔ Fecha vencida\n(pasar a la siguiente)");
+            Button vencidaBt = boton(ctx, "✔ Fecha vencida");
             Button corregirBt = boton(ctx, "📅 Corregir\nfecha");
             fila1.addView(vencidaBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.4f));
             fila1.addView(corregirBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
@@ -504,24 +511,10 @@ public final class A42_Vencimientos {
             }
             caja.addView(fila1);
             caja.addView(fila2);
-            vencidaBt.setOnClickListener(x -> {
-                dlg[0].dismiss();
-                cumplir(ctx, v);
-            });
-            corregirBt.setOnClickListener(x -> {
-                dlg[0].dismiss();
-                elegirFecha(ctx, v.fecha, f -> {
-                    abrir(ctx).execSQL("UPDATE " + T + " SET fecha_proxima = ? WHERE vencimiento_id = ?",
-                            new Object[]{f, v.id});
-                    Toast.makeText(ctx, v.nombre + ": " + fecha(f), Toast.LENGTH_SHORT).show();
-                    mostrar(ctx);
-                }, () -> mostrar(ctx));
-            });
+            acc[0] = vencidaBt;
+            acc[1] = corregirBt;
+            acc[2] = eliminarBt;
             historialBt.setOnClickListener(x -> historialPagos(ctx, v.cuentaId, v.cuenta.isEmpty() ? v.nombre : v.cuenta));
-            eliminarBt.setOnClickListener(x -> {
-                dlg[0].dismiss();
-                confirmarEliminar(ctx, v);
-            });
         }
         caja.addView(nombre);
 
@@ -575,10 +568,23 @@ public final class A42_Vencimientos {
         final String[] cuenta = {v.cuenta};
         final boolean[] avisoTocado = {!nuevo};
         final String[] claseCuenta = {claseDe(ctx, v.cuentaId)};
+        final boolean[] vencida = {false}; // se aplicó "Fecha vencida" (se guarda con Guardar)
+        final boolean[] cerrada = {false}; // inversión que se cerró: sale de la lista al guardar
         Runnable pintar = () -> {
+            // ⭐ (1-dic, Jorge) Una sola opción por categoría: Pasivo → periódico, Activo → inversión;
+            // entonces el tipo va como subtítulo y no como botón de opción. Sin cuenta, los dos.
+            boolean soloPeriodico = "Pasivo".equalsIgnoreCase(claseCuenta[0]);
+            boolean soloInversion = "Activo".equalsIgnoreCase(claseCuenta[0]);
+            if (soloPeriodico && tipo.getCheckedRadioButtonId() != mensual.getId()) tipo.check(mensual.getId());
+            if (soloInversion && tipo.getCheckedRadioButtonId() != unico.getId()) tipo.check(unico.getId());
             boolean esUnico = tipo.getCheckedRadioButtonId() == unico.getId();
-            fechaBt.setText("📅 " + (esUnico ? "Vence" : "Próximo vencimiento") + ": " + fecha(fecha[0])
-                    + (esUnico ? "" : "  (día habitual " + aFecha(fecha[0]).getDayOfMonth() + ")"));
+            tipo.setVisibility(soloPeriodico || soloInversion ? View.GONE : View.VISIBLE);
+            subtitulo.setVisibility(soloPeriodico || soloInversion ? View.VISIBLE : View.GONE);
+            subtitulo.setText(esUnico ? "Inversión de vencimiento único (CDT, ahorro fijo)" : "Periódico (tarjeta, servicio)");
+            fechaBt.setText(cerrada[0] ? "✔ Inversión cerrada: sale de la lista al guardar"
+                    : "📅 " + (esUnico ? "Vence" : "Próximo vencimiento") + ": " + fecha(fecha[0])
+                    + (esUnico ? "" : "  (día habitual " + aFecha(fecha[0]).getDayOfMonth() + ")")
+                    + (vencida[0] ? "\n✔ Fecha vencida aplicada: toca Guardar" : ""));
             cuentaBt.setText("Cuenta: " + (cuenta[0].isEmpty() ? "(ninguna)" : cuenta[0]));
             periodoBt.setVisibility(esUnico ? View.GONE : View.VISIBLE);
             // ⭐ (1-dic, Jorge) Sugerencia desde los pagos retirada: los servicios se pagan antes del
@@ -589,10 +595,7 @@ public final class A42_Vencimientos {
             holgura.setVisibility(View.GONE);
             // ⭐ (1-dic, Jorge) Tipo según la clase de la cuenta: en Pasivo solo "Periódico"; la
             // inversión de vencimiento único queda para el Activo. Sin cuenta, los dos.
-            boolean esPasivo = "Pasivo".equalsIgnoreCase(claseCuenta[0]);
-            unico.setVisibility(esPasivo ? View.GONE : View.VISIBLE);
-            mensual.setVisibility(View.VISIBLE);
-            if (esPasivo && esUnico) tipo.check(mensual.getId());
+
             periodoBt.setText("🔁 Periodicidad: " + periodoTx(periodo[0]));
             nota.setHint(esUnico ? "Paso previo (p. ej. analizar la renovación)"
                     : "Paso previo (p. ej. trasladar del bolsillo)");
@@ -641,6 +644,66 @@ public final class A42_Vencimientos {
             pintar.run();
         }));
 
+        // Acciones de la edición (ya existen el estado y pintar)
+        if (acc[0] != null) {
+            acc[0].setOnClickListener(x -> {
+                boolean esUnico = tipo.getCheckedRadioButtonId() == unico.getId();
+                if (!esUnico) {
+                    fecha[0] = siguientePeriodo(fecha[0], aFecha(fecha[0]).getDayOfMonth(), periodo[0]);
+                    vencida[0] = true;
+                    pintar.run();
+                    return;
+                }
+                String[] op = {"🔁 Se renovó: 90 días", "🔁 Se renovó: 180 días", "🔁 Se renovó: 360 días",
+                        "🔁 Se renovó: otra fecha", "🔀 Cambió de destino (otra entidad)", "✔ Se cerró"};
+                new AlertDialog.Builder(ctx).setTitle("¿Qué pasó con la inversión?")
+                        .setItems(op, (dd, w) -> {
+                            if (w <= 2) {
+                                fecha[0] = aEntero(aFecha(fecha[0]).plusDays(w == 0 ? 90 : w == 1 ? 180 : 360));
+                                vencida[0] = true;
+                                pintar.run();
+                            } else if (w == 3) {
+                                elegirFecha(ctx, fecha[0], f -> {
+                                    fecha[0] = f;
+                                    vencida[0] = true;
+                                    pintar.run();
+                                }, null);
+                            } else if (w == 4) {
+                                elegirCuenta(ctx, (id, n) -> {
+                                    cuentaId[0] = id;
+                                    cuenta[0] = n;
+                                    claseCuenta[0] = claseDe(ctx, id);
+                                    elegirFecha(ctx, fecha[0], f -> {
+                                        fecha[0] = f;
+                                        vencida[0] = true;
+                                        pintar.run();
+                                    }, pintar);
+                                });
+                            } else {
+                                cerrada[0] = true;
+                                vencida[0] = true;
+                                pintar.run();
+                            }
+                        })
+                        .setNegativeButton("Cancelar", null)
+                        .show();
+            });
+            acc[1].setOnClickListener(x -> elegirFecha(ctx, fecha[0], f -> {
+                fecha[0] = f;
+                pintar.run();
+            }, null));
+            acc[2].setOnClickListener(x -> new AlertDialog.Builder(ctx)
+                    .setTitle("🗑 Eliminar vencimiento")
+                    .setMessage("¿Eliminar \"" + v.nombre + "\"? La cuenta y sus registros no cambian.")
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Eliminar", (dd, w) -> {
+                        abrir(ctx).delete(T, "vencimiento_id = ?", new String[]{String.valueOf(v.id)});
+                        dlg[0].dismiss();
+                        mostrar(ctx);
+                    })
+                    .show());
+        }
+
         AlertDialog dialogo = new AlertDialog.Builder(ctx)
                 .setTitle(nuevo ? "＋ Nuevo vencimiento" : "✎ " + v.nombre)
                 .setView(scroll)
@@ -648,6 +711,8 @@ public final class A42_Vencimientos {
                 .setPositiveButton("Guardar", null)
                 .create();
         dlg[0] = dialogo;
+        dialogo.setCancelable(false);            // (1-dic) solo Cancelar o Guardar
+        dialogo.setCanceledOnTouchOutside(false);
         dialogo.setOnShowListener(x -> dialogo.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(y -> {
             String n = nombre.getText().toString().trim();
             if (n.isEmpty()) {
@@ -678,6 +743,10 @@ public final class A42_Vencimientos {
                 db.execSQL("UPDATE " + T + " SET nombre = ?, cuenta_id = ?, tipo = ?, dia_habitual = ?, fecha_proxima = ?,"
                         + " dias_aviso = ?, nota = ?, periodo_meses = ?, holgura = ? WHERE vencimiento_id = ?",
                         new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, periodo[0], hol, v.id});
+                if (vencida[0]) {
+                    db.execSQL("UPDATE " + T + " SET ultimo_cumplido = ?" + (cerrada[0] ? ", activo = 0" : "")
+                            + " WHERE vencimiento_id = ?", new Object[]{hoy(), v.id});
+                }
             }
             dialogo.dismiss();
             mostrar(ctx);
@@ -714,6 +783,7 @@ public final class A42_Vencimientos {
                 + " FROM transacciones t WHERE t.cuenta_id = ?"
                 + " UNION ALL SELECT " + f.replace("t.", "h.") + ", h.c1_Documento, h.c5_Valor, IFNULL(h.c6_Descripcion, '')"
                 + " FROM historial h WHERE h.cuenta_id = ?)"
+                + " WHERE v > 0 AND (LOWER(d) LIKE '%pago%' OR LOWER(d) LIKE '%abono%')" // (1-dic) solo pagos
                 + " ORDER BY f DESC, CAST(doc AS INTEGER) DESC LIMIT 80";
         List<String> filas = new ArrayList<>();
         try (Cursor c = abrir(ctx).rawQuery(sql, new String[]{String.valueOf(cuentaId), String.valueOf(cuentaId)})) {
@@ -723,15 +793,15 @@ public final class A42_Vencimientos {
                 String desc = c.getString(3);
                 String dl = desc.toLowerCase(Locale.ROOT);
                 boolean pago = val > 0 && (dl.contains("pago") || dl.contains("abono"));
-                filas.add((pago ? "💳 " : "      ") + String.format(Locale.ROOT, "%02d/%02d/%02d", fe % 100, (fe / 100) % 100,
+                filas.add((pago ? "💳 " : "") + String.format(Locale.ROOT, "%02d/%02d/%02d", fe % 100, (fe / 100) % 100,
                         (fe / 10000) % 100) + " · Doc " + c.getString(1) + " · $ " + val + "\n      " + desc);
             }
         } catch (Exception e) {
             filas.add("No se pudo leer la historia: " + e.getMessage());
         }
-        if (filas.isEmpty()) filas.add("Sin registros.");
+        if (filas.isEmpty()) filas.add("Sin pagos registrados (valores positivos con \"pago\" o \"abono\").");
         new AlertDialog.Builder(ctx)
-                .setTitle("🧾 " + titulo + " (💳 = pago)")
+                .setTitle("🧾 Pagos · " + titulo)
                 .setItems(filas.toArray(new String[0]), null)
                 .setPositiveButton("Cerrar", null)
                 .show();
