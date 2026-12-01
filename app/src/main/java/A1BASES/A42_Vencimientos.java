@@ -329,7 +329,8 @@ public final class A42_Vencimientos {
             String cuando = dias == 0 ? "hoy" : dias == 1 ? "mañana" : dias > 1 ? "en " + dias + " días"
                     : "vencido hace " + (-dias) + " día(s)";
             StringBuilder t = new StringBuilder();
-            t.append(est == 2 ? "🔴 " : est == 1 ? "🟡 " : "").append(v.nombre);
+            t.append(est == 2 ? "🔴 " : dias == 0 ? "🟠 HOY · " : dias == 1 ? "🟠 MAÑANA · " : est == 1 ? "🟡 " : "")
+                    .append(v.nombre);
             if (!v.cuenta.isEmpty()) t.append("  ·  ").append(v.cuenta);
             t.append("\n📅 ").append(fecha(v.fecha)).append(" (").append(cuando).append(")  ·  ")
                     .append(v.esUnico() ? "Inversión" : periodoTx(v.periodo) + ", día " + v.dia);
@@ -341,8 +342,11 @@ public final class A42_Vencimientos {
             TextView fila = opcion(ctx, t.toString());
             GradientDrawable g = new GradientDrawable();
             g.setCornerRadius(10 * d);
-            g.setColor(Color.parseColor(est == 2 ? "#EF9A9A" : est == 1 ? "#FFE082" : "#C5E1A5"));
-            g.setStroke((int) (1 * d), Color.parseColor(est == 2 ? "#C62828" : est == 1 ? "#F9A825" : "#7CB342"));
+            // ⭐ (1-dic) hoy y mañana en naranja, más fuerte que el resto del aviso previo
+            boolean cerca = est == 1 && (dias == 0 || dias == 1);
+            g.setColor(Color.parseColor(est == 2 ? "#EF9A9A" : cerca ? "#FFB74D" : est == 1 ? "#FFE082" : "#C5E1A5"));
+            g.setStroke((int) ((cerca ? 2 : 1) * d), Color.parseColor(est == 2 ? "#C62828" : cerca ? "#E65100"
+                    : est == 1 ? "#F9A825" : "#7CB342"));
             fila.setBackground(g);
             fila.setOnClickListener(x -> {
                 dialogo.dismiss();
@@ -560,12 +564,17 @@ public final class A42_Vencimientos {
         android.widget.AutoCompleteTextView nota = new android.widget.AutoCompleteTextView(ctx);
         nota.setHint("Paso previo (p. ej. trasladar del bolsillo)");
         nota.setText(v.nota);
-        List<String> notasUsadas = new ArrayList<>();
-        try (Cursor c = abrir(ctx).rawQuery("SELECT DISTINCT TRIM(nota) FROM " + T
-                + " WHERE IFNULL(TRIM(nota), '') <> '' ORDER BY TRIM(nota) COLLATE NOCASE", null)) {
-            while (c.moveToNext()) notasUsadas.add(c.getString(0));
-        } catch (Exception ignored) { }
-        nota.setAdapter(new ArrayAdapter<>(ctx, android.R.layout.simple_dropdown_item_1line, notasUsadas));
+        // ⭐ (1-dic, Jorge) Solo los pasos previos de la misma categoría (Pasivo/Activo): uno de
+        // inversiones ("Analizar otras rentabilidades") no debe ofrecerse en una obligación.
+        final List<String> notasUsadas = new ArrayList<>();
+        final Runnable[] cargarNotas = new Runnable[1];
+        final String[] claseNotas = {claseDe(ctx, v.cuentaId)};
+        cargarNotas[0] = () -> {
+            notasUsadas.clear();
+            notasUsadas.addAll(notasDeClase(ctx, claseNotas[0]));
+            nota.setAdapter(new ArrayAdapter<>(ctx, android.R.layout.simple_dropdown_item_1line, new ArrayList<>(notasUsadas)));
+        };
+        cargarNotas[0].run();
         nota.setThreshold(1);
         nota.setOnClickListener(x -> { if (!notasUsadas.isEmpty()) nota.showDropDown(); });
         nota.setOnFocusChangeListener((vw, foco) -> { if (foco && !notasUsadas.isEmpty()) nota.post(nota::showDropDown); });
@@ -663,6 +672,8 @@ public final class A42_Vencimientos {
             cuentaId[0] = id;
             cuenta[0] = n;
             claseCuenta[0] = claseDe(ctx, id);
+            claseNotas[0] = claseCuenta[0];
+            cargarNotas[0].run();
             pintar.run();
         }));
 
@@ -783,6 +794,21 @@ public final class A42_Vencimientos {
             });
         });
         dialogo.show();
+    }
+
+    /** Pasos previos ya escritos en vencimientos de la misma clase (sin cuenta: los sin cuenta). */
+    private static List<String> notasDeClase(Context ctx, String clase) {
+        List<String> l = new ArrayList<>();
+        try (Cursor c = abrir(ctx).rawQuery("SELECT DISTINCT TRIM(v.nota) FROM " + T + " v"
+                + " LEFT JOIN cuentas cu ON cu.cuenta_id = v.cuenta_id"
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_TIPO_CUENTA + " tc ON tc.tipo_cuenta_id = cu.tipo_cuenta_id"
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASIFICACION_CONTABLE + " cc ON cc.clasificacion_id = tc.clasificacion_id"
+                + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASE_CONTABLE + " cl ON cl.clase_id = cc.clase_id"
+                + " WHERE IFNULL(TRIM(v.nota), '') <> '' AND IFNULL(cl.nombre, '') = ?"
+                + " ORDER BY TRIM(v.nota) COLLATE NOCASE", new String[]{clase == null ? "" : clase})) {
+            while (c.moveToNext()) l.add(c.getString(0));
+        } catch (Exception ignored) { }
+        return l;
     }
 
     /** Clase contable (Activo, Pasivo, …) de la cuenta, o "" si no tiene. */
@@ -924,29 +950,39 @@ public final class A42_Vencimientos {
         if (content == null) return;
         View viejo = content.findViewWithTag(TAG_INDICADOR);
         if (viejo != null) content.removeView(viejo);
-        int hoy = hoy(), vencidos = 0, proximos = 0;
+        int hoy = hoy(), manana = aEntero(LocalDate.now().plusDays(1)), vencidos = 0, proximos = 0;
+        StringBuilder hoyTx = new StringBuilder(), mananaTx = new StringBuilder();
         try {
             for (V v : leer(abrir(act))) {
                 int est = estado(v, hoy);
                 if (est == 2) vencidos++;
-                if (est == 1) proximos++;
+                else if (v.fecha == hoy) hoyTx.append(hoyTx.length() == 0 ? "" : ", ").append(v.nombre);
+                else if (v.fecha == manana) mananaTx.append(mananaTx.length() == 0 ? "" : ", ").append(v.nombre);
+                else if (est == 1) proximos++;
             }
         } catch (Exception e) {
             return;
         }
-        if (vencidos + proximos == 0) return;
+        if (vencidos + proximos == 0 && hoyTx.length() == 0 && mananaTx.length() == 0) return;
         float d = act.getResources().getDisplayMetrics().density;
         TextView b = new TextView(act);
         b.setTag(TAG_INDICADOR);
-        b.setText("⏰ " + (vencidos > 0 ? vencidos + " vencido(s)" : "")
-                + (vencidos > 0 && proximos > 0 ? "\n    " : "") + (proximos > 0 ? proximos + " por atender" : ""));
+        // ⭐ (1-dic) Los de hoy y mañana van aparte y con su nombre.
+        List<String> lineas = new ArrayList<>();
+        if (vencidos > 0) lineas.add(vencidos + " vencido(s)");
+        if (hoyTx.length() > 0) lineas.add("HOY: " + hoyTx);
+        if (mananaTx.length() > 0) lineas.add("Mañana: " + mananaTx);
+        if (proximos > 0) lineas.add(proximos + " por atender");
+        b.setText("⏰ " + android.text.TextUtils.join("\n    ", lineas));
+        b.setMaxWidth((int) (act.getResources().getDisplayMetrics().widthPixels * 0.32));
         b.setTextSize(13);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(Color.BLACK);
         GradientDrawable g = new GradientDrawable();
         g.setCornerRadius(10 * d);
-        g.setColor(Color.parseColor(vencidos > 0 ? "#EF9A9A" : "#FFE082"));
-        g.setStroke((int) (2 * d), Color.parseColor(vencidos > 0 ? "#C62828" : "#F9A825"));
+        boolean cerca = hoyTx.length() > 0 || mananaTx.length() > 0;
+        g.setColor(Color.parseColor(vencidos > 0 ? "#EF9A9A" : cerca ? "#FFB74D" : "#FFE082"));
+        g.setStroke((int) (2 * d), Color.parseColor(vencidos > 0 ? "#C62828" : cerca ? "#E65100" : "#F9A825"));
         b.setBackground(g);
         b.setElevation(8 * d);
         b.setPadding((int) (10 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
