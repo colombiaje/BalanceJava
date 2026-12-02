@@ -73,6 +73,7 @@ public final class A42_Vencimientos {
         int dia, fecha, aviso;
         int periodo = 1, holgura = 1;         // ⭐ (30-nov, BD v37) meses entre vencimientos
         boolean confirmada = true;            // ⭐ (2-dic, BD v38) false = fecha estimada (≈)
+        Integer suspension;                   // ⭐ (2-dic, BD v39) de la factura de este pago
 
         boolean esUnico() { return "UNICO".equals(tipo); }
     }
@@ -83,7 +84,9 @@ public final class A42_Vencimientos {
         // de cuenta; dentro de cada grupo, por fecha.
         try (Cursor c = db.rawQuery("SELECT v.vencimiento_id, v.nombre, v.cuenta_id, IFNULL(cu.Cuenta, ''), v.tipo,"
                 + " IFNULL(v.dia_habitual, 0), v.fecha_proxima, v.dias_aviso, IFNULL(v.nota, ''),"
-                + " v.periodo_meses, v.holgura, IFNULL(cl.nombre, ''), IFNULL(tc.nombre, ''), v.fecha_confirmada"
+                + " v.periodo_meses, v.holgura, IFNULL(cl.nombre, ''), IFNULL(tc.nombre, ''), v.fecha_confirmada,"
+                + " (SELECT f.suspension FROM " + A1_1_AyudanteBD.TABLE_VENCIMIENTOS_FACTURAS + " f"
+                + "  WHERE f.vencimiento_id = v.vencimiento_id AND f.fecha = v.fecha_proxima)"
                 + " FROM " + T + " v LEFT JOIN cuentas cu ON cu.cuenta_id = v.cuenta_id"
                 + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_TIPO_CUENTA + " tc ON tc.tipo_cuenta_id = cu.tipo_cuenta_id"
                 + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASIFICACION_CONTABLE + " cc ON cc.clasificacion_id = tc.clasificacion_id"
@@ -108,6 +111,7 @@ public final class A42_Vencimientos {
                 v.clase = c.getString(11);
                 v.subcategoria = c.getString(12);
                 v.confirmada = c.getInt(13) != 0 || v.esUnico();
+                v.suspension = c.isNull(14) ? null : c.getInt(14);
                 l.add(v);
             }
         }
@@ -152,38 +156,90 @@ public final class A42_Vencimientos {
     }
 
     // ─────────────────────────────────────────────
-    //  ⭐ (2-dic, Jorge, BD v38) Aprender de las fechas reales de las facturas.
-    //  Cada fecha confirmada con la factura se guarda en vencimientos_facturas. El intervalo típico
-    //  es la mediana de los días entre facturas seguidas (las 6 más recientes), descartando saltos
-    //  que no cuadran con la periodicidad (p. ej. un mes sin registrar). Con al menos un intervalo
-    //  válido, la próxima fecha estimada = fecha vencida + intervalo típico; si no, el mismo día del
-    //  período siguiente. La estimada se muestra con ≈ hasta confirmarla con la factura.
+    //  ⭐ (2-dic, Jorge, BD v38–v39) Estimar el próximo PAGO OPORTUNO desde las facturas.
+    //  De cada factura se guarda el pago oportuno (obligatorio) y, opcionales, la suspensión, la
+    //  fecha de esta factura y la de la próxima factura. Estimación por capas, la mejor que permitan
+    //  los datos (quien solo anota el pago oportuno no queda peor que antes):
+    //   1. fecha de la próxima factura + distancia típica factura → pago oportuno. La distancia sale
+    //      de cada factura con su propia fecha (pago − esta factura) y de pares seguidos (pago de la
+    //      siguiente − "próxima factura" de la anterior). Se descarta si no cuadra con la periodicidad
+    //      (menos de 0,5 o más de 1,6 períodos desde el pago anterior).
+    //   2. pago anterior + intervalo típico entre pagos oportunos (mediana de los 6 últimos válidos;
+    //      se descartan saltos que no cuadran con la periodicidad, p. ej. un mes sin anotar).
+    //   3. el mismo día del período siguiente.
+    //  La estimada se muestra con ≈ y dice de dónde salió, hasta confirmarla con la factura.
     // ─────────────────────────────────────────────
     private static final String TF = A1_1_AyudanteBD.TABLE_VENCIMIENTOS_FACTURAS;
 
-    static List<Integer> facturas(SQLiteDatabase db, long id) {
-        List<Integer> l = new ArrayList<>();
-        try (Cursor c = db.rawQuery("SELECT fecha FROM " + TF + " WHERE vencimiento_id = ? ORDER BY fecha",
-                new String[]{String.valueOf(id)})) {
-            while (c.moveToNext()) l.add(c.getInt(0));
+    static class Factura {
+        int pago;                                   // pago oportuno (obligatorio)
+        Integer suspension, refActual, refProxima;  // opcionales
+
+        Factura copia() {
+            Factura f = new Factura();
+            f.pago = pago;
+            f.suspension = suspension;
+            f.refActual = refActual;
+            f.refProxima = refProxima;
+            return f;
+        }
+    }
+
+    private static Integer entero(Cursor c, int i) {
+        return c.isNull(i) ? null : c.getInt(i);
+    }
+
+    static List<Factura> leerFacturas(SQLiteDatabase db, long id) {
+        List<Factura> l = new ArrayList<>();
+        try (Cursor c = db.rawQuery("SELECT fecha, suspension, ref_actual, ref_proxima FROM " + TF
+                + " WHERE vencimiento_id = ? ORDER BY fecha", new String[]{String.valueOf(id)})) {
+            while (c.moveToNext()) {
+                Factura f = new Factura();
+                f.pago = c.getInt(0);
+                f.suspension = entero(c, 1);
+                f.refActual = entero(c, 2);
+                f.refProxima = entero(c, 3);
+                l.add(f);
+            }
         }
         return l;
     }
 
-    /** Intervalos válidos (días) entre facturas seguidas, los 6 más recientes. */
+    static Factura facturaDe(SQLiteDatabase db, long id, int pago) {
+        for (Factura f : leerFacturas(db, id)) if (f.pago == pago) return f;
+        return null;
+    }
+
+    static List<Integer> pagos(List<Factura> fs) {
+        List<Integer> l = new ArrayList<>();
+        for (Factura f : fs) l.add(f.pago);
+        return l;
+    }
+
+    static List<Integer> facturas(SQLiteDatabase db, long id) {
+        return pagos(leerFacturas(db, id));
+    }
+
+    private static long dias(int desde, int hasta) {
+        return ChronoUnit.DAYS.between(aFecha(desde), aFecha(hasta));
+    }
+
+    /** Intervalos válidos (días) entre pagos oportunos seguidos, los 6 más recientes. */
     static List<Integer> intervalos(List<Integer> fechas, int periodo) {
         List<Integer> l = new ArrayList<>();
         int min = (int) Math.round(periodo * 30 * 0.6), max = (int) Math.round(periodo * 30 * 1.4);
         for (int i = 1; i < fechas.size(); i++) {
-            int dd = (int) ChronoUnit.DAYS.between(aFecha(fechas.get(i - 1)), aFecha(fechas.get(i)));
+            int dd = (int) dias(fechas.get(i - 1), fechas.get(i));
             if (dd >= min && dd <= max) l.add(dd);
         }
+        return ultimos6(l);
+    }
+
+    private static List<Integer> ultimos6(List<Integer> l) {
         return l.size() > 6 ? new ArrayList<>(l.subList(l.size() - 6, l.size())) : l;
     }
 
-    /** Mediana de los intervalos válidos, o null si aún no hay. */
-    static Integer intervaloTipico(List<Integer> fechas, int periodo) {
-        List<Integer> l = intervalos(fechas, periodo);
+    static Integer mediana(List<Integer> l) {
         if (l.isEmpty()) return null;
         List<Integer> o = new ArrayList<>(l);
         java.util.Collections.sort(o);
@@ -191,75 +247,238 @@ public final class A42_Vencimientos {
         return n % 2 == 1 ? o.get(n / 2) : (int) Math.round((o.get(n / 2 - 1) + o.get(n / 2)) / 2.0);
     }
 
-    static int estimarSiguiente(SQLiteDatabase db, long id, int fechaBase, int periodo) {
-        Integer tip = id > 0 ? intervaloTipico(facturas(db, id), periodo) : null;
-        if (tip != null) return aEntero(aFecha(fechaBase).plusDays(tip));
-        return siguientePeriodo(fechaBase, aFecha(fechaBase).getDayOfMonth(), periodo);
+    static Integer intervaloTipico(List<Integer> fechas, int periodo) {
+        return mediana(intervalos(fechas, periodo));
     }
 
-    /** "intervalo típico 31 días (3 intervalos)" o "aún sin intervalo: el mismo día del período siguiente". */
+    /** Distancias (días) de la fecha de la factura a su pago oportuno, las 6 más recientes. */
+    static List<Integer> distancias(List<Factura> fs) {
+        List<Integer> l = new ArrayList<>();
+        for (int i = 0; i < fs.size(); i++) {
+            Factura x = fs.get(i);
+            if (x.refActual != null) {
+                long dd = dias(x.refActual, x.pago);
+                if (dd >= 0 && dd <= 60) l.add((int) dd);
+            }
+            if (i > 0 && fs.get(i - 1).refProxima != null) {
+                long dd = dias(fs.get(i - 1).refProxima, x.pago);
+                if (dd >= 0 && dd <= 60) l.add((int) dd);
+            }
+        }
+        return ultimos6(l);
+    }
+
+    static class Estimacion {
+        int fecha;
+        String origen;
+    }
+
+    /** Próximo pago oportuno después de fechaBase (el pago que se vence). */
+    static Estimacion estimar(SQLiteDatabase db, long id, int fechaBase, int periodo) {
+        Estimacion e = new Estimacion();
+        List<Factura> fs = id > 0 ? leerFacturas(db, id) : new ArrayList<>();
+        // Capa 1: la factura de este pago (o una del mismo ciclo) trae la fecha de la próxima factura
+        Factura base = null;
+        for (Factura f : fs) {
+            if (Math.abs(dias(f.pago, fechaBase)) < 12L * Math.max(1, periodo)) base = f;
+        }
+        if (base != null && base.refProxima != null) {
+            Integer dist = mediana(distancias(fs));
+            if (dist != null) {
+                int est = aEntero(aFecha(base.refProxima).plusDays(dist));
+                long sep = dias(fechaBase, est);
+                if (sep >= Math.round(periodo * 30 * 0.5) && sep <= Math.round(periodo * 30 * 1.6)) {
+                    e.fecha = est;
+                    e.origen = "próxima factura " + fechaCorta(base.refProxima) + " + " + dist + " días hasta el pago";
+                    return e;
+                }
+            }
+        }
+        // Capa 2: intervalo típico entre pagos oportunos
+        Integer tip = intervaloTipico(pagos(fs), periodo);
+        if (tip != null) {
+            e.fecha = aEntero(aFecha(fechaBase).plusDays(tip));
+            e.origen = "intervalo típico de " + tip + " días entre pagos";
+            return e;
+        }
+        // Capa 3
+        e.fecha = siguientePeriodo(fechaBase, aFecha(fechaBase).getDayOfMonth(), periodo);
+        e.origen = "mismo día del período siguiente (aún sin datos)";
+        return e;
+    }
+
+    static int estimarSiguiente(SQLiteDatabase db, long id, int fechaBase, int periodo) {
+        return estimar(db, id, fechaBase, periodo).fecha;
+    }
+
+    /** Resumen de lo aprendido, para el historial. */
     static String textoAprendizaje(SQLiteDatabase db, long id, int periodo) {
-        List<Integer> f = id > 0 ? facturas(db, id) : new ArrayList<>();
-        Integer tip = intervaloTipico(f, periodo);
-        if (tip == null) return f.size() + " factura(s): aún sin intervalo; se estima el mismo día del período siguiente";
-        return "intervalo típico " + tip + " días (según " + intervalos(f, periodo).size() + " intervalo(s), "
-                + f.size() + " facturas)";
+        List<Factura> fs = id > 0 ? leerFacturas(db, id) : new ArrayList<>();
+        Integer tip = intervaloTipico(pagos(fs), periodo);
+        Integer dist = mediana(distancias(fs));
+        return fs.size() + " factura(s) · " + (tip == null ? "aún sin intervalo entre pagos" : "intervalo típico " + tip + " días")
+                + (dist == null ? "" : " · de la factura al pago " + dist + " días");
     }
 
     /**
-     * Guarda una fecha confirmada con la factura. Si ya había otra del mismo ciclo (a menos de 12
+     * Guarda la factura del pago oportuno confirmado. Si ya había otra del mismo ciclo (a menos de 12
      * días por mes de periodicidad), la reemplaza: es una corrección, no otra factura.
+     * @param soloSiFalta true = no pisar los datos opcionales si ese pago ya estaba guardado.
      */
-    static void registrarFactura(SQLiteDatabase db, long id, int fecha, int periodo) {
+    static void registrarFactura(SQLiteDatabase db, long id, Factura f, int periodo, boolean soloSiFalta) {
         int cerca = 12 * Math.max(1, periodo);
-        for (int f : facturas(db, id)) {
-            if (f != fecha && Math.abs(ChronoUnit.DAYS.between(aFecha(f), aFecha(fecha))) < cerca) {
-                db.delete(TF, "vencimiento_id = ? AND fecha = ?", new String[]{String.valueOf(id), String.valueOf(f)});
+        for (int p : facturas(db, id)) {
+            if (p != f.pago && Math.abs(dias(p, f.pago)) < cerca) {
+                db.delete(TF, "vencimiento_id = ? AND fecha = ?", new String[]{String.valueOf(id), String.valueOf(p)});
             }
         }
-        db.execSQL("INSERT OR IGNORE INTO " + TF + " (vencimiento_id, fecha) VALUES (?, ?)", new Object[]{id, fecha});
+        guardarFactura(db, id, f, soloSiFalta);
     }
 
-    /** Fechas de facturas de un vencimiento: ver, agregar fechas pasadas, quitar. */
+    static void guardarFactura(SQLiteDatabase db, long id, Factura f, boolean soloSiFalta) {
+        db.execSQL("INSERT OR " + (soloSiFalta ? "IGNORE" : "REPLACE") + " INTO " + TF
+                + " (vencimiento_id, fecha, suspension, ref_actual, ref_proxima) VALUES (?, ?, ?, ?, ?)",
+                new Object[]{id, f.pago, f.suspension, f.refActual, f.refProxima});
+    }
+
+    interface AlFactura { void lista(Factura f); }
+
+    /**
+     * Las 4 fechas de una factura: pago oportuno (obligatorio) y suspensión, fecha de esta factura y
+     * fecha de la próxima factura (opcionales: mejoran la estimación del mes siguiente).
+     */
+    static void datosFactura(Context ctx, String titulo, Factura inicial, AlFactura alAceptar) {
+        float d = ctx.getResources().getDisplayMetrics().density;
+        final Factura f = inicial.copia();
+        LinearLayout caja = new LinearLayout(ctx);
+        caja.setOrientation(LinearLayout.VERTICAL);
+        caja.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), 0);
+        TextView ayuda = new TextView(ctx);
+        ayuda.setText("Solo el pago oportuno es obligatorio. Las otras fechas, si la factura las trae,"
+                + " mejoran la estimación del próximo pago. Usa siempre el mismo tipo de fecha para este servicio.");
+        ayuda.setTextColor(Color.parseColor("#1F3FA6"));
+        caja.addView(ayuda);
+        String[] nombres = {"🧾 Pago oportuno", "⛔ Suspensión (opcional)", "📄 Fecha de esta factura (opcional)",
+                "➡ Fecha de la próxima factura (opcional)"};
+        Button[] bts = new Button[4];
+        Runnable[] pintar = new Runnable[1];
+        for (int k = 0; k < 4; k++) {
+            final int i = k;
+            LinearLayout fila = new LinearLayout(ctx);
+            fila.setBaselineAligned(false);
+            fila.setGravity(Gravity.CENTER_VERTICAL);
+            Button b = boton(ctx, "");
+            b.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            fila.addView(b);
+            bts[i] = b;
+            if (i > 0) {
+                Button x = boton(ctx, "✕");
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (44 * d), ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.setMargins((int) (4 * d), 0, 0, 0);
+                x.setLayoutParams(lp);
+                x.setOnClickListener(y -> {
+                    poner(f, i, null);
+                    pintar[0].run();
+                });
+                fila.addView(x);
+            }
+            b.setOnClickListener(y -> {
+                Integer actual = valor(f, i);
+                elegirFecha(ctx, actual != null ? actual : f.pago, nf -> {
+                    poner(f, i, nf);
+                    pintar[0].run();
+                }, null);
+            });
+            caja.addView(fila);
+        }
+        pintar[0] = () -> {
+            for (int i = 0; i < 4; i++) {
+                Integer v = valor(f, i);
+                bts[i].setText(nombres[i] + ":  " + (v == null ? "—" : fecha(v)));
+            }
+        };
+        pintar[0].run();
+        ScrollView scroll = new ScrollView(ctx);
+        scroll.addView(caja);
+        new AlertDialog.Builder(ctx)
+                .setTitle(titulo)
+                .setView(scroll)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Aceptar", (dd, w) -> alAceptar.lista(f))
+                .show();
+    }
+
+    private static Integer valor(Factura f, int i) {
+        return i == 0 ? Integer.valueOf(f.pago) : i == 1 ? f.suspension : i == 2 ? f.refActual : f.refProxima;
+    }
+
+    private static void poner(Factura f, int i, Integer v) {
+        if (i == 0) { if (v != null) f.pago = v; }
+        else if (i == 1) f.suspension = v;
+        else if (i == 2) f.refActual = v;
+        else f.refProxima = v;
+    }
+
+    /** Facturas de un vencimiento: ver, agregar pasadas, editar, quitar. */
     private static void historialFacturas(Context ctx, V v, int periodo, Runnable alCambiar) {
         SQLiteDatabase db = abrir(ctx);
-        List<Integer> f = facturas(db, v.id);
+        List<Factura> fs = leerFacturas(db, v.id);
         List<String> filas = new ArrayList<>();
         filas.add("📊 " + textoAprendizaje(db, v.id, periodo));
-        for (int i = f.size() - 1; i >= 0; i--) {
-            String t = "🧾 " + fecha(f.get(i));
-            if (i > 0) t += "   (+" + ChronoUnit.DAYS.between(aFecha(f.get(i - 1)), aFecha(f.get(i))) + " días)";
-            filas.add(t);
+        for (int i = fs.size() - 1; i >= 0; i--) {
+            Factura x = fs.get(i);
+            StringBuilder t = new StringBuilder("🧾 ").append(fecha(x.pago));
+            if (i > 0) t.append("   (+").append(dias(fs.get(i - 1).pago, x.pago)).append(" días)");
+            if (x.refActual != null) t.append("\n    📄 factura ").append(fechaCorta(x.refActual));
+            if (x.refProxima != null) t.append(x.refActual != null ? " · " : "\n    ").append("➡ próxima ").append(fechaCorta(x.refProxima));
+            if (x.suspension != null) t.append("\n    ⛔ suspensión ").append(fechaCorta(x.suspension));
+            filas.add(t.toString());
         }
+        Runnable reabrir = () -> historialFacturas(ctx, v, periodo, alCambiar);
         new AlertDialog.Builder(ctx)
-                .setTitle("📆 Fechas de facturas · " + v.nombre)
+                .setTitle("📆 Facturas · " + v.nombre)
                 .setItems(filas.toArray(new String[0]), (dd, w) -> {
                     if (w == 0) {
-                        historialFacturas(ctx, v, periodo, alCambiar);
+                        reabrir.run();
                         return;
                     }
-                    int fe = f.get(f.size() - w);
+                    Factura x = fs.get(fs.size() - w);
                     new AlertDialog.Builder(ctx)
-                            .setTitle("Quitar fecha")
-                            .setMessage("¿Quitar la factura del " + fecha(fe) + " del historial?")
-                            .setNegativeButton("Cancelar", (d2, w2) -> historialFacturas(ctx, v, periodo, alCambiar))
-                            .setPositiveButton("Quitar", (d2, w2) -> {
-                                db.delete(TF, "vencimiento_id = ? AND fecha = ?",
-                                        new String[]{String.valueOf(v.id), String.valueOf(fe)});
-                                if (alCambiar != null) alCambiar.run();
-                                historialFacturas(ctx, v, periodo, alCambiar);
+                            .setTitle("Factura del " + fecha(x.pago))
+                            .setItems(new String[]{"✎ Editar", "🗑 Quitar"}, (d2, w2) -> {
+                                if (w2 == 0) {
+                                    datosFactura(ctx, "✎ Factura", x, nf -> {
+                                        db.delete(TF, "vencimiento_id = ? AND fecha = ?",
+                                                new String[]{String.valueOf(v.id), String.valueOf(x.pago)});
+                                        guardarFactura(db, v.id, nf, false);
+                                        if (alCambiar != null) alCambiar.run();
+                                        reabrir.run();
+                                    });
+                                } else {
+                                    db.delete(TF, "vencimiento_id = ? AND fecha = ?",
+                                            new String[]{String.valueOf(v.id), String.valueOf(x.pago)});
+                                    if (alCambiar != null) alCambiar.run();
+                                    reabrir.run();
+                                }
                             })
+                            .setNegativeButton("Volver", (d2, w2) -> reabrir.run())
                             .show();
                 })
-                .setPositiveButton("＋ Agregar fecha pasada", (dd, w) -> elegirFecha(ctx,
-                        f.isEmpty() ? hoy() : f.get(0), fe -> {
-                            db.execSQL("INSERT OR IGNORE INTO " + TF + " (vencimiento_id, fecha) VALUES (?, ?)",
-                                    new Object[]{v.id, fe});
-                            if (alCambiar != null) alCambiar.run();
-                            historialFacturas(ctx, v, periodo, alCambiar);
-                        }, () -> historialFacturas(ctx, v, periodo, alCambiar)))
+                .setPositiveButton("＋ Agregar factura pasada", (dd, w) -> {
+                    Factura nueva = new Factura();
+                    nueva.pago = fs.isEmpty() ? hoy() : fs.get(0).pago;
+                    datosFactura(ctx, "＋ Factura pasada", nueva, nf -> {
+                        guardarFactura(db, v.id, nf, false);
+                        if (alCambiar != null) alCambiar.run();
+                        reabrir.run();
+                    });
+                })
                 .setNegativeButton("Cerrar", null)
                 .show();
+    }
+
+    private static String fechaCorta(int f) {
+        return String.format(Locale.ROOT, "%02d/%02d", f % 100, (f / 100) % 100);
     }
 
     // ─────────────────────────────────────────────
@@ -462,6 +681,12 @@ public final class A42_Vencimientos {
             t.append("\n📅 ").append(v.confirmada ? "" : "≈ ").append(fecha(v.fecha))
                     .append(v.confirmada ? "" : " estimada").append(" (").append(cuando).append(")  ·  ")
                     .append(v.esUnico() ? "Inversión" : periodoTx(v.periodo) + ", día " + v.dia);
+            // ⭐ (2-dic, BD v39) suspensión de la factura: el límite si se pasa el pago oportuno
+            if (v.suspension != null && v.suspension >= v.fecha) {
+                long ds = ChronoUnit.DAYS.between(aFecha(hoy), aFecha(v.suspension));
+                t.append("\n⛔ Suspensión ").append(fecha(v.suspension));
+                if (est == 2) t.append(ds > 0 ? " (en " + ds + " día(s))" : ds == 0 ? " (HOY)" : " (pasó)");
+            }
             if (v.aviso > 0 || !v.nota.isEmpty()) {
                 t.append("\n⏰ ");
                 if (v.aviso > 0) t.append("Desde el ").append(fecha(aEntero(aFecha(v.fecha).minusDays(v.aviso)))).append(": ");
@@ -638,7 +863,7 @@ public final class A42_Vencimientos {
             LinearLayout fila1 = new LinearLayout(ctx);
             fila1.setBaselineAligned(false);
             Button vencidaBt = boton(ctx, "✔ Fecha vencida");
-            Button corregirBt = boton(ctx, v.esUnico() ? "📅 Corregir\nfecha" : "🧾 Fecha de\nla factura");
+            Button corregirBt = boton(ctx, v.esUnico() ? "📅 Corregir\nfecha" : "🧾 Pago\noportuno");
             fila1.addView(vencidaBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.4f));
             fila1.addView(corregirBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
             LinearLayout fila2 = new LinearLayout(ctx);
@@ -646,7 +871,7 @@ public final class A42_Vencimientos {
             Button historialBt = boton(ctx, "💳 Historial\nde pagos");
             fila2.addView(historialBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
             // ⭐ (2-dic, BD v38) fechas reales de las facturas (solo periódicos)
-            Button facturasBt = boton(ctx, "📆 Fechas de\nfacturas");
+            Button facturasBt = boton(ctx, "📆 Historial\nde facturas");
             if (!v.esUnico()) fila2.addView(facturasBt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
             facturasBtRef[0] = facturasBt;
             for (Button bt : new Button[]{vencidaBt, corregirBt, historialBt, facturasBt}) {
@@ -728,7 +953,19 @@ public final class A42_Vencimientos {
         final boolean[] vencida = {false}; // se aplicó "Fecha vencida" (se guarda con Guardar)
         final boolean[] cerrada = {false}; // inversión que se cerró: sale de la lista al guardar
         final boolean[] confirmada = {nuevo || v.confirmada}; // ⭐ (2-dic) ≈ estimada si false
-        final String[] aprendido = {nuevo ? "" : textoAprendizaje(abrir(ctx), v.id, v.periodo)};
+        // ⭐ (2-dic, BD v39) factura escrita en este diálogo (se guarda con Guardar) y de dónde
+        // salió la fecha estimada
+        final Factura[] facturaPend = {null};
+        final String[] aprendido = {""};
+        if (!nuevo && !v.confirmada) {
+            List<Integer> ps = facturas(abrir(ctx), v.id);
+            Integer previo = null;
+            for (int pg : ps) if (pg < v.fecha) previo = pg;
+            if (previo != null) {
+                Estimacion es = estimar(abrir(ctx), v.id, previo, v.periodo);
+                aprendido[0] = es.fecha == v.fecha ? "según " + es.origen : "escrita a mano";
+            }
+        }
         Runnable pintar = () -> {
             // ⭐ (1-dic, Jorge) Una sola opción por categoría: Pasivo → periódico, Activo → inversión;
             // entonces el tipo va como subtítulo y no como botón de opción. Sin cuenta, los dos.
@@ -775,10 +1012,13 @@ public final class A42_Vencimientos {
             subtitulo.setVisibility(soloPeriodico || soloInversion ? View.VISIBLE : View.GONE);
             subtitulo.setText(esUnico ? "Inversión de vencimiento único (CDT, ahorro fijo)" : "Periódico (tarjeta, servicio)");
             fechaBt.setText(cerrada[0] ? "✔ Inversión cerrada: sale de la lista al guardar"
-                    : "📅 " + (esUnico ? "Vence" : "Próximo vencimiento") + ": "
-                    + (esUnico || confirmada[0] ? fecha(fecha[0]) : "≈ " + fecha(fecha[0]) + " (estimada)")
-                    + (esUnico ? "" : confirmada[0] ? "  ✓ de la factura" : "\n   " + aprendido[0]
-                            + "\n   Confírmala con 🧾 cuando llegue la factura")
+                    : esUnico ? "📅 Vence: " + fecha(fecha[0])
+                    : confirmada[0] ? "📅 Pago oportuno: " + fecha(fecha[0]) + "  ✓ de la factura"
+                            + (suspensionActual(facturaPend[0], v, fecha[0]) != null
+                                ? "\n⛔ Suspensión: " + fecha(suspensionActual(facturaPend[0], v, fecha[0])) : "")
+                    : "📅 Pago oportuno: ≈ " + fecha(fecha[0]) + " (estimada)"
+                            + (aprendido[0].isEmpty() ? "" : "\n   " + aprendido[0])
+                            + "\n   Confírmala con 🧾 Pago oportuno cuando llegue la factura"
                     + (vencida[0] ? "\n✔ Aplicado: toca Guardar" : ""));
             cuentaBt.setText("Cuenta: " + (cuenta[0].isEmpty() ? "(ninguna)" : cuenta[0]));
             periodoBt.setVisibility(esUnico ? View.GONE : View.VISIBLE);
@@ -808,11 +1048,33 @@ public final class A42_Vencimientos {
             }
             pintar.run();
         });
-        fechaBt.setOnClickListener(x -> elegirFecha(ctx, fecha[0], f -> {
-            fecha[0] = f;
-            confirmada[0] = true; // escrita a mano: viene de la factura
-            pintar.run();
-        }, null));
+        // ⭐ (2-dic, BD v39) En periódicos la fecha se escribe con las fechas de la factura.
+        final Runnable abrirFactura = () -> {
+            Factura ini = facturaPend[0];
+            if (ini == null && !nuevo && confirmada[0]) ini = facturaDe(abrir(ctx), v.id, fecha[0]);
+            if (ini == null) {
+                ini = new Factura();
+                ini.pago = fecha[0];
+            }
+            datosFactura(ctx, "🧾 Factura · " + (nombre.getText().toString().trim().isEmpty() ? "nueva"
+                    : nombre.getText().toString().trim()), ini, f -> {
+                facturaPend[0] = f;
+                fecha[0] = f.pago;
+                confirmada[0] = true;
+                pintar.run();
+            });
+        };
+        fechaBt.setOnClickListener(x -> {
+            if (tipo.getCheckedRadioButtonId() != unico.getId()) {
+                abrirFactura.run();
+                return;
+            }
+            elegirFecha(ctx, fecha[0], f -> {
+                fecha[0] = f;
+                confirmada[0] = true;
+                pintar.run();
+            }, null);
+        });
         periodoBt.setOnClickListener(x -> new AlertDialog.Builder(ctx)
                 .setTitle("Periodicidad")
                 .setItems(PERIODOS_TX, (dd, w) -> {
@@ -847,8 +1109,11 @@ public final class A42_Vencimientos {
             acc[0].setOnClickListener(x -> {
                 boolean esUnico = tipo.getCheckedRadioButtonId() == unico.getId();
                 if (!esUnico) {
-                    // ⭐ (2-dic, BD v38) la próxima fecha sale del intervalo aprendido de las facturas
-                    fecha[0] = estimarSiguiente(abrir(ctx), v.id, fecha[0], periodo[0]);
+                    // ⭐ (2-dic, BD v38–v39) el próximo pago oportuno se estima de las facturas
+                    Estimacion es = estimar(abrir(ctx), v.id, fecha[0], periodo[0]);
+                    fecha[0] = es.fecha;
+                    aprendido[0] = "según " + es.origen;
+                    facturaPend[0] = null;
                     confirmada[0] = false;
                     vencida[0] = true;
                     pintar.run();
@@ -888,16 +1153,18 @@ public final class A42_Vencimientos {
                         .setNegativeButton("Cancelar", null)
                         .show();
             });
-            acc[1].setOnClickListener(x -> elegirFecha(ctx, fecha[0], f -> {
-                fecha[0] = f;
-                confirmada[0] = true; // ⭐ (2-dic) fecha de la factura: confirmada
-                pintar.run();
-            }, null));
-            if (facturasBtRef[0] != null) {
-                facturasBtRef[0].setOnClickListener(x -> historialFacturas(ctx, v, periodo[0], () -> {
-                    aprendido[0] = textoAprendizaje(abrir(ctx), v.id, periodo[0]);
+            acc[1].setOnClickListener(x -> {
+                if (tipo.getCheckedRadioButtonId() != unico.getId()) {
+                    abrirFactura.run(); // ⭐ (2-dic) pago oportuno y fechas de la factura
+                    return;
+                }
+                elegirFecha(ctx, fecha[0], f -> {
+                    fecha[0] = f;
                     pintar.run();
-                }));
+                }, null);
+            });
+            if (facturasBtRef[0] != null) {
+                facturasBtRef[0].setOnClickListener(x -> historialFacturas(ctx, v, periodo[0], pintar));
             }
             acc[2] = null; // ⭐ (1-dic) Eliminar pasa abajo a la izquierda (botón del diálogo)
         }
@@ -960,7 +1227,14 @@ public final class A42_Vencimientos {
                     try (Cursor c = db.rawQuery("SELECT last_insert_rowid()", null)) {
                         nuevoId = c.moveToFirst() ? c.getLong(0) : 0;
                     }
-                    if (nuevoId > 0) registrarFactura(db, nuevoId, fecha[0], periodo[0]);
+                    if (nuevoId > 0) {
+                        Factura f = facturaPend[0];
+                        if (f == null) {
+                            f = new Factura();
+                            f.pago = fecha[0];
+                        }
+                        registrarFactura(db, nuevoId, f, periodo[0], false);
+                    }
                 }
             } else {
                 db.execSQL("UPDATE " + T + " SET nombre = ?, cuenta_id = ?, tipo = ?, dia_habitual = ?, fecha_proxima = ?,"
@@ -974,13 +1248,27 @@ public final class A42_Vencimientos {
                 boolean conf = esUnico || confirmada[0];
                 db.execSQL("UPDATE " + T + " SET fecha_confirmada = ? WHERE vencimiento_id = ?",
                         new Object[]{conf ? 1 : 0, v.id});
-                if (!esUnico && conf) registrarFactura(db, v.id, fecha[0], periodo[0]);
+                if (!esUnico && conf) {
+                    if (facturaPend[0] != null) {
+                        registrarFactura(db, v.id, facturaPend[0], periodo[0], false);
+                    } else {
+                        Factura f = new Factura();
+                        f.pago = fecha[0];
+                        registrarFactura(db, v.id, f, periodo[0], true); // no pisa datos ya guardados
+                    }
+                }
             }
             dialogo.dismiss();
             mostrar(ctx);
             });
         });
         dialogo.show();
+    }
+
+    /** Suspensión de la factura del pago mostrado: la escrita en el diálogo o la guardada. */
+    private static Integer suspensionActual(Factura pend, V v, int fecha) {
+        if (pend != null) return pend.suspension;
+        return fecha == v.fecha ? v.suspension : null;
     }
 
     /** Pasos previos ya escritos en vencimientos de la misma clase (sin cuenta: los sin cuenta). */

@@ -197,7 +197,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // ⭐ CAMBIO: versión 14 → 15 para disparar onUpgrade en dispositivos existentes — agrega
     // transacciones_inventario.costo_total (ver comentario de clase arriba y la migración
     // "if (oldVersion < 15)" en onUpgrade()).
-    public static final int version1BalanceSqlite_int_PSF = 38; // v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
+    public static final int version1BalanceSqlite_int_PSF = 39; // v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
 
     // ─────────────────────────────────────────────
     //  CONSTANTES DE LOS CATÁLOGOS DE GRUPO1/GRUPO2  ⭐ NUEVO v4
@@ -2444,6 +2444,14 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                 + "vencimiento_id INTEGER NOT NULL REFERENCES " + TABLE_VENCIMIENTOS + "(vencimiento_id) ON DELETE CASCADE, "
                 + "fecha INTEGER NOT NULL, "                  // AAAAMMDD
                 + "PRIMARY KEY (vencimiento_id, fecha))");
+        // ⭐ (2-dic, BD v39) Fechas opcionales de cada factura: suspensión (límite), fecha de esta
+        // factura y fecha de la próxima factura. Con las dos últimas se estima el próximo pago
+        // oportuno con más precisión (A42_Vencimientos.estimar).
+        for (String col : new String[]{"suspension", "ref_actual", "ref_proxima"}) {
+            if (!columnaEn(db, TABLE_VENCIMIENTOS_FACTURAS, col)) {
+                db.execSQL("ALTER TABLE " + TABLE_VENCIMIENTOS_FACTURAS + " ADD COLUMN " + col + " INTEGER");
+            }
+        }
         if (nueva) { // la fecha actual de cada periódico ya vino de su factura: primer dato
             db.execSQL("INSERT OR IGNORE INTO " + TABLE_VENCIMIENTOS_FACTURAS + " (vencimiento_id, fecha)"
                     + " SELECT vencimiento_id, fecha_proxima FROM " + TABLE_VENCIMIENTOS
@@ -4069,7 +4077,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         }
 
         // ⭐ NUEVO (30-nov, Jorge): versión 36 — vencimientos (aditivo: una tabla vacía).
-        if (oldVersion < 38) { // v36 crea la tabla; v37 periodicidad y holgura; v38 facturas
+        if (oldVersion < 39) { // v36 tabla; v37 periodicidad y holgura; v38 facturas; v39 fechas opcionales
             asegurarVencimientos(db);
         }
     }
