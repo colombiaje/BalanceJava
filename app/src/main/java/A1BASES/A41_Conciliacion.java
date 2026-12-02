@@ -239,12 +239,29 @@ public final class A41_Conciliacion {
         return false;
     }
 
-    /** Líneas posteriores al último cuadre y hasta el corte, con su ✓ guardado. */
+    // ─────────────────────────────────────────────
+    //  ⭐ (2-dic, Jorge) Ventana de líneas. Ya no todo el periodo: lo anterior quedó conciliado y
+    //  sus líneas dispersaban las pistas c1/c2/c3. Dos ventanas:
+    //   0 = desde el último cuadre (incluye el día del cuadre) hasta el corte;
+    //   1 = el último mes hasta el corte.
+    //  Solo cambia lo que se ve y dónde se buscan pistas; Libros sigue siendo el saldo completo.
+    // ─────────────────────────────────────────────
+    private static int ventana = 0;
+
+    /** Fecha (AAAAMMDD) desde la cual se ven líneas: se muestran las de fecha &gt; este valor. */
+    private static int desdeVentana(Estado e) {
+        if (ventana == 0 && e.fechaUltima != null) return e.fechaUltima - 1;
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(e.corte / 10000, (e.corte / 100) % 100 - 1, e.corte % 100);
+        c.add(java.util.Calendar.MONTH, -1);
+        return c.get(java.util.Calendar.YEAR) * 10000 + (c.get(java.util.Calendar.MONTH) + 1) * 100
+                + c.get(java.util.Calendar.DAY_OF_MONTH);
+    }
+
+    /** Líneas de la ventana elegida y hasta el corte, con su ✓ guardado. */
     private static List<Linea> lineas(SQLiteDatabase db, Estado e) {
         List<Linea> l = new ArrayList<>();
-        // ⭐ (30-nov, Jorge) Siempre todas las líneas hasta el corte, como la primera vez: así se
-        // puede retomar una conciliación ya hecha o ver cómo quedó.
-        int desde = 0;
+        int desde = desdeVentana(e);
         try (Cursor c = db.rawQuery("SELECT t.c1_Documento, t.c2_ItemDoc, IFNULL(t.c5_Valor, 0), IFNULL(t.c6_Descripcion, ''), "
                 + FECHA + " AS f, (m.cuenta_id IS NOT NULL) FROM transacciones t"
                 + " LEFT JOIN " + M + " m ON m.cuenta_id = t.cuenta_id AND m.c1_Documento = t.c1_Documento"
@@ -314,6 +331,14 @@ public final class A41_Conciliacion {
         ayuda.setPadding(0, 0, 0, (int) (6 * d));
         caja.addView(ayuda);
 
+        // ⭐ (2-dic, Jorge) ＋ al inicio de la lista, como en vencimientos.
+        TextView agregar = opcion(ctx, "＋ Agregar cuenta");
+        agregar.setOnClickListener(x -> {
+            dialogo.dismiss();
+            agregarCuenta(ctx, acciones);
+        });
+        caja.addView(agregar);
+
         for (Object[] f : filas) {
             final long id = (Long) f[0];
             final String nombre = (String) f[1];
@@ -349,13 +374,6 @@ public final class A41_Conciliacion {
             });
             caja.addView(b);
         }
-
-        TextView agregar = opcion(ctx, "＋ Agregar cuenta");
-        agregar.setOnClickListener(x -> {
-            dialogo.dismiss();
-            agregarCuenta(ctx, acciones);
-        });
-        caja.addView(agregar);
         dialogo.show();
     }
 
@@ -526,27 +544,59 @@ public final class A41_Conciliacion {
             @Override public int getCount() { return datos.size(); }
             @Override public Object getItem(int i) { return datos.get(i); }
             @Override public long getItemId(int i) { return i; }
+            // ⭐ (2-dic, Jorge) Formato de tabla como la lista de transacciones (F3): una fila por
+            // línea con Fecha · Doc · Valor (rojo/verde) · ✓ · Descripción, letra grande y
+            // separadores cian. Solo cambia lo visual; tocar la fila abre el documento en F1.
             @Override public View getView(int i, View v, ViewGroup p) {
-                LinearLayout fila;
-                CheckBox cb;
-                TextView tx;
+                LinearLayout caja;
                 if (v == null) {
-                    fila = new LinearLayout(ctx);
+                    caja = new LinearLayout(ctx);
+                    caja.setOrientation(LinearLayout.VERTICAL);
+                    TextView pista = new TextView(ctx);
+                    pista.setTextSize(13);
+                    pista.setTypeface(Typeface.DEFAULT_BOLD);
+                    pista.setTextColor(Color.parseColor("#6A1B9A"));
+                    pista.setPadding((int) (6 * d), (int) (3 * d), (int) (6 * d), 0);
+                    caja.addView(pista);
+                    LinearLayout fila = new LinearLayout(ctx);
                     fila.setGravity(Gravity.CENTER_VERTICAL);
-                    cb = new CheckBox(ctx);
-                    tx = new TextView(ctx);
-                    tx.setTextSize(13);
-                    tx.setPadding((int) (4 * d), (int) (6 * d), (int) (4 * d), (int) (6 * d));
+                    fila.setBaselineAligned(false);
+                    fila.addView(celda(ctx, d, ANCHO_FECHA, Gravity.START));
+                    fila.addView(celda(ctx, d, ANCHO_DOC, Gravity.CENTER));
+                    fila.addView(celda(ctx, d, ANCHO_VALOR, Gravity.END));
+                    CheckBox cb = new CheckBox(ctx);
+                    cb.setLayoutParams(new LinearLayout.LayoutParams((int) (ANCHO_CB * d),
+                            ViewGroup.LayoutParams.WRAP_CONTENT));
                     fila.addView(cb);
-                    fila.addView(tx, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    TextView desc = celda(ctx, d, 0, Gravity.START);
+                    desc.setMaxLines(2);
+                    desc.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    fila.addView(desc);
+                    caja.addView(fila);
                 } else {
-                    fila = (LinearLayout) v;
-                    cb = (CheckBox) fila.getChildAt(0);
-                    tx = (TextView) fila.getChildAt(1);
+                    caja = (LinearLayout) v;
                 }
+                TextView pista = (TextView) caja.getChildAt(0);
+                LinearLayout fila = (LinearLayout) caja.getChildAt(1);
+                TextView fe = (TextView) fila.getChildAt(0);
+                TextView doc = (TextView) fila.getChildAt(1);
+                TextView val = (TextView) fila.getChildAt(2);
+                CheckBox cb = (CheckBox) fila.getChildAt(3);
+                TextView desc = (TextView) fila.getChildAt(4);
+
                 final Linea li = datos.get(i);
-                fila.setBackgroundColor(li.pista != null ? Color.parseColor("#FFF59D")
-                        : i % 2 == 0 ? Color.WHITE : Color.parseColor("#F3E5F5"));
+                android.graphics.drawable.GradientDrawable fondo = new android.graphics.drawable.GradientDrawable();
+                fondo.setColor(li.pista != null ? Color.parseColor("#FFF59D") : Color.WHITE);
+                fondo.setStroke((int) (1.5f * d), Color.parseColor("#80DEEA"));
+                caja.setBackground(fondo);
+                pista.setVisibility(li.pista != null ? View.VISIBLE : View.GONE);
+                pista.setText(li.pista != null ? "🔎 " + li.pista : "");
+
+                fe.setText(fechaFila(li.fecha, e.corte));
+                doc.setText(li.documento);
+                val.setText("$ " + li.valor);
+                val.setTextColor(Color.parseColor(li.valor < 0 ? "#D32F2F" : "#2E7D32"));
+                desc.setText(li.descripcion);
                 cb.setOnCheckedChangeListener(null);
                 cb.setChecked(li.marcada);
                 cb.setOnCheckedChangeListener((b, si) -> {
@@ -554,9 +604,7 @@ public final class A41_Conciliacion {
                     marcar(db, e.cuentaId, li, si);
                     recalcular[0].run();
                 });
-                tx.setText((li.pista != null ? "🔎 " + li.pista + "\n" : "")
-                        + fechaCorta(li.fecha) + " · Doc " + li.documento + " · $ " + li.valor + "\n" + li.descripcion);
-                tx.setOnClickListener(x -> {
+                View.OnClickListener abrir = x -> {
                     if ("0".equals(li.documento.trim())) {
                         Toast.makeText(ctx, "Saldo inicial (doc 0): no se modifica desde aquí.", Toast.LENGTH_LONG).show();
                         return;
@@ -565,14 +613,41 @@ public final class A41_Conciliacion {
                     saliendoAF1[0] = true;
                     dialogoAbierto[0].dismiss();
                     acciones.abrirDocumento(li.documento);
-                });
-                return fila;
+                };
+                for (View c : new View[]{fe, doc, val, desc, pista}) c.setOnClickListener(abrir);
+                return caja;
             }
         };
+        // ⭐ (2-dic, Jorge) Ventana: desde el último cuadre / último mes.
+        LinearLayout filaVentana = new LinearLayout(ctx);
+        filaVentana.setBaselineAligned(false);
+        Button ventCuadreBt = boton(ctx, "");
+        Button ventMesBt = boton(ctx, "Último mes");
+        ventCuadreBt.setTextSize(13);
+        ventMesBt.setTextSize(13);
+        filaVentana.addView(ventCuadreBt);
+        filaVentana.addView(ventMesBt);
+        raiz.addView(filaVentana);
+
+        LinearLayout encabezado = new LinearLayout(ctx);
+        encabezado.setBaselineAligned(false);
+        String[] titulos = {"Fecha", "Doc", "Valor", "✓", "Descripción"};
+        int[] anchos = {ANCHO_FECHA, ANCHO_DOC, ANCHO_VALOR, ANCHO_CB, 0};
+        int[] grav = {Gravity.START, Gravity.CENTER, Gravity.END, Gravity.CENTER, Gravity.START};
+        for (int k = 0; k < titulos.length; k++) {
+            TextView h = celda(ctx, d, anchos[k], grav[k]);
+            h.setText(titulos[k]);
+            h.setTypeface(Typeface.DEFAULT_BOLD);
+            h.setTextColor(Color.parseColor("#E09B1A"));
+            encabezado.addView(h);
+        }
+        raiz.addView(encabezado);
+
         ListView lista = new ListView(ctx);
+        lista.setDivider(null);
         lista.setAdapter(adaptador);
         raiz.addView(lista, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                (int) (ctx.getResources().getDisplayMetrics().heightPixels * 0.36)));
+                (int) (ctx.getResources().getDisplayMetrics().heightPixels * 0.40)));
 
         LinearLayout acciones1 = new LinearLayout(ctx);
         Button registrar = boton(ctx, "＋ Registrar");
@@ -644,7 +719,7 @@ public final class A41_Conciliacion {
             // un "0" exacto (banco en cero de verdad).
             Long bancoMiles = !bancoEscrito(e.bancoPesos) ? null : e.signo * aMiles(e.bancoPesos);
             if (e.fechaUltima == null) {
-                ultima.setText("Nunca conciliada: se ven todas las líneas hasta el corte.");
+                ultima.setText("Nunca conciliada.");
             } else {
                 long libAntes = libros(db, e.cuentaId, e.fechaUltima);
                 String txt = "Último cuadre: " + fecha(e.fechaUltima) + " · libros $ " + e.librosUltimo
@@ -748,7 +823,18 @@ public final class A41_Conciliacion {
             boolean todo = !cuadra || verLineas[0];
             int vis = todo ? View.VISIBLE : View.GONE;
             lista.setVisibility(vis);
+            encabezado.setVisibility(vis);
+            filaVentana.setVisibility(vis);
             marcasTv.setVisibility(vis);
+            // ⭐ (2-dic) Ventana elegida resaltada; sin cuadre previo solo existe "Último mes".
+            boolean hayCuadre = e.fechaUltima != null;
+            ventCuadreBt.setVisibility(hayCuadre ? View.VISIBLE : View.GONE);
+            if (hayCuadre) ventCuadreBt.setText("Desde último cuadre " + fechaFila(e.fechaUltima, 0));
+            boolean enCuadre = hayCuadre && ventana == 0;
+            ventCuadreBt.setTypeface(enCuadre ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            ventMesBt.setTypeface(enCuadre ? Typeface.DEFAULT : Typeface.DEFAULT_BOLD);
+            ventCuadreBt.setAlpha(enCuadre ? 1f : 0.55f);
+            ventMesBt.setAlpha(enCuadre ? 0.55f : 1f);
             registrar.setVisibility(vis);
             conDiferencia.setVisibility(listo && !cuadra ? View.VISIBLE : View.GONE);
             verLineasBt.setVisibility(cuadra ? View.VISIBLE : View.GONE);
@@ -789,6 +875,14 @@ public final class A41_Conciliacion {
                 guardarEnCurso(db, e);
                 recalcular[0].run();
             }
+        });
+        ventCuadreBt.setOnClickListener(x -> {
+            ventana = 0;
+            recargar.run();
+        });
+        ventMesBt.setOnClickListener(x -> {
+            ventana = 1;
+            recargar.run();
         });
         verLineasBt.setOnClickListener(x -> {
             verLineas[0] = !verLineas[0];
@@ -842,6 +936,11 @@ public final class A41_Conciliacion {
             avisoAlAbrir = null;
         }
         dialogo.show();
+        // ⭐ (2-dic, Jorge) Casi todo el ancho de la pantalla: en el celular (13T) la tabla se lee.
+        if (dialogo.getWindow() != null) {
+            dialogo.getWindow().setLayout((int) (ctx.getResources().getDisplayMetrics().widthPixels * 0.96),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
     }
 
     private static void confirmarCierre(Context ctx, SQLiteDatabase db, Estado e, long[] calc, boolean conDiferencia,
@@ -1166,6 +1265,29 @@ public final class A41_Conciliacion {
     private static String fechaCorta(int f) {
         if (f < 19000101) return "—";
         return String.format(Locale.ROOT, "%02d/%02d/%02d", f % 100, (f / 100) % 100, (f / 10000) % 100);
+    }
+
+    // Anchos (dp) de las columnas de la tabla de líneas; Descripción toma el resto.
+    private static final int ANCHO_FECHA = 52, ANCHO_DOC = 46, ANCHO_VALOR = 66, ANCHO_CB = 40;
+
+    /** Celda de la tabla de líneas: ancho fijo en dp, o 0 = el resto del renglón. */
+    private static TextView celda(Context ctx, float d, int anchoDp, int gravedad) {
+        TextView t = new TextView(ctx);
+        t.setTextSize(15);
+        t.setTextColor(Color.parseColor("#1A237E"));
+        t.setGravity(gravedad | Gravity.CENTER_VERTICAL);
+        t.setPadding((int) (4 * d), (int) (7 * d), (int) (4 * d), (int) (7 * d));
+        t.setLayoutParams(anchoDp > 0
+                ? new LinearLayout.LayoutParams((int) (anchoDp * d), ViewGroup.LayoutParams.WRAP_CONTENT)
+                : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return t;
+    }
+
+    /** "01/12" si es del año del corte; "01/12/25" si es de otro año. */
+    private static String fechaFila(int f, int corte) {
+        if (f < 19000101) return "—";
+        String dm = String.format(Locale.ROOT, "%02d/%02d", f % 100, (f / 100) % 100);
+        return f / 10000 == corte / 10000 ? dm : dm + "/" + String.format(Locale.ROOT, "%02d", (f / 10000) % 100);
     }
 
     private static TextView texto(Context ctx, int tam, String color) {
