@@ -89,7 +89,7 @@ public final class A42_Vencimientos {
                 + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASE_CONTABLE + " cl ON cl.clase_id = cc.clase_id"
                 + " WHERE v.activo = 1"
                 + " ORDER BY CASE WHEN cl.nombre = 'Pasivo' THEN 0 WHEN cl.nombre = 'Activo' THEN 1"
-                + " WHEN cl.nombre IS NULL THEN 9 ELSE 2 END, cl.nombre, tc.nombre COLLATE NOCASE,"
+                + " WHEN cl.nombre IS NULL THEN 9 ELSE 2 END, cl.nombre," // (2-dic) por fecha, del más cercano
                 + " v.fecha_proxima, v.nombre COLLATE NOCASE", null)) {
             while (c.moveToNext()) {
                 V v = new V();
@@ -295,10 +295,10 @@ public final class A42_Vencimientos {
         resumen.setPadding(0, 0, 0, (int) (6 * d));
         resumen.setText(lista.isEmpty()
                 ? "Aún no hay vencimientos. Agrega el primero con ＋."
-                : (nVencidos > 0 ? "🔴 " + nVencidos + " vencido(s)   " : "")
-                + (nProximos > 0 ? "🟡 " + nProximos + " para atender   " : "")
-                + (nVencidos + nProximos == 0 ? "✓ Nada pendiente por ahora. " : "")
-                + "\nToca uno para abrirlo: fecha vencida, corregir fecha, historial, editar o eliminar.");
+                // ⭐ (2-dic, Jorge) "pendientes" = los que aún no vencen; los vencidos aparte.
+                : (nVencidos > 0 ? "🔴 " + nVencidos + " vencido(s)" : "✓ Ninguno vencido por ahora")
+                + "  ·  " + (lista.size() - nVencidos) + " pendiente(s)"
+                + "\nToca uno para abrirlo.");
         caja.addView(resumen);
         // ⭐ (2-dic, Jorge) "＋ Nuevo vencimiento" al comienzo de la lista
         TextView nuevo = opcion(ctx, "＋ Nuevo vencimiento");
@@ -328,7 +328,7 @@ public final class A42_Vencimientos {
                 claseActual = clase;
                 subActual = null;
             }
-            if (!v.subcategoria.isEmpty() && !v.subcategoria.equals(subActual)) {
+            if (false) { // (2-dic, Jorge) sin subtítulos: dentro de la categoría, por fecha; el tipo va en la fila
                 TextView h = new TextView(ctx);
                 h.setText("  " + v.subcategoria);
                 h.setTextSize(14);
@@ -345,6 +345,7 @@ public final class A42_Vencimientos {
             t.append(est == 2 ? "🔴 " : dias == 0 ? "🟠 HOY · " : dias == 1 ? "🟠 MAÑANA · " : est == 1 ? "🟡 " : "")
                     .append(v.nombre);
             if (!v.cuenta.isEmpty()) t.append("  ·  ").append(v.cuenta);
+            if (!v.subcategoria.isEmpty()) t.append("  (").append(v.subcategoria).append(")");
             t.append("\n📅 ").append(fecha(v.fecha)).append(" (").append(cuando).append(")  ·  ")
                     .append(v.esUnico() ? "Inversión" : periodoTx(v.periodo) + ", día " + v.dia);
             if (v.aviso > 0 || !v.nota.isEmpty()) {
@@ -620,7 +621,10 @@ public final class A42_Vencimientos {
                 // ⭐ (2-dic, Jorge) Si aún no vence, no dice "Fecha vencida": es un pago (o una
                 // decisión, en inversiones) anticipado.
                 boolean yaVencio = fecha[0] < hoy();
-                acc[0].setText(yaVencio ? "✔ Fecha vencida" : esUnico ? "✔ Decisión anticipada" : "✔ Pago anticipado");
+                // (2-dic, Jorge) dos estados: vencida (rojo, botón activo) o "Aún no se vence"
+                // (verde, solo informa; para cambiar la fecha antes está "Corregir fecha").
+                acc[0].setText(yaVencio ? "✔ Fecha vencida" : "Aún no se vence");
+                acc[0].setEnabled(yaVencio && !cerrada[0]);
                 if (yaVencio && !cerrada[0]) {
                     GradientDrawable rojo = new GradientDrawable();
                     rojo.setCornerRadius(10 * d);
@@ -629,8 +633,12 @@ public final class A42_Vencimientos {
                     acc[0].setBackground(rojo);
                     acc[0].setTextColor(Color.WHITE);
                 } else {
-                    acc[0].setBackgroundResource(com.jj.appbalancev31.R.drawable.bg_opcion_accion);
-                    acc[0].setTextColor(Color.BLACK);
+                    GradientDrawable verde = new GradientDrawable();
+                    verde.setCornerRadius(10 * d);
+                    verde.setColor(Color.parseColor("#C8E6C9"));
+                    verde.setStroke((int) (1 * d), Color.parseColor("#2E7D32"));
+                    acc[0].setBackground(verde);
+                    acc[0].setTextColor(Color.parseColor("#1B5E20"));
                 }
             }
             tipo.setVisibility(soloPeriodico || soloInversion ? View.GONE : View.VISIBLE);
