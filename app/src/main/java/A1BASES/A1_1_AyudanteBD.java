@@ -197,7 +197,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // ⭐ CAMBIO: versión 14 → 15 para disparar onUpgrade en dispositivos existentes — agrega
     // transacciones_inventario.costo_total (ver comentario de clase arriba y la migración
     // "if (oldVersion < 15)" en onUpgrade()).
-    public static final int version1BalanceSqlite_int_PSF = 37; // v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
+    public static final int version1BalanceSqlite_int_PSF = 38; // v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
 
     // ─────────────────────────────────────────────
     //  CONSTANTES DE LOS CATÁLOGOS DE GRUPO1/GRUPO2  ⭐ NUEVO v4
@@ -2433,6 +2433,31 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         if (!columnaEn(db, TABLE_VENCIMIENTOS, "holgura")) {
             db.execSQL("ALTER TABLE " + TABLE_VENCIMIENTOS + " ADD COLUMN holgura INTEGER NOT NULL DEFAULT 1");
         }
+        // ⭐ (2-dic, BD v38) Fecha estimada (0) o confirmada con la factura (1). Las que ya existen
+        // se escribieron a mano desde la factura: confirmadas.
+        if (!columnaEn(db, TABLE_VENCIMIENTOS, "fecha_confirmada")) {
+            db.execSQL("ALTER TABLE " + TABLE_VENCIMIENTOS + " ADD COLUMN fecha_confirmada INTEGER NOT NULL DEFAULT 1");
+        }
+        // ⭐ (2-dic, BD v38) Fechas reales de las facturas, de donde se aprende el intervalo típico.
+        boolean nueva = !tablaExiste(db, TABLE_VENCIMIENTOS_FACTURAS);
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_VENCIMIENTOS_FACTURAS + " ("
+                + "vencimiento_id INTEGER NOT NULL REFERENCES " + TABLE_VENCIMIENTOS + "(vencimiento_id) ON DELETE CASCADE, "
+                + "fecha INTEGER NOT NULL, "                  // AAAAMMDD
+                + "PRIMARY KEY (vencimiento_id, fecha))");
+        if (nueva) { // la fecha actual de cada periódico ya vino de su factura: primer dato
+            db.execSQL("INSERT OR IGNORE INTO " + TABLE_VENCIMIENTOS_FACTURAS + " (vencimiento_id, fecha)"
+                    + " SELECT vencimiento_id, fecha_proxima FROM " + TABLE_VENCIMIENTOS
+                    + " WHERE activo = 1 AND tipo = 'MENSUAL'");
+        }
+    }
+
+    public static final String TABLE_VENCIMIENTOS_FACTURAS = "vencimientos_facturas";
+
+    private static boolean tablaExiste(SQLiteDatabase db, String tabla) {
+        try (android.database.Cursor c = db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                new String[]{tabla})) {
+            return c.moveToFirst();
+        }
     }
 
     private static boolean columnaEn(SQLiteDatabase db, String tabla, String columna) {
@@ -4044,7 +4069,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         }
 
         // ⭐ NUEVO (30-nov, Jorge): versión 36 — vencimientos (aditivo: una tabla vacía).
-        if (oldVersion < 37) { // v36 crea la tabla; v37 le agrega periodicidad y holgura
+        if (oldVersion < 38) { // v36 crea la tabla; v37 periodicidad y holgura; v38 facturas
             asegurarVencimientos(db);
         }
     }
