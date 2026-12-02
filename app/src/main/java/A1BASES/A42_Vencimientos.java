@@ -742,11 +742,20 @@ public final class A42_Vencimientos {
                 // ⭐ (2-dic, Jorge) Si aún no vence, no dice "Fecha vencida": es un pago (o una
                 // decisión, en inversiones) anticipado.
                 boolean yaVencio = fecha[0] < hoy();
-                // (2-dic, Jorge) dos estados: vencida (rojo, botón activo) o "Aún no se vence"
-                // (verde, solo informa; para cambiar la fecha antes está "Corregir fecha").
-                acc[0].setText(yaVencio ? "✔ Fecha vencida" : "Aún no se vence");
-                acc[0].setEnabled(yaVencio && !cerrada[0]);
-                if (yaVencio && !cerrada[0]) {
+                // ⭐ (2-dic, Jorge) tres estados: vencida (rojo), "Hoy se vence" (naranja, como en la
+                // lista; activo para pasar al siguiente período tras pagar) o "Aún no se vence"
+                // (verde, solo informa; para cambiar la fecha antes está "Fecha de la factura").
+                boolean esHoy = fecha[0] == hoy();
+                acc[0].setText(yaVencio ? "✔ Fecha vencida" : esHoy ? "🟠 Hoy se vence" : "Aún no se vence");
+                acc[0].setEnabled((yaVencio || esHoy) && !cerrada[0]);
+                if (esHoy && !cerrada[0]) {
+                    GradientDrawable naranja = new GradientDrawable();
+                    naranja.setCornerRadius(10 * d);
+                    naranja.setColor(Color.parseColor("#FFB74D"));
+                    naranja.setStroke((int) (2 * d), Color.parseColor("#E65100"));
+                    acc[0].setBackground(naranja);
+                    acc[0].setTextColor(Color.BLACK);
+                } else if (yaVencio && !cerrada[0]) {
                     GradientDrawable rojo = new GradientDrawable();
                     rojo.setCornerRadius(10 * d);
                     rojo.setColor(Color.parseColor("#EF5350"));
