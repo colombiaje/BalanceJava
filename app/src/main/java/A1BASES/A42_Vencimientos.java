@@ -300,6 +300,19 @@ public final class A42_Vencimientos {
                 + (nVencidos + nProximos == 0 ? "✓ Nada pendiente por ahora. " : "")
                 + "\nToca uno para abrirlo: fecha vencida, corregir fecha, historial, editar o eliminar.");
         caja.addView(resumen);
+        // ⭐ (2-dic, Jorge) "＋ Nuevo vencimiento" al comienzo de la lista
+        TextView nuevo = opcion(ctx, "＋ Nuevo vencimiento");
+        nuevo.setOnClickListener(x -> {
+            dialogo.dismiss();
+            // ⭐ (1-dic, Jorge) Primero la categoría: define el tipo y filtra las cuentas.
+            new AlertDialog.Builder(ctx)
+                    .setTitle("＋ Nuevo vencimiento: categoría")
+                    .setItems(new String[]{"PASIVO  (tarjetas, servicios)", "ACTIVO  (inversiones)"},
+                            (dd, w) -> formulario(ctx, null, w == 0 ? "Pasivo" : "Activo"))
+                    .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
+                    .show();
+        });
+        caja.addView(nuevo);
 
         String claseActual = null, subActual = null;
         for (V v : lista) {
@@ -355,18 +368,6 @@ public final class A42_Vencimientos {
             caja.addView(fila);
         }
 
-        TextView nuevo = opcion(ctx, "＋ Nuevo vencimiento");
-        nuevo.setOnClickListener(x -> {
-            dialogo.dismiss();
-            // ⭐ (1-dic, Jorge) Primero la categoría: define el tipo y filtra las cuentas.
-            new AlertDialog.Builder(ctx)
-                    .setTitle("＋ Nuevo vencimiento: categoría")
-                    .setItems(new String[]{"PASIVO  (tarjetas, servicios)", "ACTIVO  (inversiones)"},
-                            (dd, w) -> formulario(ctx, null, w == 0 ? "Pasivo" : "Activo"))
-                    .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
-                    .show();
-        });
-        caja.addView(nuevo);
         dialogo.show();
     }
 
@@ -511,6 +512,7 @@ public final class A42_Vencimientos {
         TextView subtitulo = new TextView(ctx);
         subtitulo.setTextColor(Color.parseColor("#4A148C"));
         subtitulo.setTypeface(Typeface.DEFAULT_BOLD);
+        caja.addView(nombre);   // ⭐ (2-dic, Jorge) el nombre va primero, después de la categoría
         caja.addView(subtitulo);
         // ⭐ (1-dic, Jorge) Acciones arriba de la edición. Todo cambia dentro de este diálogo: se
         // cierra solo con Cancelar (sin guardar) o Guardar.
@@ -536,7 +538,6 @@ public final class A42_Vencimientos {
             acc[1] = corregirBt;
             historialBt.setOnClickListener(x -> historialPagos(ctx, v.cuentaId, v.cuenta.isEmpty() ? v.nombre : v.cuenta));
         }
-        caja.addView(nombre);
 
         RadioGroup tipo = new RadioGroup(ctx);
         RadioButton mensual = new RadioButton(ctx);
@@ -616,7 +617,11 @@ public final class A42_Vencimientos {
             boolean esUnico = tipo.getCheckedRadioButtonId() == unico.getId();
             // ⭐ (1-dic, Jorge) "Fecha vencida" en rojo mientras la fecha ya pasó.
             if (acc[0] != null) {
-                if (fecha[0] < hoy() && !cerrada[0]) {
+                // ⭐ (2-dic, Jorge) Si aún no vence, no dice "Fecha vencida": es un pago (o una
+                // decisión, en inversiones) anticipado.
+                boolean yaVencio = fecha[0] < hoy();
+                acc[0].setText(yaVencio ? "✔ Fecha vencida" : esUnico ? "✔ Decisión anticipada" : "✔ Pago anticipado");
+                if (yaVencio && !cerrada[0]) {
                     GradientDrawable rojo = new GradientDrawable();
                     rojo.setCornerRadius(10 * d);
                     rojo.setColor(Color.parseColor("#EF5350"));
@@ -634,7 +639,7 @@ public final class A42_Vencimientos {
             fechaBt.setText(cerrada[0] ? "✔ Inversión cerrada: sale de la lista al guardar"
                     : "📅 " + (esUnico ? "Vence" : "Próximo vencimiento") + ": " + fecha(fecha[0])
                     + (esUnico ? "" : "  (día habitual " + aFecha(fecha[0]).getDayOfMonth() + ")")
-                    + (vencida[0] ? "\n✔ Fecha vencida aplicada: toca Guardar" : ""));
+                    + (vencida[0] ? "\n✔ Aplicado: toca Guardar" : ""));
             cuentaBt.setText("Cuenta: " + (cuenta[0].isEmpty() ? "(ninguna)" : cuenta[0]));
             periodoBt.setVisibility(esUnico ? View.GONE : View.VISIBLE);
             // ⭐ (1-dic, Jorge) Sugerencia desde los pagos retirada: los servicios se pagan antes del
