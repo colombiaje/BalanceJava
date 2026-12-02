@@ -520,19 +520,32 @@ public final class A41_Conciliacion {
         ps.setMargins((int) (4 * d), 0, 0, 0);
         signoBt.setLayoutParams(ps);
         filaBanco.addView(signoBt);
+        // ⭐ (2-dic, Jorge) El estado ("Escribe el saldo del banco.", "⚠ Diferencia…") va arriba
+        // del campo del banco.
+        TextView estadoTv = texto(ctx, 15, "#000000");
+        estadoTv.setTypeface(Typeface.DEFAULT_BOLD);
+        raiz.addView(estadoTv);
         raiz.addView(filaBanco);
 
         TextView resumen = texto(ctx, 15, "#000000");
         resumen.setTypeface(Typeface.DEFAULT_BOLD);
         raiz.addView(resumen);
-        TextView estadoTv = texto(ctx, 15, "#000000");
-        estadoTv.setTypeface(Typeface.DEFAULT_BOLD);
-        raiz.addView(estadoTv);
         TextView marcasTv = texto(ctx, 13, "#1F3FA6");
         raiz.addView(marcasTv);
         TextView pistasTv = texto(ctx, 13, "#6A1B9A"); // ⭐ fase 3
         pistasTv.setTypeface(Typeface.DEFAULT_BOLD);
         raiz.addView(pistasTv);
+
+        // ⭐ (2-dic, Jorge) Anchos de columna medidos con la letra real del equipo: con anchos
+        // fijos en dp, en el Pad (letra más grande) "Fecha" y el documento se partían en dos.
+        TextView muestra = celda(ctx, d, 0, Gravity.START);
+        muestra.setTypeface(Typeface.DEFAULT_BOLD);
+        android.text.TextPaint tp = muestra.getPaint();
+        int relleno = (int) (10 * d);
+        final int wFecha = (int) Math.ceil(Math.max(tp.measureText("00/00"), tp.measureText("Fecha"))) + relleno;
+        final int wDoc = (int) Math.ceil(Math.max(tp.measureText("00000"), tp.measureText("Doc"))) + relleno;
+        final int wValor = (int) Math.ceil(Math.max(tp.measureText("$ -00000"), tp.measureText("Valor"))) + relleno;
+        final int wCb = (int) (40 * d);
 
         final List<Linea> datos = new ArrayList<>();
         final AlertDialog[] dialogoAbierto = new AlertDialog[1];
@@ -561,11 +574,11 @@ public final class A41_Conciliacion {
                     LinearLayout fila = new LinearLayout(ctx);
                     fila.setGravity(Gravity.CENTER_VERTICAL);
                     fila.setBaselineAligned(false);
-                    fila.addView(celda(ctx, d, ANCHO_FECHA, Gravity.START));
-                    fila.addView(celda(ctx, d, ANCHO_DOC, Gravity.CENTER));
-                    fila.addView(celda(ctx, d, ANCHO_VALOR, Gravity.END));
+                    fila.addView(celda(ctx, d, wFecha, Gravity.START));
+                    fila.addView(celda(ctx, d, wDoc, Gravity.CENTER));
+                    fila.addView(celda(ctx, d, wValor, Gravity.END));
                     CheckBox cb = new CheckBox(ctx);
-                    cb.setLayoutParams(new LinearLayout.LayoutParams((int) (ANCHO_CB * d),
+                    cb.setLayoutParams(new LinearLayout.LayoutParams(wCb,
                             ViewGroup.LayoutParams.WRAP_CONTENT));
                     fila.addView(cb);
                     TextView desc = celda(ctx, d, 0, Gravity.START);
@@ -592,7 +605,7 @@ public final class A41_Conciliacion {
                 pista.setVisibility(li.pista != null ? View.VISIBLE : View.GONE);
                 pista.setText(li.pista != null ? "🔎 " + li.pista : "");
 
-                fe.setText(fechaFila(li.fecha, e.corte));
+                fe.setText(fechaFila(li.fecha, li.fecha)); // dd/mm
                 doc.setText(li.documento);
                 val.setText("$ " + li.valor);
                 val.setTextColor(Color.parseColor(li.valor < 0 ? "#D32F2F" : "#2E7D32"));
@@ -632,7 +645,7 @@ public final class A41_Conciliacion {
         LinearLayout encabezado = new LinearLayout(ctx);
         encabezado.setBaselineAligned(false);
         String[] titulos = {"Fecha", "Doc", "Valor", "✓", "Descripción"};
-        int[] anchos = {ANCHO_FECHA, ANCHO_DOC, ANCHO_VALOR, ANCHO_CB, 0};
+        int[] anchos = {wFecha, wDoc, wValor, wCb, 0};
         int[] grav = {Gravity.START, Gravity.CENTER, Gravity.END, Gravity.CENTER, Gravity.START};
         for (int k = 0; k < titulos.length; k++) {
             TextView h = celda(ctx, d, anchos[k], grav[k]);
@@ -646,8 +659,11 @@ public final class A41_Conciliacion {
         ListView lista = new ListView(ctx);
         lista.setDivider(null);
         lista.setAdapter(adaptador);
-        raiz.addView(lista, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                (int) (ctx.getResources().getDisplayMetrics().heightPixels * 0.40)));
+        // ⭐ (2-dic, Jorge) Alto según las filas, con tope: con alto fijo del 40 % la tabla
+        // empujaba fuera de la pantalla los botones finales en el celular (13T).
+        boolean tableta = ctx.getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        final int altoMax = (int) (ctx.getResources().getDisplayMetrics().heightPixels * (tableta ? 0.40 : 0.26));
+        raiz.addView(lista, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, altoMax));
 
         LinearLayout acciones1 = new LinearLayout(ctx);
         Button registrar = boton(ctx, "＋ Registrar");
@@ -663,7 +679,7 @@ public final class A41_Conciliacion {
         // descuadrada por causas externas. "✔ Conciliada" ya no se muestra.
         Button conDiferencia = boton(ctx, "¿Queda descuadrada por causas externas?");
         Button verLineasBt = boton(ctx, "☰ Ver líneas");
-        Button volver = boton(ctx, "◀ Cuentas");
+        Button volver = boton(ctx, "◀ Lista cuentas");
         conDiferencia.setTextSize(13);
         conDiferencia.setMaxLines(2);
         acciones2.addView(conDiferencia);
@@ -839,6 +855,7 @@ public final class A41_Conciliacion {
             conDiferencia.setVisibility(listo && !cuadra ? View.VISIBLE : View.GONE);
             verLineasBt.setVisibility(cuadra ? View.VISIBLE : View.GONE);
             verLineasBt.setText(verLineas[0] ? "☰ Ocultar líneas" : "☰ Ver líneas");
+            if (todo) lista.post(() -> ajustarAltoLista(lista, adaptador, altoMax));
         };
         Runnable recargar = () -> {
             datos.clear();
@@ -1267,18 +1284,42 @@ public final class A41_Conciliacion {
         return String.format(Locale.ROOT, "%02d/%02d/%02d", f % 100, (f / 100) % 100, (f / 10000) % 100);
     }
 
-    // Anchos (dp) de las columnas de la tabla de líneas; Descripción toma el resto.
-    private static final int ANCHO_FECHA = 52, ANCHO_DOC = 46, ANCHO_VALOR = 66, ANCHO_CB = 40;
+    /** Alto de la lista = suma de sus filas, sin pasar de max. */
+    private static void ajustarAltoLista(ListView lv, BaseAdapter ad, int max) {
+        int ancho = lv.getWidth();
+        if (ancho <= 0) {
+            // aún sin medir (recién abierta): se reintenta tras el primer dibujo
+            if (lv.isAttachedToWindow() || lv.getTag() == null) {
+                lv.setTag(Boolean.TRUE);
+                lv.postDelayed(() -> { if (lv.getWidth() > 0) ajustarAltoLista(lv, ad, max); }, 60);
+            }
+            return;
+        }
+        int spec = View.MeasureSpec.makeMeasureSpec(ancho, View.MeasureSpec.EXACTLY);
+        int total = 0;
+        for (int i = 0; i < ad.getCount() && total < max; i++) {
+            View fila = ad.getView(i, null, lv);
+            fila.measure(spec, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            total += fila.getMeasuredHeight();
+        }
+        int alto = Math.min(total, max);
+        ViewGroup.LayoutParams lp = lv.getLayoutParams();
+        if (lp.height != alto) {
+            lp.height = alto;
+            lv.setLayoutParams(lp);
+        }
+    }
 
-    /** Celda de la tabla de líneas: ancho fijo en dp, o 0 = el resto del renglón. */
-    private static TextView celda(Context ctx, float d, int anchoDp, int gravedad) {
+    /** Celda de la tabla de líneas: ancho fijo en px, o 0 = el resto del renglón. */
+    private static TextView celda(Context ctx, float d, int anchoPx, int gravedad) {
         TextView t = new TextView(ctx);
         t.setTextSize(15);
         t.setTextColor(Color.parseColor("#1A237E"));
         t.setGravity(gravedad | Gravity.CENTER_VERTICAL);
         t.setPadding((int) (4 * d), (int) (7 * d), (int) (4 * d), (int) (7 * d));
-        t.setLayoutParams(anchoDp > 0
-                ? new LinearLayout.LayoutParams((int) (anchoDp * d), ViewGroup.LayoutParams.WRAP_CONTENT)
+        if (anchoPx > 0) t.setSingleLine(true);
+        t.setLayoutParams(anchoPx > 0
+                ? new LinearLayout.LayoutParams(anchoPx, ViewGroup.LayoutParams.WRAP_CONTENT)
                 : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         return t;
     }
