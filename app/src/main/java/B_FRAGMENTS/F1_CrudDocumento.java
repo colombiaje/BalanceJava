@@ -1673,7 +1673,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
     public void generarBackupCsvTransaccionesCrud() {
         // ⭐ CAMBIO (21-nov, Jorge, paso 3 respaldos): se retiró el CSV 121; queda solo la copia
         // completa de la base en segundo plano (retención por generaciones, local y Drive).
-        A1BASES.A32_Respaldos.respaldoAutomatico(requireContext());
+        A1BASES.A32_Respaldos.respaldoAutomatico(requireContext(), "documento guardado o borrado");
     }
 
     public void realizarOperacionesPostSeleccion(Object selectedRadioButtonId) {

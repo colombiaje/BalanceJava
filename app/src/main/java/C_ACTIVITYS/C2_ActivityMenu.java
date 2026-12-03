@@ -376,6 +376,16 @@ public class C2_ActivityMenu extends AppCompatActivity {
     }
 
 
+    // ⭐ NUEVO (3-dic, Jorge, auditoría de respaldos C): al pasar la app a segundo plano,
+    // respaldo automático solo si los datos cambiaron desde el último respaldo.
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!isChangingConfigurations()) {
+            A1BASES.A32_Respaldos.respaldoSiHuboCambios(getApplicationContext());
+        }
+    }
+
     @Override
     public void onStart() {
         super.onStart();

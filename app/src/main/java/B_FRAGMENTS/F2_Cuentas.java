@@ -1482,7 +1482,7 @@ public class F2_Cuentas extends DialogFragment {
         LocalBroadcastManager.getInstance(getActivity()).sendBroadcast(intent);
         // ⭐ NUEVO E3 respaldos (17-nov, Jorge): cada cambio de cuentas (nueva, modificada,
         // borrada) deja una copia completa de la base en segundo plano.
-        A1BASES.A32_Respaldos.respaldoAutomatico(requireContext());
+        A1BASES.A32_Respaldos.respaldoAutomatico(requireContext(), "cuenta nueva, renombrada o borrada");
         // ⭐ CAMBIO (21-nov, Jorge, paso 3 respaldos): se retiró el CSV 211; siguen subiendo a
         // Drive el catálogo de renglones de renta (213) y las plantillas, que viajaban con él.
         A6_3_CSVDriveUploader.subirRentaYPlantillas(requireContext(), FOLDER_ID_DRIVE);
@@ -2366,6 +2366,10 @@ public class F2_Cuentas extends DialogFragment {
             Toast.makeText(getActivity(), fueRenombrado ? "Cuenta renombrada" : "Registro modificado", Toast.LENGTH_SHORT).show();
             if (fueRenombrado) {
                 notificarActualizacionCuentas();
+            } else {
+                // ⭐ FIX (3-dic, Jorge, auditoría de respaldos): antes solo el renombrado
+                // respaldaba; cualquier otra modificación de la cuenta quedaba sin copia.
+                A1BASES.A32_Respaldos.respaldoAutomatico(requireContext(), "cuenta modificada");
             }
 
             // ⭐ NUEVO — v12 tanda 3 (a pedido de Jorge, 28-sep): si esta edición ACTIVÓ el

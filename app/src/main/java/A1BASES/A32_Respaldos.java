@@ -92,6 +92,7 @@ public class A32_Respaldos {
     // Resultado y avisos
     // ─────────────────────────────────────────────────────────────
     public static class Resultado {
+        public long contador = -1; // ⭐ (3-dic) registro_cambios al momento de la copia
         public boolean ok;
         public String mensaje = "";
         public File archivo;
@@ -166,7 +167,27 @@ public class A32_Respaldos {
     // ─────────────────────────────────────────────────────────────
     // Copia + verificación (llamar fuera del hilo principal)
     // ─────────────────────────────────────────────────────────────
+    // ⭐ FIX (3-dic, Jorge, auditoría): tablas de memoria temporal de F1 (documento en edición).
+    // No son datos del usuario y cambian justo al guardar un documento (se borran), lo que hacía
+    // fallar la verificación por carrera con el respaldo en segundo plano: el documento nuevo
+    // quedaba sin respaldo. Se excluyen de la comparación de filas (sí viajan en la copia).
+    static final java.util.Set<String> TABLAS_VOLATILES = new java.util.HashSet<>(java.util.Arrays.asList(
+            A1_1_AyudanteBD.TABLE_CACHE_HEADER, A1_1_AyudanteBD.TABLE_CACHE_RECORDS));
+
+    /** Respaldo con un reintento si la copia no pasa la verificación (base en uso). */
     public static Resultado respaldarBaseCompleta(Context context, String tipo, int maxCopias) {
+        Resultado r = respaldarBaseCompletaUnaVez(context, tipo, maxCopias);
+        if (!r.ok && r.mensaje.startsWith("La copia no pasó")) {
+            try { Thread.sleep(1500); } catch (InterruptedException ignored) { }
+            Resultado r2 = respaldarBaseCompletaUnaVez(context, tipo, maxCopias);
+            if (!r2.ok) r2.mensaje = r2.mensaje + " (segundo intento)";
+            r = r2;
+        }
+        if (r.ok) marcarRespaldado(context, r.contador);
+        return r;
+    }
+
+    private static Resultado respaldarBaseCompletaUnaVez(Context context, String tipo, int maxCopias) {
         Resultado r = new Resultado();
         File carpeta = carpetaLocal();
         if (!carpeta.exists() && !carpeta.mkdirs()) {
@@ -189,6 +210,7 @@ public class A32_Respaldos {
                 A1_1_AyudanteBD.balanceSqlite_String_PSF, null, version);
         try {
             SQLiteDatabase db = ayudante.getWritableDatabase();
+            r.contador = A1_1_AyudanteBD.contadorCambios(db); // ⭐ (3-dic) cambios ya incluidos
             filasOrigen = contarFilas(db);
             copiarBase(context, db, temporal);
         } catch (Exception e) {
@@ -216,6 +238,7 @@ public class A32_Respaldos {
                 }
                 Map<String, Long> filasCopia = contarFilas(copia);
                 for (Map.Entry<String, Long> e : filasOrigen.entrySet()) {
+                    if (TABLAS_VOLATILES.contains(e.getKey())) continue;
                     Long enCopia = filasCopia.get(e.getKey());
                     if (enCopia == null || !enCopia.equals(e.getValue())) {
                         throw new IllegalStateException("tabla " + e.getKey() + ": " + e.getValue()
@@ -830,10 +853,78 @@ public class A32_Respaldos {
      * completa en segundo plano, 10 copias. Solo avisa si algo falla.
      */
     public static void respaldoAutomatico(Context context) {
+        respaldoAutomatico(context, "documento o cuenta");
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // ⭐ NUEVO (3-dic, Jorge, auditoría de respaldos)
+    //  D: el último respaldo automático queda registrado (hora, qué lo disparó, ✓/✗ y motivo,
+    //     local y Drive) y se muestra en Respaldos; antes una falla solo dejaba un aviso fugaz.
+    //  C: red de seguridad: al pasar la app a segundo plano, si TUS datos cambiaron desde el
+    //     último respaldo (contador de registro_cambios, que no cuenta la memoria temporal de
+    //     F1), se hace un respaldo automático. Cubre vencimientos, conciliación, plantillas,
+    //     inventario, renta, etc., sin poner llamadas módulo por módulo, y sin copias de ruido
+    //     que desplacen de la rotación a las que valen.
+    // ─────────────────────────────────────────────────────────────
+    private static final String CLAVE_AUTO_FECHA = "auto_fecha";
+    private static final String CLAVE_AUTO_ORIGEN = "auto_origen";
+    private static final String CLAVE_AUTO_LOCAL = "auto_local";   // texto ✓/✗
+    private static final String CLAVE_AUTO_DRIVE = "auto_drive";   // texto ✓/✗/…
+    private static final String CLAVE_CONTADOR_RESPALDADO = "contador_respaldado";
+
+    private static void marcarRespaldado(Context context, long contador) {
+        if (contador < 0) return;
+        context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putLong(CLAVE_CONTADOR_RESPALDADO, contador).apply();
+    }
+
+    /** Llamar al pasar la app a segundo plano: respalda solo si los datos cambiaron. */
+    public static void respaldoSiHuboCambios(Context context) {
         final Context app = context.getApplicationContext();
+        HILO.execute(() -> {
+            long actual;
+            A1_1_AyudanteBD ayudante = new A1_1_AyudanteBD(app, A1_1_AyudanteBD.balanceSqlite_String_PSF,
+                    null, A1_1_AyudanteBD.version1BalanceSqlite_int_PSF);
+            try {
+                actual = A1_1_AyudanteBD.contadorCambios(ayudante.getReadableDatabase());
+            } catch (Exception e) {
+                Log.w(TAG, "No se pudo leer registro_cambios: " + e.getMessage());
+                return;
+            } finally {
+                ayudante.close();
+            }
+            long respaldado = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .getLong(CLAVE_CONTADOR_RESPALDADO, -1);
+            if (actual >= 0 && actual != respaldado) {
+                PRINCIPAL.post(() -> respaldoAutomatico(app, "cambios al salir de la app"));
+            }
+        });
+    }
+
+    /** Último respaldo automático, para la pantalla Respaldos (null si no hay). */
+    public static String ultimoAutomatico(Context context) {
+        android.content.SharedPreferences sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        long f = sp.getLong(CLAVE_AUTO_FECHA, 0);
+        if (f == 0) return null;
+        return new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(new Date(f))
+                + " · por " + sp.getString(CLAVE_AUTO_ORIGEN, "?")
+                + "\n   Local: " + sp.getString(CLAVE_AUTO_LOCAL, "?")
+                + "\n   Drive: " + sp.getString(CLAVE_AUTO_DRIVE, "?");
+    }
+
+    public static void respaldoAutomatico(Context context, String origen) {
+        final Context app = context.getApplicationContext();
+        final android.content.SharedPreferences sp = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        sp.edit().putLong(CLAVE_AUTO_FECHA, System.currentTimeMillis())
+                .putString(CLAVE_AUTO_ORIGEN, origen)
+                .putString(CLAVE_AUTO_LOCAL, "… en curso")
+                .putString(CLAVE_AUTO_DRIVE, "… pendiente").apply();
         respaldarEnSegundoPlano(app, TIPO_AUTOMATICO, 10, new Escucha() {
             @Override
             public void alTerminarLocal(Resultado r) {
+                sp.edit().putString(CLAVE_AUTO_LOCAL, r.ok ? "✓ verificado" : "✗ " + r.mensaje)
+                        .putString(CLAVE_AUTO_DRIVE, r.ok ? "… subiendo" : "— no se subió (falló la copia local)")
+                        .apply();
                 if (!r.ok) {
                     android.widget.Toast.makeText(app, "✗ Respaldo automático: " + r.mensaje,
                             android.widget.Toast.LENGTH_LONG).show();
@@ -842,6 +933,7 @@ public class A32_Respaldos {
 
             @Override
             public void alTerminarDrive(boolean ok, String mensaje) {
+                sp.edit().putString(CLAVE_AUTO_DRIVE, ok ? "✓ subido" : "✗ " + mensaje).apply();
                 if (!ok) {
                     android.widget.Toast.makeText(app, "✗ Respaldo automático: " + mensaje,
                             android.widget.Toast.LENGTH_LONG).show();

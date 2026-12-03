@@ -193,6 +193,9 @@ public class F7_Respaldos extends Fragment {
                     .append(ultimoPropio.getName());
         }
         sb.append("\nCopias en este equipo: ").append(locales.size());
+        // ⭐ (3-dic, auditoría D) último respaldo automático con su resultado
+        String auto = A32_Respaldos.ultimoAutomatico(requireContext());
+        sb.append("\n\nÚltimo automático: ").append(auto == null ? "ninguno todavía." : auto);
         String drive = A32_Respaldos.estadoDrive(requireContext());
         sb.append("\n\nDrive: ").append(drive == null ? "sin subidas todavía." : drive);
         estado_XTv.setText(sb.toString());

@@ -197,7 +197,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // ⭐ CAMBIO: versión 14 → 15 para disparar onUpgrade en dispositivos existentes — agrega
     // transacciones_inventario.costo_total (ver comentario de clase arriba y la migración
     // "if (oldVersion < 15)" en onUpgrade()).
-    public static final int version1BalanceSqlite_int_PSF = 39; // v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
+    public static final int version1BalanceSqlite_int_PSF = 40; // v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
 
     // ─────────────────────────────────────────────
     //  CONSTANTES DE LOS CATÁLOGOS DE GRUPO1/GRUPO2  ⭐ NUEVO v4
@@ -3084,6 +3084,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         asegurarInventarioOmitidas(db); // ⭐ NUEVO (27-nov, BD v34)
         asegurarConciliacion(db); // ⭐ NUEVO (29-nov, BD v35)
         asegurarVencimientos(db); // ⭐ NUEVO (30-nov, BD v36)
+        asegurarRegistroCambios(db); // ⭐ NUEVO (3-dic, BD v40)
     }
 
     // area_id: 1 = Nuevo | 2 = Plantilla | 3 = Modificar | 4 = Modificar en espera
@@ -4079,6 +4080,48 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         // ⭐ NUEVO (30-nov, Jorge): versión 36 — vencimientos (aditivo: una tabla vacía).
         if (oldVersion < 39) { // v36 tabla; v37 periodicidad y holgura; v38 facturas; v39 fechas opcionales
             asegurarVencimientos(db);
+        }
+
+        // ⭐ NUEVO (3-dic, BD v40): SIEMPRE al final de cualquier actualización, para que las
+        // tablas creadas o recreadas por las migraciones también queden vigiladas.
+        asegurarRegistroCambios(db);
+    }
+
+    // ─────────────────────────────────────────────
+    //  ⭐ NUEVO (3-dic, Jorge, BD v40) registro_cambios: un contador que sube con cada INSERT,
+    //  UPDATE o DELETE en las tablas de datos (triggers), sin contar la memoria temporal de F1.
+    //  A32_Respaldos lo compara con el del último respaldo para respaldar al salir de la app solo
+    //  si hubo cambios reales. Idempotente.
+    // ─────────────────────────────────────────────
+    public static final String TABLE_REGISTRO_CAMBIOS = "registro_cambios";
+
+    static void asegurarRegistroCambios(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_REGISTRO_CAMBIOS
+                + " (id INTEGER PRIMARY KEY CHECK (id = 1), contador INTEGER NOT NULL DEFAULT 0)");
+        db.execSQL("INSERT OR IGNORE INTO " + TABLE_REGISTRO_CAMBIOS + " (id, contador) VALUES (1, 0)");
+        java.util.List<String> tablas = new java.util.ArrayList<>();
+        try (android.database.Cursor c = db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'"
+                + " AND name NOT LIKE 'sqlite_%' AND name <> 'android_metadata'", null)) {
+            while (c.moveToNext()) tablas.add(c.getString(0));
+        }
+        for (String t : tablas) {
+            if (t.equals(TABLE_REGISTRO_CAMBIOS) || t.equals(TABLE_CACHE_HEADER) || t.equals(TABLE_CACHE_RECORDS)
+                    || t.endsWith("_temp") || t.contains("_temp_")) continue;
+            String q = "\"" + t.replace("\"", "\"\"") + "\"";
+            for (String ev : new String[]{"INSERT", "UPDATE", "DELETE"}) {
+                String nombre = "\"rc_" + t.replace("\"", "") + "_" + ev.toLowerCase(java.util.Locale.ROOT) + "\"";
+                db.execSQL("CREATE TRIGGER IF NOT EXISTS " + nombre + " AFTER " + ev + " ON " + q
+                        + " BEGIN UPDATE " + TABLE_REGISTRO_CAMBIOS + " SET contador = contador + 1 WHERE id = 1; END");
+            }
+        }
+    }
+
+    /** Contador de cambios de datos (-1 si la tabla aún no existe). */
+    public static long contadorCambios(SQLiteDatabase db) {
+        try (android.database.Cursor c = db.rawQuery("SELECT contador FROM " + TABLE_REGISTRO_CAMBIOS + " WHERE id = 1", null)) {
+            return c.moveToFirst() ? c.getLong(0) : -1;
+        } catch (Exception e) {
+            return -1;
         }
     }
 
