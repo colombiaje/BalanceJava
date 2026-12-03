@@ -355,7 +355,9 @@ public final class A42_Vencimientos {
         caja.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), 0);
         TextView ayuda = new TextView(ctx);
         ayuda.setText("Solo el pago oportuno es obligatorio. Las otras fechas, si la factura las trae,"
-                + " mejoran la estimación del próximo pago. Usa siempre el mismo tipo de fecha para este servicio.");
+                + " mejoran la estimación del próximo pago. Si la factura no trae fecha de factura, usa la"
+                + " lectura: fin del período facturado y próxima lectura. Usa siempre el mismo tipo de fecha"
+                + " para este servicio.");
         ayuda.setTextColor(Color.parseColor("#1F3FA6"));
         caja.addView(ayuda);
         String[] nombres = {"🧾 Pago oportuno", "⛔ Suspensión (opcional)", "📄 Fecha de esta factura (opcional)",
@@ -961,10 +963,11 @@ public final class A42_Vencimientos {
             List<Integer> ps = facturas(abrir(ctx), v.id);
             Integer previo = null;
             for (int pg : ps) if (pg < v.fecha) previo = pg;
-            if (previo != null) {
-                Estimacion es = estimar(abrir(ctx), v.id, previo, v.periodo);
-                aprendido[0] = es.fecha == v.fecha ? "según " + es.origen : "escrita a mano";
-            }
+            // ⭐ (3-dic, Jorge) Si no sale de la última factura confirmada (p. ej. se tocó "Fecha
+            // vencida" dos veces), es una estimación sobre otra estimación: decirlo, no "a mano".
+            Estimacion es = previo == null ? null : estimar(abrir(ctx), v.id, previo, v.periodo);
+            aprendido[0] = es != null && es.fecha == v.fecha ? "según " + es.origen
+                    : "estimada sin factura confirmada del período anterior: carga esa factura";
         }
         Runnable pintar = () -> {
             // ⭐ (1-dic, Jorge) Una sola opción por categoría: Pasivo → periódico, Activo → inversión;
