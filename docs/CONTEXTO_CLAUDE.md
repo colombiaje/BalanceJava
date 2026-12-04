@@ -1,4 +1,4 @@
-# Informe de contexto para Claude: BalanceJava (29-nov-2026)
+# Informe de contexto para Claude: BalanceJava (4-dic-2026)
 
 Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **colombiaje/BalanceJava**, rama **`pruebas`**. Al empezar, Claude clona el repositorio y lee este archivo (`docs/CONTEXTO_CLAUDE.md`).
 
@@ -30,7 +30,7 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
       Claude-Session: <url de la sesión>
       ```
    3. `git -c push.negotiate=true push -q origin HEAD:pruebas`
-   4. `gh workflow run build-apk.yml -R colombiaje/BalanceJava --ref pruebas`, y luego `gh run watch <id> --exit-status` hasta que termine.
+   4. `gh workflow run build-apk.yml -R colombiaje/BalanceJava --ref pruebas`, y luego consultar `gh run view <id> --json status,conclusion` cada 10 s hasta que termine (`gh run watch` a veces falla con HTTP 502). El número de build sale de `gh api repos/colombiaje/BalanceJava/releases?per_page=1 -q '.[0].tag_name'`.
    5. Dar el enlace `https://github.com/colombiaje/BalanceJava/releases/download/build-N/app-release.apk`.
    6. Actualizar el checklist (sección 4).
 7. **Cambios de BD:** avisar siempre que el build cambia la base, para que Jorge haga el respaldo antes. Las migraciones son idempotentes y se llaman desde onCreate y onUpgrade.
@@ -39,39 +39,46 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
    - **Pad5 (pruebas críticas):** `git pull` en el PC y compila desde Android Studio, con los mismos datos del respaldo en Drive y sin exponer el 13T. Cuando conviene, también instala el APK de GitHub en la Pad5 (desinstalando antes si la última versión vino del PC).
 9. **Imágenes:** Jorge señala con un círculo y una frase: "al tocar X pasa Y, quiero Z".
 10. **Chats largos:** avisar cuando el rendimiento decaiga y preparar un informe como este.
+11. **Agrupa en un solo chat por tema** y no mezcla temas; lo de otro tema va en un informe aparte.
+12. **Trato:** Jorge es cordial y suele despedirse con "Dios te bendiga"; hace pausas frecuentes ("vamos a una pausa") y vuelve con imágenes anotadas.
 
 ## 3. Estado actual
 
-- **Último build:** 146 (commit 4cf1a41), **probado OK**.
-- **Versión de BD:** **v34**.
-  - v33: `items_inventario.decimales`.
-  - v34: tabla `inventario_omitidas`.
+- **Último build:** 179 (commit 7b50a50), **probado OK** (4-dic).
+- **Versión de BD:** **v40**.
+  - v35: `conciliacion` y `conciliacion_marcas`.
+  - v36–v37: `vencimientos` (+ `periodo_meses`, `holgura`).
+  - v38–v39: `vencimientos.fecha_confirmada`; tabla `vencimientos_facturas` (fecha = pago oportuno; `suspension`, `ref_actual`, `ref_proxima` opcionales).
+  - v40: tabla `registro_cambios` (contador) con triggers AFTER INSERT/UPDATE/DELETE en todas las tablas de datos (no en `cache_*`); `asegurarRegistroCambios(db)` se llama en onCreate y SIEMPRE al final de onUpgrade.
+- **Cierre con inventario** queda para una BD futura (v41+).
 
-### Modelos y diseños ya desarrollados (referencia)
+### Modelos ya desarrollados (referencia)
 
-- **Fusión de cuentas** (`A39_FusionCuentas`): revisar y luego ejecutar en una transacción con cotejo. Mueve las líneas, el historial y las plantillas; suma el doc 0; borra el origen; bloquea la fusión si el origen tiene inventario. En F2 es el botón ⇄.
-- **Inventario por artículo:**
-  - Unidades como enteros escalados por 10^decimales (0 a 3 decimales; monedas con 3).
-  - Costo promedio ponderado.
-  - Pendientes 📦, omitir lo ya compensado, ⚖ ajuste de diferencia contra "Pat rentabilidad sana", historial (A13) y lista de artículos (A14).
-  - **Informe 📊** (`A40`): por cuenta o por artículo, con fecha de corte, PDF y Excel ("igual a la vista" o "base de datos").
-  - Se propone el último artículo usado en cada cuenta, guardado en preferencias.
-- **Consulta auxiliar dentro de F2:** fragmento hijo (`consultaAuxiliarF2_XFl`) independiente de F1.
-  - Se cierra con el título "Modificar cuenta", su línea de datos, ✎, ◀ ▶ o su propio ✕.
-  - 🔍 consulta la cuenta cargada; si la consulta ya está abierta, pide "Escribir cuenta ▾".
-- **Borrado de cuentas:** se permite si la cuenta solo tiene el saldo inicial en 0.
-- **Otros ya hechos:** Sheets (columna "Se puede borrar"), informes F3_1 rediseñados, respaldos y puntos de restauración (`A32_Respaldos`), cierre por años y renta.
+- **Conciliación** (`A1BASES/A41_Conciliacion.java`, botón ⚖ en F2):
+  - Lista de cuentas en conciliación con estado (sin conciliar / ✓ conciliada al … con Libros, Banco, Dif. y "hecha el …" / ⚠ modificada después / en curso), ＋ arriba, filtro arriba, resaltado de la última cuenta.
+  - Pantalla de conciliar: saldo del banco en pesos (a miles, redondeo medio arriba), corte, cierre automático cuando cuadra (±1; al abrir, tras 2 s sin escribir o con ✓ del teclado), único botón "¿Queda descuadrada por causas externas?".
+  - Líneas en tabla tipo F3 (Fecha · Doc · Valor rojo/verde · ✓ · Descripción), anchos medidos con la letra real, alto según filas con tope (26 % celular / 40 % tableta), diálogo al 96 % del ancho.
+  - Ventana de líneas: "Desde último cuadre" (incluye ese día) o "Último mes"; las pistas solo en la ventana.
+  - Pistas fase 3: c1 valor = diferencia; c2 = mitad; c3 transposición de dígitos (fila amarilla).
+  - Ida y vuelta con F1: botón flotante "⚖ Volver a conciliar", alarma "⚠ Cambió un saldo ya conciliado" al guardar/borrar en F1.
+- **Vencimientos** (`A1BASES/A42_Vencimientos.java`, botón ⏰ en F2; indicador arriba a la izquierda en F1):
+  - Lista por categoría (PASIVO, ACTIVO, …) y fecha; colores rojo vencido / naranja HOY-MAÑANA / amarillo en aviso / verde lejos; resumen "🔴 N vencido(s) · M pendiente(s)"; ＋ y filtro arriba.
+  - Formulario: categoría arriba, nombre, botón de estado (✔ Fecha vencida rojo / 🟠 Hoy se vence / Aún no se vence verde), 🧾 Pago oportuno, 💳 Historial de pagos, 📆 Historial de facturas, periodicidad (1, 2, 3, 6, 12 meses), cuenta filtrada por categoría, días de aviso, paso previo (sugerencias por categoría), 🗑 Eliminar.
+  - Inversiones (ACTIVO, vencimiento único): renovada 90/180/360 días / otra fecha / cambió de destino / se cerró.
+  - **Estimación del próximo pago oportuno por capas:** (1) fecha de la próxima factura + distancia típica factura→pago (validada contra la periodicidad 0,5–1,6); (2) intervalo típico entre pagos (mediana de 6, saltos fuera de rango descartados); (3) mismo día del período siguiente. La estimada se ve con ≈ y dice de dónde salió. Energía usa la lectura (fin del período facturado y próxima lectura); agua es bimestral (factura y próxima factura).
+- **Respaldos** (`A32_Respaldos`, pantalla F7):
+  - Automático al guardar/borrar documento, al crear/modificar/borrar cuenta, y **al pasar la app a segundo plano si `registro_cambios` cambió** desde el último respaldo (C2_ActivityMenu.onStop).
+  - La verificación de filas excluye `cache_encabezado`/`cache_registros` (carrera con F1) y reintenta una vez.
+  - F7 muestra "Último automático": hora, origen, Local ✓/✗ y Drive ✓/✗ con motivo.
+- **Filtro de listas** reutilizable: `A1BASES/A43_FiltroLista.java` (sin mayúsculas ni tildes, por palabras).
+- Anteriores: fusión de cuentas (A39), inventario por artículo (A12–A14, A40), consulta auxiliar en F2, Sheets, informes F3_1, cierres por años y renta.
 
 ### Pendientes aplazados (anotados en el checklist)
 
-- **Catálogo GENERAL de artículos:**
-  - Nombre, unidad y decimales se definen una vez.
-  - Cada cuenta funciona como bodega con su propio costo promedio.
-  - Va junto con el **cierre con inventario** (BD v35): el historial guarda item, unidades y costo, y el cierre escribe el inventario inicial.
-  - Mientras tanto, **no cerrar periodos que incluyan cuentas con inventario**.
-- **Opcionales:**
-  - P4: retirar "cierre de algunas cuentas" y "Cerrable".
-  - P5: recuperar el historial desde un respaldo previo a un cierre.
+- **Cobros periódicos (ACTIVO por cobrar)** en vencimientos: Jorge dijo que sí tiene; faltan respuestas: (a) cuáles cobros, (b) si tienen cuenta propia por cobrar, (c) vigilar solo la fecha o también el valor.
+- **Programador de inversiones** (tasas, periodicidad de intereses).
+- Catálogo GENERAL de artículos + cierre con inventario (no cerrar periodos con cuentas de inventario mientras tanto).
+- Opcionales P4 y P5 (ver checklist).
 
 ## 4. Checklist (documento de Claude)
 
@@ -80,44 +87,25 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
   - `payload = {engine:"prose", ops:[{op:"replace", target:{kind:"find", find:{kind:"text", text:"<inicio de la entrada más reciente>"}}, with:{from:{kind:"inline", content:"<entrada nueva> · <inicio anterior>"}, as:"text"}}]}`
   - La entrada nueva va **antes** de la más reciente: "commit, build N, por probar (fecha): …".
   - Cuando Jorge confirma, se cambia "por probar" por "probado OK".
-- Entrada más reciente hoy: "4cf1a41, build 146, probado OK (28-nov):".
+- Entrada más reciente hoy: "7b50a50, build 179, probado OK (4-dic, Jorge: "resultado exitoso"):".
 
-## 5. Temas nuevos a desarrollar (decisiones de Jorge, 29-nov)
+## 5. Proyecto siguiente: vencimientos → registro contable en tiempo real (aprobado 3-dic)
 
-### A. Conciliación de cuentas (empezar por aquí)
+**Problema (Jorge):** al vencer algo, el usuario hace fuera de la app lo que debe (trasladar del bolsillo, pagar por PSE…), pero olvida hacer los registros contables y solo lo nota al conciliar. Lo extemporáneo no conviene: la contabilidad debe reflejar en tiempo real la trazabilidad de lo que ocurre.
 
-**Uso:** uno o dos días antes del cierre de mes, o en cualquier momento, comparar el saldo de tarjetas de crédito y bancos contra la plataforma bancaria.
+**Decisiones de Jorge (4-dic):**
+- a. **Sí** notificaciones del teléfono (fuera de la app). Hora: **por confirmar** (se propuso 7:00 a.m.).
+- b. **Sin plantillas.** Se registra en el **documento del día**: si no existe se crea; si existe se edita. Se **abre F1** con las líneas agregadas y Jorge **confirma con Guardar** (así pasa por validaciones, respaldo y avisos de conciliación).
+  - En pasivos: se **debita la cuenta configurada** del vencimiento y se **acredita la cuenta de pago** (hoy **Banco Popular**; dejarla configurable porque puede cambiar).
+  - Excepción: **energía** cobra dos pasivos juntos (**energía y aseo**): segunda cuenta opcional en el vencimiento y un valor por cada una al registrar.
+- c. El **valor siempre es variable**: se escribe al registrar.
+- d. Los **pasos de pasivos son iguales para todos**: trasladar del bolsillo (el día anterior) → pagar. Objetivo: que el dinero gane rentabilidad en el bolsillo hasta el día del traslado.
+- **Bolsillo:** es una separación interna del banco dentro de la cuenta principal del titular; si no se traslada antes del pago, el pago se rechaza. **Por aclarar en el chat nuevo:** si el bolsillo está modelado como cuenta aparte en la app (entonces el traslado necesita su propio registro) o no (entonces solo es un paso de recordatorio sin registro).
+- Jorge: "como son procesos un poco fuera de lo común… no te preocupes por ahora; en vivo vamos afinando".
 
-**Ya existe:**
-- En la consulta de cuenta (F3_2): ✓ por línea, "Verificadas N/M", suma verificada y filtros. Pero **los ✓ no se guardan**.
-- La marca "conciliable" de la cuenta. Es **otro caso**: sirve para que el documento muestre el saldo y se compare con un valor físico del momento. Puede relacionarse, pero no es lo mismo.
+**Fases propuestas (de lo sencillo a lo complejo):**
+1. Pasos, pendientes y avisos: en cada vencimiento de pasivo "✔ Ya trasladé" y "✔ Ya pagué"; cada uno deja un 📝 registro pendiente visible en F1 junto al ⏰; notificaciones el día del aviso previo y el día del vencimiento.
+2. Registrar: al tocar un pendiente se piden los valores y se abre F1 con el documento del día (nuevo o existente) con las líneas agregadas; Jorge revisa y Guardar. Antes de programar, estudiar cómo F1 abre un documento para editar (Canal D, `acciones.abrirDocumento`) y cómo inyectar líneas en `listaDocumento_ArrayLTT`.
+3. Cierre: al guardar se cierra el pendiente; avisar si se pasa al siguiente período con pendientes; la conciliación muestra "Falta registrar…" como primera pista.
 
-**Propuesta:** modo "⚖ Conciliar" en la consulta.
-- Saldo del banco en **pesos corrientes** con su fecha; la app lo lleva a miles redondeando al mil más cercano.
-- Muestra libros vs banco y la diferencia, con tolerancia de redondeo.
-- Los ✓ quedan guardados.
-- Historial de conciliaciones.
-
-**Ayuda para hallar el error** (valor igual a la diferencia, o a la mitad si el signo está invertido):
-- c1: registrado en el banco equivocado.
-- c2: pago de tarjeta omitido.
-- c3: traslado olvidado.
-
-**Al conciliar puede tocar:** modificar un documento, registrar un faltante o eliminar un sobrante. Conviene ofrecer accesos directos a esas acciones.
-
-**Requiere cambio de BD:** avisar para el respaldo.
-
-### B. Vencimientos (unos 15: tarjetas, servicios públicos, inversiones)
-
-- **Relación con las cuentas:** puede haber uno por cuenta (servicios, tarjetas) o **varios en una misma cuenta** (un banco con varios CDT).
-- **Día variable:** cada mes se corrige la fecha real sobre el día habitual. Hay días en que coinciden varios.
-- **Pasos previos:**
-  - Servicios con débito automático: trasladar del bolsillo un día antes.
-  - Inversiones (CDT, ahorro fijo): analizar la renovación unos dos días antes y luego controlar el vencimiento final.
-- **Sin notificaciones del teléfono.** Como Jorge registra algo casi todos los días:
-  - **alerta dentro de la app** cuando hay vencimientos próximos;
-  - **lista de vencimientos** para revisar periódicamente.
-  - Aplicar la mejor práctica.
-- **Requiere cambio de BD.**
-
-**Orden decidido:** Claude elige; se recomendó empezar por la conciliación, que se apoya en lo existente.
+**Al empezar el chat nuevo:** clonar, leer este archivo, revisar `A42_Vencimientos.java` y el flujo de guardado de F1 (`B1_F1Support/inflateunits/ExecuteButtonsUnit.java`, `B12_DocumentPersistence`), y preguntar a Jorge la hora de notificaciones y lo del bolsillo antes de programar.
