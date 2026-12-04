@@ -331,6 +331,9 @@ public final class A41_Conciliacion {
         ayuda.setPadding(0, 0, 0, (int) (6 * d));
         caja.addView(ayuda);
 
+        // ⭐ (4-dic, Jorge) filtro arriba: buscar la cuenta sin recorrer la lista
+        if (!filas.isEmpty()) caja.addView(A43_FiltroLista.crear(ctx, caja, "Filtrar cuentas"));
+
         // ⭐ (2-dic, Jorge) ＋ al inicio de la lista, como en vencimientos.
         TextView agregar = opcion(ctx, "＋ Agregar cuenta");
         agregar.setOnClickListener(x -> {
@@ -344,6 +347,7 @@ public final class A41_Conciliacion {
             final String nombre = (String) f[1];
             String estado = estadoParaLista(db, id, nombre);
             TextView b = opcion(ctx, nombre + "\n" + estado);
+            A43_FiltroLista.fila(b, nombre + " " + estado);
             if (ultimaCuentaId != null && ultimaCuentaId == id) {
                 android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
                         android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,

@@ -634,6 +634,8 @@ public final class A42_Vencimientos {
                 + "  ·  " + (lista.size() - nVencidos) + " pendiente(s)"
                 + "\nToca uno para abrirlo.");
         caja.addView(resumen);
+        // ⭐ (4-dic, Jorge) filtro arriba: buscar un vencimiento sin recorrer la lista
+        if (!lista.isEmpty()) caja.addView(A43_FiltroLista.crear(ctx, caja, "Filtrar vencimientos"));
         // ⭐ (2-dic, Jorge) "＋ Nuevo vencimiento" al comienzo de la lista
         TextView nuevo = opcion(ctx, "＋ Nuevo vencimiento");
         nuevo.setOnClickListener(x -> {
@@ -658,6 +660,7 @@ public final class A42_Vencimientos {
                 h.setTypeface(Typeface.DEFAULT_BOLD);
                 h.setTextColor(Color.parseColor("#4A148C"));
                 h.setPadding(0, (int) (10 * d), 0, (int) (2 * d));
+                A43_FiltroLista.encabezado(h);
                 caja.addView(h);
                 claseActual = clase;
                 subActual = null;
@@ -695,6 +698,7 @@ public final class A42_Vencimientos {
                 t.append(v.nota.isEmpty() ? (v.esUnico() ? "analizar la renovación" : "preparar el pago") : v.nota);
             }
             TextView fila = opcion(ctx, t.toString());
+            A43_FiltroLista.fila(fila, clase + " " + t);
             GradientDrawable g = new GradientDrawable();
             g.setCornerRadius(10 * d);
             // ⭐ (1-dic) hoy y mañana en naranja, más fuerte que el resto del aviso previo
