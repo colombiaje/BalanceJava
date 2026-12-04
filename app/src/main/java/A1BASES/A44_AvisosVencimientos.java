@@ -20,7 +20,7 @@ import java.util.List;
 
 /**
  * ⭐ NUEVO (4-dic, Jorge, proyecto vencimientos → registro contable, fase 1)
- * Notificación del teléfono a las 7:00 a.m. con los vencimientos del día: el día del aviso previo
+ * Notificación del teléfono a la hora que escoja el usuario (7:00 a.m. por defecto) con los vencimientos del día: el día del aviso previo
  * (paso previo, p. ej. trasladar del bolsillo) y el día del vencimiento.
  *  - La alarma se programa al abrir la app (C2_ActivityMenu), al reiniciar el teléfono y al
  *    actualizar la app; cada aviso programa el del día siguiente.
@@ -34,7 +34,26 @@ public class A44_AvisosVencimientos extends BroadcastReceiver {
     static final String ACCION = "com.jj.appbalancev31.AVISO_VENCIMIENTOS";
     private static final String CANAL = "vencimientos";
     private static final int ID_NOTIFICACION = 4401;
-    public static final int HORA = 7;
+    public static final int HORA = 7;          // hora por defecto (Jorge, 4-dic)
+    private static final String PREFS = "avisos_vencimientos";
+
+    /** ⭐ (4-dic, Jorge) Hora del aviso configurable por el usuario: {hora, minuto}. */
+    public static int[] hora(Context ctx) {
+        android.content.SharedPreferences p = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return new int[]{p.getInt("hora", HORA), p.getInt("minuto", 0)};
+    }
+
+    /** Guarda la hora del aviso y reprograma la alarma. */
+    public static void guardarHora(Context ctx, int hora, int minuto) {
+        ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt("hora", hora).putInt("minuto", minuto).apply();
+        programar(ctx);
+    }
+
+    public static String horaTexto(Context ctx) {
+        int[] h = hora(ctx);
+        return String.format(java.util.Locale.ROOT, "%d:%02d %s", h[0] % 12 == 0 ? 12 : h[0] % 12, h[1], h[0] < 12 ? "a. m." : "p. m.");
+    }
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
@@ -49,15 +68,16 @@ public class A44_AvisosVencimientos extends BroadcastReceiver {
         programar(ctx); // también BOOT_COMPLETED y MY_PACKAGE_REPLACED
     }
 
-    /** Programa (o reprograma) el próximo aviso a las 7:00 a.m. Idempotente. */
+    /** Programa (o reprograma) el próximo aviso a la hora configurada (7:00 a.m. por defecto). Idempotente. */
     public static void programar(Context ctx) {
         try {
             Context app = ctx.getApplicationContext();
             AlarmManager am = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
             if (am == null) return;
             Calendar c = Calendar.getInstance();
-            c.set(Calendar.HOUR_OF_DAY, HORA);
-            c.set(Calendar.MINUTE, 0);
+            int[] h = hora(app);
+            c.set(Calendar.HOUR_OF_DAY, h[0]);
+            c.set(Calendar.MINUTE, h[1]);
             c.set(Calendar.SECOND, 0);
             c.set(Calendar.MILLISECOND, 0);
             if (c.getTimeInMillis() <= System.currentTimeMillis()) c.add(Calendar.DAY_OF_MONTH, 1);

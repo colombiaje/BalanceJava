@@ -150,6 +150,31 @@ public final class A42_Vencimientos {
         return l;
     }
 
+    /** ⭐ (4-dic, Jorge) Cambiar la hora del aviso diario o mostrarlo ya. */
+    private static void configurarAviso(Context ctx) {
+        String[] op = {"🕖 Cambiar la hora (ahora: " + A44_AvisosVencimientos.horaTexto(ctx) + ")", "🔔 Probar el aviso ahora"};
+        new AlertDialog.Builder(ctx).setTitle("🔔 Aviso diario de vencimientos")
+                .setItems(op, (dd, w) -> {
+                    if (w == 0) {
+                        int[] h = A44_AvisosVencimientos.hora(ctx);
+                        new android.app.TimePickerDialog(ctx, (tp, hh, mm) -> {
+                            A44_AvisosVencimientos.guardarHora(ctx, hh, mm);
+                            Toast.makeText(ctx, "Aviso diario a las " + A44_AvisosVencimientos.horaTexto(ctx),
+                                    Toast.LENGTH_LONG).show();
+                            mostrar(ctx);
+                        }, h[0], h[1], false).show();
+                    } else {
+                        if (!A44_AvisosVencimientos.notificar(ctx, true)) {
+                            Toast.makeText(ctx, "Sin permiso de notificaciones: actívalo en Ajustes › Apps › Balance.",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                        mostrar(ctx);
+                    }
+                })
+                .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
+                .show();
+    }
+
     /** 2 = vencido, 1 = dentro del aviso previo (o hoy), 0 = lejano. */
     static int estado(V v, int hoy) {
         if (v.fecha < hoy) return 2;
@@ -647,13 +672,8 @@ public final class A42_Vencimientos {
                 .setTitle("⏰ Vencimientos")
                 .setView(scroll)
                 .setNegativeButton("Cerrar", null)
-                // ⭐ (4-dic) muestra ya la notificación de las 7:00 a.m. (para probarla)
-                .setNeutralButton("🔔 Probar aviso", (dd, w) -> {
-                    if (!A44_AvisosVencimientos.notificar(ctx, true)) {
-                        Toast.makeText(ctx, "Sin permiso de notificaciones: actívalo en Ajustes › Apps › Balance.",
-                                Toast.LENGTH_LONG).show();
-                    }
-                })
+                // ⭐ (4-dic, Jorge) hora del aviso configurable y prueba inmediata
+                .setNeutralButton("🔔 Aviso " + A44_AvisosVencimientos.horaTexto(ctx), (dd, w) -> configurarAviso(ctx))
                 .create();
         dialogo.setOnDismissListener(x -> refrescarIndicador(ctx));
 
