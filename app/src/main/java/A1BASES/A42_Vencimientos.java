@@ -150,6 +150,59 @@ public final class A42_Vencimientos {
         return l;
     }
 
+    // ─────────────────────────────────────────────
+    //  ⭐ (4-dic, Jorge, BD v42) Pasos del período: "✔ Ya trasladé" / "✔ Ya pagué"
+    // ─────────────────────────────────────────────
+
+    private static final String TP = A1_1_AyudanteBD.TABLE_VENCIMIENTOS_PASOS;
+
+    /** Estado del paso en ese período: null (sin marcar), HECHO, PENDIENTE o REGISTRADO. */
+    static String estadoPaso(SQLiteDatabase db, long vid, String paso, int fechaVenc) {
+        try (Cursor c = db.rawQuery("SELECT estado FROM " + TP
+                + " WHERE vencimiento_id = ? AND paso = ? AND fecha_vencimiento = ?",
+                new String[]{String.valueOf(vid), paso, String.valueOf(fechaVenc)})) {
+            return c.moveToFirst() ? c.getString(0) : null;
+        }
+    }
+
+    static void marcarPaso(SQLiteDatabase db, long vid, String paso, int fechaVenc, String estado) {
+        db.execSQL("INSERT OR REPLACE INTO " + TP + " (vencimiento_id, paso, fecha_vencimiento, marcado, estado)"
+                + " VALUES (?, ?, ?, ?, ?)", new Object[]{vid, paso, fechaVenc, hoy(), estado});
+    }
+
+    /** Deshace un paso marcado por error (nunca uno ya registrado). */
+    static void deshacerPaso(SQLiteDatabase db, long vid, String paso, int fechaVenc) {
+        db.execSQL("DELETE FROM " + TP + " WHERE vencimiento_id = ? AND paso = ? AND fecha_vencimiento = ?"
+                + " AND estado <> 'REGISTRADO'", new Object[]{vid, paso, fechaVenc});
+    }
+
+    /** 📝 Pendientes por registrar: "Energía · pago 30/12", ... */
+    static List<String> porRegistrar(SQLiteDatabase db) {
+        List<String> l = new ArrayList<>();
+        try (Cursor c = db.rawQuery("SELECT v.nombre, p.paso, p.fecha_vencimiento FROM " + TP + " p"
+                + " JOIN " + T + " v ON v.vencimiento_id = p.vencimiento_id"
+                + " WHERE p.estado = 'PENDIENTE' ORDER BY p.fecha_vencimiento, v.nombre", null)) {
+            while (c.moveToNext()) {
+                l.add(c.getString(0) + " · " + ("PAGO".equals(c.getString(1)) ? "pago " : "traslado ")
+                        + fecha(c.getInt(2)));
+            }
+        }
+        return l;
+    }
+
+    private static String textoPaso(String paso, String estado) {
+        boolean pago = "PAGO".equals(paso);
+        if (estado == null) return pago ? "✔ Ya pagué" : "✔ Ya trasladé";
+        switch (estado) {
+            case "HECHO":
+                return "✅ Trasladado";
+            case "PENDIENTE":
+                return (pago ? "📝 Pagado" : "📝 Trasladado") + "\npor registrar";
+            default:
+                return pago ? "✅ Pago registrado" : "✅ Traslado registrado";
+        }
+    }
+
     /** ⭐ (4-dic, Jorge) Cambiar la hora del aviso diario o mostrarlo ya. */
     private static void configurarAviso(Context ctx) {
         String[] op = {"🕖 Cambiar la hora (ahora: " + A44_AvisosVencimientos.horaTexto(ctx) + ")", "🔔 Probar el aviso ahora"};
@@ -700,6 +753,16 @@ public final class A42_Vencimientos {
                 + "  ·  " + (lista.size() - nVencidos) + " pendiente(s)"
                 + "\nToca uno para abrirlo.");
         caja.addView(resumen);
+        // ⭐ (4-dic, BD v42) 📝 pasos marcados que aún falta registrar en la contabilidad
+        List<String> pend = porRegistrar(db);
+        if (!pend.isEmpty()) {
+            TextView pr = new TextView(ctx);
+            pr.setText("📝 Por registrar (" + pend.size() + "):\n   " + android.text.TextUtils.join("\n   ", pend));
+            pr.setTextColor(Color.parseColor("#0D47A1"));
+            pr.setTypeface(Typeface.DEFAULT_BOLD);
+            pr.setPadding(0, 0, 0, (int) (6 * d));
+            caja.addView(pr);
+        }
         // ⭐ (4-dic, Jorge) filtro arriba: buscar un vencimiento sin recorrer la lista
         if (!lista.isEmpty()) caja.addView(A43_FiltroLista.crear(ctx, caja, "Filtrar vencimientos"));
         // ⭐ (2-dic, Jorge) "＋ Nuevo vencimiento" al comienzo de la lista
@@ -983,6 +1046,19 @@ public final class A42_Vencimientos {
         caja.addView(bolsilloBt);
         Button cuenta2Bt = boton(ctx, "");
         caja.addView(cuenta2Bt);
+        // ⭐ (4-dic, Jorge, BD v42) Pasos de este período (solo periódicos ya guardados): cada uno
+        // queda marcado al tocarlo; "Ya pagué" no pasa el período (decisión b de Jorge).
+        LinearLayout pasosFila = new LinearLayout(ctx);
+        pasosFila.setOrientation(LinearLayout.HORIZONTAL);
+        Button trasladoBt = boton(ctx, "");
+        Button pagadoBt = boton(ctx, "");
+        for (Button b : new Button[]{trasladoBt, pagadoBt}) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            lp.setMargins((int) (2 * d), (int) (4 * d), (int) (2 * d), (int) (4 * d));
+            b.setLayoutParams(lp);
+            pasosFila.addView(b);
+        }
+        caja.addView(pasosFila);
 
         TextView avisoTx = new TextView(ctx);
         avisoTx.setText("Días de aviso previo:");
@@ -1223,6 +1299,45 @@ public final class A42_Vencimientos {
             cuenta2[0] = n;
             pintar.run();
         }));
+        // ⭐ (4-dic, BD v42) ✔ Ya trasladé / ✔ Ya pagué del período que se está mostrando
+        if (nuevo || v.esUnico()) {
+            pasosFila.setVisibility(View.GONE);
+        } else {
+            final Runnable[] pintarPasos = new Runnable[1];
+            pintarPasos[0] = () -> {
+                SQLiteDatabase db = abrir(ctx);
+                trasladoBt.setText(textoPaso("TRASLADO", estadoPaso(db, v.id, "TRASLADO", v.fecha)));
+                pagadoBt.setText(textoPaso("PAGO", estadoPaso(db, v.id, "PAGO", v.fecha)));
+            };
+            pintarPasos[0].run();
+            for (String paso : new String[]{"TRASLADO", "PAGO"}) {
+                Button bt = "PAGO".equals(paso) ? pagadoBt : trasladoBt;
+                bt.setOnClickListener(x -> {
+                    SQLiteDatabase db = abrir(ctx);
+                    String est = estadoPaso(db, v.id, paso, v.fecha);
+                    if (est == null) {
+                        // traslado con bolsillo interno del banco: solo recordatorio, sin registro
+                        boolean soloRecordatorio = "TRASLADO".equals(paso) && bolsilloId[0] == null;
+                        marcarPaso(db, v.id, paso, v.fecha, soloRecordatorio ? "HECHO" : "PENDIENTE");
+                        Toast.makeText(ctx, soloRecordatorio ? "✅ Traslado hecho (bolsillo interno: sin registro)"
+                                : "📝 Queda pendiente el registro en F1", Toast.LENGTH_LONG).show();
+                        pintarPasos[0].run();
+                    } else if ("REGISTRADO".equals(est)) {
+                        Toast.makeText(ctx, "Ya está registrado en la contabilidad.", Toast.LENGTH_SHORT).show();
+                    } else {
+                        new AlertDialog.Builder(ctx)
+                                .setTitle("¿Deshacer \"" + textoPaso(paso, null).substring(2) + "\"?")
+                                .setMessage("Del vencimiento del " + fecha(v.fecha) + ".")
+                                .setPositiveButton("Deshacer", (dd, w) -> {
+                                    deshacerPaso(abrir(ctx), v.id, paso, v.fecha);
+                                    pintarPasos[0].run();
+                                })
+                                .setNegativeButton("No", null)
+                                .show();
+                    }
+                });
+            }
+        }
 
         // Acciones de la edición (ya existen el estado y pintar)
         if (acc[0] != null) {
@@ -1563,7 +1678,9 @@ public final class A42_Vencimientos {
         if (viejo != null) content.removeView(viejo);
         int hoy = hoy(), manana = aEntero(LocalDate.now().plusDays(1)), vencidos = 0, proximos = 0;
         StringBuilder hoyTx = new StringBuilder(), mananaTx = new StringBuilder();
+        int porRegistrar; // ⭐ (4-dic, BD v42) 📝
         try {
+            porRegistrar = porRegistrar(abrir(act)).size();
             for (V v : leer(abrir(act))) {
                 int est = estado(v, hoy);
                 if (est == 2) vencidos++;
@@ -1574,7 +1691,7 @@ public final class A42_Vencimientos {
         } catch (Exception e) {
             return;
         }
-        if (vencidos + proximos == 0 && hoyTx.length() == 0 && mananaTx.length() == 0) return;
+        if (vencidos + proximos + porRegistrar == 0 && hoyTx.length() == 0 && mananaTx.length() == 0) return;
         float d = act.getResources().getDisplayMetrics().density;
         TextView b = new TextView(act);
         b.setTag(TAG_INDICADOR);
@@ -1584,7 +1701,9 @@ public final class A42_Vencimientos {
         if (hoyTx.length() > 0) lineas.add("HOY: " + hoyTx);
         if (mananaTx.length() > 0) lineas.add("Mañana: " + mananaTx);
         if (proximos > 0) lineas.add(proximos + " por atender");
-        b.setText("⏰ " + android.text.TextUtils.join("\n    ", lineas));
+        boolean soloPend = lineas.isEmpty();
+        if (porRegistrar > 0) lineas.add("📝 " + porRegistrar + " por registrar");
+        b.setText((soloPend ? "" : "⏰ ") + android.text.TextUtils.join("\n    ", lineas));
         b.setMaxWidth((int) (act.getResources().getDisplayMetrics().widthPixels * 0.32));
         b.setTextSize(13);
         b.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1592,8 +1711,9 @@ public final class A42_Vencimientos {
         GradientDrawable g = new GradientDrawable();
         g.setCornerRadius(10 * d);
         boolean cerca = hoyTx.length() > 0 || mananaTx.length() > 0;
-        g.setColor(Color.parseColor(vencidos > 0 ? "#EF9A9A" : cerca ? "#FFB74D" : "#FFE082"));
-        g.setStroke((int) (2 * d), Color.parseColor(vencidos > 0 ? "#C62828" : cerca ? "#E65100" : "#F9A825"));
+        g.setColor(Color.parseColor(vencidos > 0 ? "#EF9A9A" : cerca ? "#FFB74D" : soloPend ? "#BBDEFB" : "#FFE082"));
+        g.setStroke((int) (2 * d), Color.parseColor(vencidos > 0 ? "#C62828" : cerca ? "#E65100"
+                : soloPend ? "#1565C0" : "#F9A825"));
         b.setBackground(g);
         b.setElevation(8 * d);
         b.setPadding((int) (10 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
