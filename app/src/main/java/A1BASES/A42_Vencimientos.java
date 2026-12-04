@@ -74,6 +74,10 @@ public final class A42_Vencimientos {
         int periodo = 1, holgura = 1;         // ⭐ (30-nov, BD v37) meses entre vencimientos
         boolean confirmada = true;            // ⭐ (2-dic, BD v38) false = fecha estimada (≈)
         Integer suspension;                   // ⭐ (2-dic, BD v39) de la factura de este pago
+        // ⭐ (4-dic, BD v41) cómo se paga: cuenta de pago, bolsillo aparte (vacío = interno del
+        // banco) y segunda cuenta del mismo pago (energía + aseo)
+        Long pagoId, bolsilloId, cuenta2Id;
+        String pago = "", bolsillo = "", cuenta2 = "";
 
         boolean esUnico() { return "UNICO".equals(tipo); }
     }
@@ -86,8 +90,13 @@ public final class A42_Vencimientos {
                 + " IFNULL(v.dia_habitual, 0), v.fecha_proxima, v.dias_aviso, IFNULL(v.nota, ''),"
                 + " v.periodo_meses, v.holgura, IFNULL(cl.nombre, ''), IFNULL(tc.nombre, ''), v.fecha_confirmada,"
                 + " (SELECT f.suspension FROM " + A1_1_AyudanteBD.TABLE_VENCIMIENTOS_FACTURAS + " f"
-                + "  WHERE f.vencimiento_id = v.vencimiento_id AND f.fecha = v.fecha_proxima)"
+                + "  WHERE f.vencimiento_id = v.vencimiento_id AND f.fecha = v.fecha_proxima),"
+                + " v.cuenta_pago_id, IFNULL(cp.Cuenta, ''), v.cuenta_bolsillo_id, IFNULL(cb.Cuenta, ''),"
+                + " v.cuenta2_id, IFNULL(c2.Cuenta, '')"
                 + " FROM " + T + " v LEFT JOIN cuentas cu ON cu.cuenta_id = v.cuenta_id"
+                + " LEFT JOIN cuentas cp ON cp.cuenta_id = v.cuenta_pago_id"
+                + " LEFT JOIN cuentas cb ON cb.cuenta_id = v.cuenta_bolsillo_id"
+                + " LEFT JOIN cuentas c2 ON c2.cuenta_id = v.cuenta2_id"
                 + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_TIPO_CUENTA + " tc ON tc.tipo_cuenta_id = cu.tipo_cuenta_id"
                 + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASIFICACION_CONTABLE + " cc ON cc.clasificacion_id = tc.clasificacion_id"
                 + " LEFT JOIN " + A1_1_AyudanteBD.TABLE_CLASE_CONTABLE + " cl ON cl.clase_id = cc.clase_id"
@@ -112,6 +121,12 @@ public final class A42_Vencimientos {
                 v.subcategoria = c.getString(12);
                 v.confirmada = c.getInt(13) != 0 || v.esUnico();
                 v.suspension = c.isNull(14) ? null : c.getInt(14);
+                v.pagoId = c.isNull(15) ? null : c.getLong(15);
+                v.pago = c.getString(16);
+                v.bolsilloId = c.isNull(17) ? null : c.getLong(17);
+                v.bolsillo = c.getString(18);
+                v.cuenta2Id = c.isNull(19) ? null : c.getLong(19);
+                v.cuenta2 = c.getString(20);
                 l.add(v);
             }
         }
@@ -910,6 +925,13 @@ public final class A42_Vencimientos {
         caja.addView(fechaBt);
         Button cuentaBt = boton(ctx, "");
         caja.addView(cuentaBt);
+        // ⭐ (4-dic, Jorge, BD v41) Cómo se paga (solo periódicos): a la vista y modificable.
+        Button pagoBt = boton(ctx, "");
+        caja.addView(pagoBt);
+        Button bolsilloBt = boton(ctx, "");
+        caja.addView(bolsilloBt);
+        Button cuenta2Bt = boton(ctx, "");
+        caja.addView(cuenta2Bt);
 
         TextView avisoTx = new TextView(ctx);
         avisoTx.setText("Días de aviso previo:");
@@ -959,6 +981,22 @@ public final class A42_Vencimientos {
         final boolean[] vencida = {false}; // se aplicó "Fecha vencida" (se guarda con Guardar)
         final boolean[] cerrada = {false}; // inversión que se cerró: sale de la lista al guardar
         final boolean[] confirmada = {nuevo || v.confirmada}; // ⭐ (2-dic) ≈ estimada si false
+        // ⭐ (4-dic, BD v41) cuentas de pago, bolsillo y segunda cuenta; un pasivo nuevo arranca
+        // con Banco Popular (Jorge: hoy casi todo se paga por ahí)
+        final Long[] pagoId = {v.pagoId};
+        final String[] pago = {v.pago};
+        if (nuevo && "Pasivo".equalsIgnoreCase(claseFija)) {
+            try (Cursor c = abrir(ctx).rawQuery("SELECT cuenta_id, Cuenta FROM cuentas WHERE Cuenta = 'Banco Popular' LIMIT 1", null)) {
+                if (c.moveToFirst()) {
+                    pagoId[0] = c.getLong(0);
+                    pago[0] = c.getString(1);
+                }
+            }
+        }
+        final Long[] bolsilloId = {v.bolsilloId};
+        final String[] bolsillo = {v.bolsillo};
+        final Long[] cuenta2Id = {v.cuenta2Id};
+        final String[] cuenta2 = {v.cuenta2};
         // ⭐ (2-dic, BD v39) factura escrita en este diálogo (se guarda con Guardar) y de dónde
         // salió la fecha estimada
         final Factura[] facturaPend = {null};
@@ -1028,6 +1066,12 @@ public final class A42_Vencimientos {
                             + "\n   Confírmala con 🧾 Pago oportuno cuando llegue la factura"
                     + (vencida[0] ? "\n✔ Aplicado: toca Guardar" : ""));
             cuentaBt.setText("Cuenta: " + (cuenta[0].isEmpty() ? "(ninguna)" : cuenta[0]));
+            pagoBt.setText("🏦 Se paga desde: " + (pago[0].isEmpty() ? "(sin asignar)" : pago[0]));
+            bolsilloBt.setText("👛 Bolsillo: " + (bolsillo[0].isEmpty()
+                    ? "interno del banco (el traslado es solo recordatorio)"
+                    : bolsillo[0] + " (el traslado lleva registro)"));
+            cuenta2Bt.setText("➕ Segunda cuenta del pago: " + (cuenta2[0].isEmpty() ? "(ninguna)" : cuenta2[0]));
+            for (Button b : new Button[]{pagoBt, bolsilloBt, cuenta2Bt}) b.setVisibility(esUnico ? View.GONE : View.VISIBLE);
             periodoBt.setVisibility(esUnico ? View.GONE : View.VISIBLE);
             // ⭐ (1-dic, Jorge) Sugerencia desde los pagos retirada: los servicios se pagan antes del
             // vencimiento real y la fecha salía muy temprano. Por ahora la fecha es manual (de la
@@ -1108,6 +1152,24 @@ public final class A42_Vencimientos {
             claseCuenta[0] = claseDe(ctx, id);
             claseNotas[0] = claseCuenta[0];
             cargarNotas[0].run();
+            pintar.run();
+        }));
+        // ⭐ (4-dic, BD v41) pago y bolsillo salen del Activo; la segunda cuenta, de la misma categoría
+        pagoBt.setOnClickListener(x -> elegirCuenta(ctx, "Activo", "🏦 ¿Desde qué cuenta se paga?", (id, n) -> {
+            pagoId[0] = id;
+            pago[0] = n;
+            pintar.run();
+        }));
+        bolsilloBt.setOnClickListener(x -> elegirCuenta(ctx, "Activo",
+                "👛 Bolsillo aparte (ninguna = interno del banco)", (id, n) -> {
+            bolsilloId[0] = id;
+            bolsillo[0] = n;
+            pintar.run();
+        }));
+        cuenta2Bt.setOnClickListener(x -> elegirCuenta(ctx, claseCuenta[0],
+                "➕ Segunda cuenta del pago (p. ej. aseo)", (id, n) -> {
+            cuenta2Id[0] = id;
+            cuenta2[0] = n;
             pintar.run();
         }));
 
@@ -1227,8 +1289,10 @@ public final class A42_Vencimientos {
             }
             if (nuevo) {
                 db.execSQL("INSERT INTO " + T + " (nombre, cuenta_id, tipo, dia_habitual, fecha_proxima, dias_aviso, nota,"
-                        + " periodo_meses, holgura) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, periodo[0], hol});
+                        + " periodo_meses, holgura, cuenta_pago_id, cuenta_bolsillo_id, cuenta2_id)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, periodo[0], hol,
+                                pagoId[0], bolsilloId[0], cuenta2Id[0]});
                 if (!esUnico) {
                     long nuevoId;
                     try (Cursor c = db.rawQuery("SELECT last_insert_rowid()", null)) {
@@ -1245,8 +1309,10 @@ public final class A42_Vencimientos {
                 }
             } else {
                 db.execSQL("UPDATE " + T + " SET nombre = ?, cuenta_id = ?, tipo = ?, dia_habitual = ?, fecha_proxima = ?,"
-                        + " dias_aviso = ?, nota = ?, periodo_meses = ?, holgura = ? WHERE vencimiento_id = ?",
-                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, periodo[0], hol, v.id});
+                        + " dias_aviso = ?, nota = ?, periodo_meses = ?, holgura = ?,"
+                        + " cuenta_pago_id = ?, cuenta_bolsillo_id = ?, cuenta2_id = ? WHERE vencimiento_id = ?",
+                        new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, periodo[0], hol,
+                                pagoId[0], bolsilloId[0], cuenta2Id[0], v.id});
                 if (vencida[0]) {
                     db.execSQL("UPDATE " + T + " SET ultimo_cumplido = ?" + (cerrada[0] ? ", activo = 0" : "")
                             + " WHERE vencimiento_id = ?", new Object[]{hoy(), v.id});
@@ -1360,6 +1426,11 @@ public final class A42_Vencimientos {
 
     /** Cuentas de una clase contable ("" = todas). */
     private static void elegirCuenta(Context ctx, String clase, AlElegirCuenta alElegir) {
+        elegirCuenta(ctx, clase, null, alElegir);
+    }
+
+    /** ⭐ (4-dic) Con título propio (cuenta de pago, bolsillo, segunda cuenta). */
+    private static void elegirCuenta(Context ctx, String clase, String titulo, AlElegirCuenta alElegir) {
         final List<Long> ids = new ArrayList<>();
         final List<String> nombres = new ArrayList<>();
         ids.add(null);
@@ -1409,7 +1480,7 @@ public final class A42_Vencimientos {
         });
         filtrar.run();
         AlertDialog dialogo = new AlertDialog.Builder(ctx)
-                .setTitle(porClase ? "Cuenta del " + clase : "Cuenta del vencimiento")
+                .setTitle(titulo != null ? titulo : porClase ? "Cuenta del " + clase : "Cuenta del vencimiento")
                 .setView(caja)
                 .setNegativeButton("Cancelar", null)
                 .create();

@@ -197,7 +197,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // ⭐ CAMBIO: versión 14 → 15 para disparar onUpgrade en dispositivos existentes — agrega
     // transacciones_inventario.costo_total (ver comentario de clase arriba y la migración
     // "if (oldVersion < 15)" en onUpgrade()).
-    public static final int version1BalanceSqlite_int_PSF = 40; // v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
+    public static final int version1BalanceSqlite_int_PSF = 41; // v41 vencimientos: cuenta de pago, bolsillo y segunda cuenta (4-dic); v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
 
     // ─────────────────────────────────────────────
     //  CONSTANTES DE LOS CATÁLOGOS DE GRUPO1/GRUPO2  ⭐ NUEVO v4
@@ -2457,6 +2457,28 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                     + " SELECT vencimiento_id, fecha_proxima FROM " + TABLE_VENCIMIENTOS
                     + " WHERE activo = 1 AND tipo = 'MENSUAL'");
         }
+        // ⭐ (4-dic, Jorge, BD v41) Cómo se paga cada vencimiento (registro contable en tiempo real):
+        //  - cuenta_pago_id: de dónde sale el pago (hoy casi todo Banco Popular; configurable).
+        //  - cuenta_bolsillo_id: bolsillo como cuenta aparte (Nequi, Davivienda): el traslado lleva
+        //    su propio registro. Vacío = el bolsillo es interno del banco (Banco Popular): el
+        //    traslado es solo un recordatorio.
+        //  - cuenta2_id: segunda cuenta del mismo pago (energía cobra también el aseo).
+        boolean sinPago = !columnaEn(db, TABLE_VENCIMIENTOS, "cuenta_pago_id");
+        for (String col : new String[]{"cuenta_pago_id", "cuenta_bolsillo_id", "cuenta2_id"}) {
+            if (!columnaEn(db, TABLE_VENCIMIENTOS, col)) {
+                db.execSQL("ALTER TABLE " + TABLE_VENCIMIENTOS + " ADD COLUMN " + col
+                        + " INTEGER REFERENCES cuentas(cuenta_id) ON DELETE SET NULL");
+            }
+        }
+        if (sinPago) { // (4-dic, Jorge) los pasivos que ya existen arrancan con Banco Popular
+            db.execSQL("UPDATE " + TABLE_VENCIMIENTOS + " SET cuenta_pago_id ="
+                    + " (SELECT cuenta_id FROM cuentas WHERE Cuenta = 'Banco Popular' LIMIT 1)"
+                    + " WHERE cuenta_pago_id IS NULL AND cuenta_id IN (SELECT cu.cuenta_id FROM cuentas cu"
+                    + " JOIN " + TABLE_TIPO_CUENTA + " tc ON tc.tipo_cuenta_id = cu.tipo_cuenta_id"
+                    + " JOIN " + TABLE_CLASIFICACION_CONTABLE + " cc ON cc.clasificacion_id = tc.clasificacion_id"
+                    + " JOIN " + TABLE_CLASE_CONTABLE + " cl ON cl.clase_id = cc.clase_id"
+                    + " WHERE cl.nombre = 'Pasivo')");
+        }
     }
 
     public static final String TABLE_VENCIMIENTOS_FACTURAS = "vencimientos_facturas";
@@ -4078,7 +4100,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         }
 
         // ⭐ NUEVO (30-nov, Jorge): versión 36 — vencimientos (aditivo: una tabla vacía).
-        if (oldVersion < 39) { // v36 tabla; v37 periodicidad y holgura; v38 facturas; v39 fechas opcionales
+        if (oldVersion < 41) { // v36 tabla; v37 periodicidad y holgura; v38 facturas; v39 fechas opcionales; v41 cuentas de pago
             asegurarVencimientos(db);
         }
 
