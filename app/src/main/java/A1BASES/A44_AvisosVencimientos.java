@@ -1,0 +1,126 @@
+package A1BASES;
+
+import android.Manifest;
+import android.app.AlarmManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
+
+import java.util.Calendar;
+import java.util.List;
+
+/**
+ * ⭐ NUEVO (4-dic, Jorge, proyecto vencimientos → registro contable, fase 1)
+ * Notificación del teléfono a las 7:00 a.m. con los vencimientos del día: el día del aviso previo
+ * (paso previo, p. ej. trasladar del bolsillo) y el día del vencimiento.
+ *  - La alarma se programa al abrir la app (C2_ActivityMenu), al reiniciar el teléfono y al
+ *    actualizar la app; cada aviso programa el del día siguiente.
+ *  - Alarma no exacta (setAndAllowWhileIdle): no pide el permiso de alarmas exactas; con el
+ *    teléfono en reposo puede llegar unos minutos después de las 7:00.
+ *  - Lee la base con un ayudante propio que se cierra al terminar, para no dejar la base abierta
+ *    si después se aplica una restauración pendiente.
+ */
+public class A44_AvisosVencimientos extends BroadcastReceiver {
+
+    static final String ACCION = "com.jj.appbalancev31.AVISO_VENCIMIENTOS";
+    private static final String CANAL = "vencimientos";
+    private static final int ID_NOTIFICACION = 4401;
+    public static final int HORA = 7;
+
+    @Override
+    public void onReceive(Context ctx, Intent intent) {
+        String a = intent == null ? null : intent.getAction();
+        if (ACCION.equals(a)) {
+            try {
+                notificar(ctx, false);
+            } catch (Exception ignorada) {
+                // nunca debe tumbar la app; mañana vuelve a intentar
+            }
+        }
+        programar(ctx); // también BOOT_COMPLETED y MY_PACKAGE_REPLACED
+    }
+
+    /** Programa (o reprograma) el próximo aviso a las 7:00 a.m. Idempotente. */
+    public static void programar(Context ctx) {
+        try {
+            Context app = ctx.getApplicationContext();
+            AlarmManager am = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Calendar c = Calendar.getInstance();
+            c.set(Calendar.HOUR_OF_DAY, HORA);
+            c.set(Calendar.MINUTE, 0);
+            c.set(Calendar.SECOND, 0);
+            c.set(Calendar.MILLISECOND, 0);
+            if (c.getTimeInMillis() <= System.currentTimeMillis()) c.add(Calendar.DAY_OF_MONTH, 1);
+            Intent i = new Intent(app, A44_AvisosVencimientos.class).setAction(ACCION);
+            PendingIntent pi = PendingIntent.getBroadcast(app, 0, i,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.getTimeInMillis(), pi);
+        } catch (Exception ignorada) {
+            // sin alarma no se rompe nada: el indicador ⏰ de F1 sigue funcionando
+        }
+    }
+
+    /**
+     * Muestra la notificación del día.
+     * @param prueba true desde "🔔 Probar aviso": la muestra aunque hoy no haya nada.
+     * @return false si falta el permiso de notificaciones.
+     */
+    public static boolean notificar(Context ctx, boolean prueba) {
+        Context app = ctx.getApplicationContext();
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(app,
+                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        List<String> lineas;
+        A1_1_AyudanteBD ay = new A1_1_AyudanteBD(app, A1_1_AyudanteBD.balanceSqlite_String_PSF,
+                null, A1_1_AyudanteBD.version1BalanceSqlite_int_PSF);
+        try {
+            lineas = A42_Vencimientos.lineasAviso(ay.getReadableDatabase(), A42_Vencimientos.hoy());
+        } finally {
+            ay.close();
+        }
+        if (lineas.isEmpty()) {
+            if (!prueba) return true;
+            lineas.add("Hoy no hay vencimientos ni pasos previos (prueba).");
+        }
+
+        NotificationManager nm = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null && nm.getNotificationChannel(CANAL) == null) {
+            NotificationChannel canal = new NotificationChannel(CANAL, "Vencimientos",
+                    NotificationManager.IMPORTANCE_HIGH);
+            canal.setDescription("Aviso de las 7:00 a.m.: pasos previos y vencimientos del día");
+            nm.createNotificationChannel(canal);
+        }
+        Intent abrir = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
+        PendingIntent alTocar = abrir == null ? null : PendingIntent.getActivity(app, 0, abrir,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        NotificationCompat.InboxStyle estilo = new NotificationCompat.InboxStyle();
+        for (String l : lineas) estilo.addLine(l);
+        String titulo = "⏰ Vencimientos de hoy" + (lineas.size() > 1 ? " (" + lineas.size() + ")" : "");
+        NotificationCompat.Builder b = new NotificationCompat.Builder(app, CANAL)
+                .setSmallIcon(android.R.drawable.ic_popup_reminder)
+                .setContentTitle(titulo)
+                .setContentText(lineas.get(0))
+                .setStyle(estilo)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true);
+        if (alTocar != null) b.setContentIntent(alTocar);
+        try {
+            NotificationManagerCompat.from(app).notify(ID_NOTIFICACION, b.build());
+        } catch (SecurityException e) {
+            return false;
+        }
+        return true;
+    }
+}

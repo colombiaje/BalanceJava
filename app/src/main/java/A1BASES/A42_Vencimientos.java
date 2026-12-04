@@ -133,6 +133,23 @@ public final class A42_Vencimientos {
         return l;
     }
 
+    /**
+     * ⭐ (4-dic, Jorge) Líneas de la notificación de las 7:00 a.m. (A44_AvisosVencimientos): el día
+     * del aviso previo (con el paso previo, p. ej. trasladar del bolsillo) y el día del vencimiento.
+     */
+    static List<String> lineasAviso(SQLiteDatabase db, int hoy) {
+        List<String> l = new ArrayList<>();
+        for (V v : leer(db)) {
+            if (v.fecha == hoy) {
+                l.add("🟠 Hoy vence: " + v.nombre);
+            } else if (v.aviso > 0 && aEntero(aFecha(v.fecha).minusDays(v.aviso)) == hoy) {
+                l.add("⏰ " + v.nombre + " vence el " + fecha(v.fecha)
+                        + (v.nota == null || v.nota.isEmpty() ? "" : " · " + v.nota));
+            }
+        }
+        return l;
+    }
+
     /** 2 = vencido, 1 = dentro del aviso previo (o hoy), 0 = lejano. */
     static int estado(V v, int hoy) {
         if (v.fecha < hoy) return 2;
@@ -630,6 +647,13 @@ public final class A42_Vencimientos {
                 .setTitle("⏰ Vencimientos")
                 .setView(scroll)
                 .setNegativeButton("Cerrar", null)
+                // ⭐ (4-dic) muestra ya la notificación de las 7:00 a.m. (para probarla)
+                .setNeutralButton("🔔 Probar aviso", (dd, w) -> {
+                    if (!A44_AvisosVencimientos.notificar(ctx, true)) {
+                        Toast.makeText(ctx, "Sin permiso de notificaciones: actívalo en Ajustes › Apps › Balance.",
+                                Toast.LENGTH_LONG).show();
+                    }
+                })
                 .create();
         dialogo.setOnDismissListener(x -> refrescarIndicador(ctx));
 

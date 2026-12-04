@@ -58,6 +58,14 @@ public class C2_ActivityMenu extends AppCompatActivity {
         A1BASES.A9_2_BackupFile.prefijoEquipo = A1BASES.A32_Respaldos.equipo(getApplicationContext());
         super.onCreate(savedInstanceState);
         setContentView(R.layout.c2_1_activity_menu);
+        // ⭐ NUEVO (4-dic, Jorge): aviso de vencimientos a las 7:00 a.m. Desde Android 13 el
+        // teléfono pide una vez el permiso de notificaciones.
+        A1BASES.A44_AvisosVencimientos.programar(getApplicationContext());
+        if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(this,
+                android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            androidx.core.app.ActivityCompat.requestPermissions(this,
+                    new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 4401);
+        }
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
 

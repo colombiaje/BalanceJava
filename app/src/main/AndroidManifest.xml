@@ -23,6 +23,10 @@
         android:name="android.permission.READ_LOGS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- ⭐ NUEVO (4-dic, Jorge): aviso de vencimientos a las 7:00 a.m. (A44_AvisosVencimientos) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- ⭐ CAMBIO (10-nov, Jorge): allowBackup="false". Con "true", Android guardaba la base y
          las preferencias en la copia de Google y las devolvía solas al reinstalar (13T: aparecieron
          transacciones viejas sin importar nada). La app ya tiene sus propios respaldos CSV; una
@@ -85,6 +89,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/filepaths" />
         </provider>
+
+        <!-- ⭐ NUEVO (4-dic): alarma diaria de vencimientos; se reprograma al reiniciar y al actualizar -->
+        <receiver
+            android:name="A1BASES.A44_AvisosVencimientos"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 
