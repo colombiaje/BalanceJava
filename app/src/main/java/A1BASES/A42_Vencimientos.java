@@ -153,7 +153,14 @@ public final class A42_Vencimientos {
     /** ⭐ (4-dic, Jorge) Cambiar la hora del aviso diario o mostrarlo ya. */
     private static void configurarAviso(Context ctx) {
         String[] op = {"🕖 Cambiar la hora (ahora: " + A44_AvisosVencimientos.horaTexto(ctx) + ")", "🔔 Probar el aviso ahora"};
-        new AlertDialog.Builder(ctx).setTitle("🔔 Aviso diario de vencimientos")
+        A44_AvisosVencimientos.programar(ctx); // ⭐ (4-dic) asegura la alarma y refresca el diagnóstico
+        TextView diag = new TextView(ctx);
+        float d = ctx.getResources().getDisplayMetrics().density;
+        diag.setPadding((int) (20 * d), (int) (8 * d), (int) (20 * d), 0);
+        // (un mensaje oculta la lista de opciones: el diagnóstico va en el título)
+        diag.setText("🔔 Aviso diario de vencimientos\n\n" + A44_AvisosVencimientos.diagnostico(ctx));
+        diag.setTextSize(15);
+        new AlertDialog.Builder(ctx).setCustomTitle(diag)
                 .setItems(op, (dd, w) -> {
                     if (w == 0) {
                         int[] h = A44_AvisosVencimientos.hora(ctx);

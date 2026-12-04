@@ -26,6 +26,12 @@
     <!-- ⭐ NUEVO (4-dic, Jorge): aviso de vencimientos a las 7:00 a.m. (A44_AvisosVencimientos) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- ⭐ (4-dic, build 183) alarma exacta del aviso: USE_EXACT_ALARM se concede sola en Android 13+;
+         en Android 12 se usa SCHEDULE_EXACT_ALARM ("Alarmas y recordatorios") -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
 
     <!-- ⭐ CAMBIO (10-nov, Jorge): allowBackup="false". Con "true", Android guardaba la base y
          las preferencias en la copia de Google y las devolvía solas al reinstalar (13T: aparecieron

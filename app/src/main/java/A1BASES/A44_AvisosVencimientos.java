@@ -45,9 +45,24 @@ public class A44_AvisosVencimientos extends BroadcastReceiver {
 
     /** Guarda la hora del aviso y reprograma la alarma. */
     public static void guardarHora(Context ctx, int hora, int minuto) {
+        // ⭐ (4-dic) el primer aviso tras cambiar la hora sale aunque ese día no haya nada, para
+        // comprobar que la alarma programada sí llega
         ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putInt("hora", hora).putInt("minuto", minuto).apply();
+                .putInt("hora", hora).putInt("minuto", minuto).putBoolean("mostrar_vacio", true).apply();
         programar(ctx);
+    }
+
+    /** ⭐ (4-dic) Diagnóstico para el menú 🔔: próxima alarma, si es exacta y último disparo. */
+    public static String diagnostico(Context ctx) {
+        android.content.SharedPreferences p = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("d/M h:mm a", new java.util.Locale("es", "CO"));
+        long prog = p.getLong("programado", 0), ult = p.getLong("ultimo_disparo", 0);
+        boolean permiso = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx.getApplicationContext(),
+                Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        return "Próximo aviso: " + (prog == 0 ? "sin programar" : f.format(new java.util.Date(prog)))
+                + (p.getBoolean("exacta", false) ? " (exacta)" : " (no exacta)")
+                + "\nÚltima vez que llegó la alarma: " + (ult == 0 ? "nunca" : f.format(new java.util.Date(ult)))
+                + "\nPermiso de notificaciones: " + (permiso ? "sí" : "NO");
     }
 
     public static String horaTexto(Context ctx) {
@@ -58,9 +73,14 @@ public class A44_AvisosVencimientos extends BroadcastReceiver {
     @Override
     public void onReceive(Context ctx, Intent intent) {
         String a = intent == null ? null : intent.getAction();
+        android.content.SharedPreferences p = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (ACCION.equals(a)) {
+            // ⭐ (4-dic) diagnóstico: cuándo llegó la alarma de verdad
+            p.edit().putLong("ultimo_disparo", System.currentTimeMillis()).apply();
             try {
-                notificar(ctx, false);
+                boolean vacio = p.getBoolean("mostrar_vacio", false);
+                notificar(ctx, vacio);
+                if (vacio) p.edit().putBoolean("mostrar_vacio", false).apply();
             } catch (Exception ignorada) {
                 // nunca debe tumbar la app; mañana vuelve a intentar
             }
@@ -84,7 +104,17 @@ public class A44_AvisosVencimientos extends BroadcastReceiver {
             Intent i = new Intent(app, A44_AvisosVencimientos.class).setAction(ACCION);
             PendingIntent pi = PendingIntent.getBroadcast(app, 0, i,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.getTimeInMillis(), pi);
+            // ⭐ (4-dic, build 183) Alarma EXACTA cuando el sistema la permite (USE_EXACT_ALARM en
+            // Android 13+; en 12 depende de "Alarmas y recordatorios"). La no exacta del build 182
+            // podía llegar muy tarde o no llegar con el equipo en reposo.
+            boolean exacta = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+            if (exacta) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.getTimeInMillis(), pi);
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.getTimeInMillis(), pi);
+            }
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putLong("programado", c.getTimeInMillis()).putBoolean("exacta", exacta).apply();
         } catch (Exception ignorada) {
             // sin alarma no se rompe nada: el indicador ⏰ de F1 sigue funcionando
         }
