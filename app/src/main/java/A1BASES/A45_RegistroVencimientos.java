@@ -65,6 +65,14 @@ public class A45_RegistroVencimientos {
                         + " documento = ? WHERE vencimiento_id = ? AND paso = ? AND fecha_vencimiento = ?",
                         new Object[]{doc, vid, paso, fecha});
             }
+            // ⭐ (6-dic, Jorge) registrado el pago: el vencimiento pasa al siguiente período
+            if (("," + p.getString("pasos", "") + ",").contains(",PAGO,")) {
+                int sig = A42_Vencimientos.avanzarTrasRegistro(db, vid, fecha);
+                if (sig > 0) {
+                    Toast.makeText(ctx, "✅ Pago registrado (documento " + doc + "). Próximo vencimiento ≈ "
+                            + A42_Vencimientos.fecha(sig) + ": confírmalo con la factura.", Toast.LENGTH_LONG).show();
+                }
+            }
             p.edit().clear().apply();
             return false;
         }

@@ -954,6 +954,23 @@ public final class A42_Vencimientos {
                 .show();
     }
 
+    /**
+     * ⭐ (6-dic, Jorge, fase 3) Al quedar registrado el pago del período, el vencimiento pasa solo
+     * al siguiente (igual que "✔ Cumplido": fecha estimada ≈, se corrige con la factura). Solo si
+     * sigue en ese período (si ya se pasó a mano, no se toca). Devuelve la nueva fecha o 0.
+     */
+    static int avanzarTrasRegistro(SQLiteDatabase db, long vid, int fechaPeriodo) {
+        for (V v : leer(db)) {
+            if (v.id != vid) continue;
+            if (v.esUnico() || v.fecha != fechaPeriodo) return 0;
+            int sig = estimarSiguiente(db, v.id, v.fecha, v.periodo);
+            db.execSQL("UPDATE " + T + " SET fecha_proxima = ?, ultimo_cumplido = ?, fecha_confirmada = 0 WHERE vencimiento_id = ?",
+                    new Object[]{sig, hoy(), v.id});
+            return sig;
+        }
+        return 0;
+    }
+
     private static void cumplir(Context ctx, V v) {
         SQLiteDatabase db = abrir(ctx);
         if (!v.esUnico()) {
