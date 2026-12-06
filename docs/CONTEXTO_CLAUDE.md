@@ -89,7 +89,17 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
   - Cuando Jorge confirma, se cambia "por probar" por "probado OK".
 - Entrada más reciente hoy: "7b50a50, build 179, probado OK (4-dic, Jorge: "resultado exitoso"):".
 
-## 5. Proyecto siguiente: vencimientos → registro contable en tiempo real (aprobado 3-dic)
+## 5. Proyecto vencimientos → registro contable en tiempo real (aprobado 3-dic) — ✅ TERMINADO (6-dic, builds 180-188, BD v43)
+
+**Estado final (probado por Jorge en Pad5):**
+- Cada vencimiento: 🏦 cuenta de pago (pasivos arrancan con Banco Popular), 👛 bolsillo (vacío = interno del banco: el traslado es solo recordatorio; con cuenta = el traslado lleva registro) y ➕ segunda cuenta (energía + aseo).
+- Aviso del teléfono a la hora que elija el usuario (7:00 a.m. por defecto), alarma exacta (A44_AvisosVencimientos), diagnóstico en ⏰ › 🔔. En Xiaomi: Inicio automático, batería sin restricciones.
+- "✔ Ya trasladé" / "✔ Ya pagué" (tabla vencimientos_pasos: HECHO / PENDIENTE / REGISTRADO + documento).
+- 📝 una fila por vencimiento y período, aparece tras "Ya pagué"; traslado y pago van en UN documento (el traslado espera al pago). Tocarla pide valores y arma el borrador en F1 › Nuevo (A45_RegistroVencimientos, camino de A17; con F1 a la vista usa irAAreaYRestaurarDesdeVisor). Signos: + débito, − crédito. Descripción "(venció d/m/aaaa)": identifica el borrador, no cambiarla en F1.
+- Al guardar en F1 (se detecta en forma perezosa: lista, vencimiento, indicador) el 📝 queda ✅ con su documento y el vencimiento pasa solo al siguiente período (≈). Botón "✅ Registros por período".
+- Ideas no hechas: agregar al documento del día ya existente (opción b, área Edición).
+
+### Diseño original (histórico)
 
 **Problema (Jorge):** al vencer algo, el usuario hace fuera de la app lo que debe (trasladar del bolsillo, pagar por PSE…), pero olvida hacer los registros contables y solo lo nota al conciliar. Lo extemporáneo no conviene: la contabilidad debe reflejar en tiempo real la trazabilidad de lo que ocurre.
 
