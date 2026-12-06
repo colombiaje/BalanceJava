@@ -226,7 +226,7 @@ public class A45_RegistroVencimientos {
         for (Object[] c : A1_1_AyudanteBD.cuentasParaAjuste(db)) cuentas.put((Long) c[0], c);
         // La descripción identifica el borrador para cerrar el 📝 al guardar: no cambiarla en F1.
         String desc = (conTraslado && conPago ? "Traslado y pago " : conTraslado ? "Traslado del bolsillo para "
-                : "Pago ") + v.nombre + " (vence " + A42_Vencimientos.fecha(fechaVenc) + ")";
+                : "Pago ") + v.nombre + " (venció " + A42_Vencimientos.fecha(fechaVenc) + ")"; // (6-dic, Jorge) en pasado
         int n = 0;
         if (conTraslado) {
             items.add(item(documento, ++n, v.pagoId, vt, desc, ahora, hoy, cuentas));

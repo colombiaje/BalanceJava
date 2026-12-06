@@ -176,16 +176,26 @@ public final class A42_Vencimientos {
                 + " AND estado <> 'REGISTRADO'", new Object[]{vid, paso, fechaVenc});
     }
 
-    /** 📝 Pendientes por registrar: {vid, paso, fecha, "Energía · pago 30/12"}. */
+    /**
+     * 📝 Pendientes por registrar, UNA fila por vencimiento y período: {vid, paso, fecha, texto}.
+     * ⭐ (6-dic, Jorge) Traslado y pago van juntos: la fila aparece después de "✔ Ya pagué"
+     * ("tc nu · traslado y pago 2/12/2026"); un traslado que todavía espera al pago no se lista.
+     * (Si el pago ya quedó registrado aparte, el traslado pendiente sí se lista solo.)
+     */
     static List<Object[]> porRegistrar(SQLiteDatabase db) {
         List<Object[]> l = new ArrayList<>();
-        try (Cursor c = db.rawQuery("SELECT v.nombre, p.paso, p.fecha_vencimiento, p.vencimiento_id FROM " + TP + " p"
-                + " JOIN " + T + " v ON v.vencimiento_id = p.vencimiento_id"
-                + " WHERE p.estado = 'PENDIENTE' ORDER BY p.fecha_vencimiento, v.nombre", null)) {
+        try (Cursor c = db.rawQuery("SELECT v.nombre, p.fecha_vencimiento, p.vencimiento_id,"
+                + " MAX(CASE WHEN p.paso = 'TRASLADO' THEN p.estado END) AS t,"
+                + " MAX(CASE WHEN p.paso = 'PAGO' THEN p.estado END) AS pg"
+                + " FROM " + TP + " p JOIN " + T + " v ON v.vencimiento_id = p.vencimiento_id"
+                + " GROUP BY p.vencimiento_id, p.fecha_vencimiento"
+                + " HAVING pg = 'PENDIENTE' OR (t = 'PENDIENTE' AND pg IS NOT NULL)"
+                + " ORDER BY p.fecha_vencimiento, v.nombre", null)) {
             while (c.moveToNext()) {
-                l.add(new Object[]{c.getLong(3), c.getString(1), c.getInt(2),
-                        c.getString(0) + " · " + ("PAGO".equals(c.getString(1)) ? "pago " : "traslado ")
-                                + fecha(c.getInt(2))});
+                boolean t = "PENDIENTE".equals(c.getString(3)), pg = "PENDIENTE".equals(c.getString(4));
+                l.add(new Object[]{c.getLong(2), pg ? "PAGO" : "TRASLADO", c.getInt(1),
+                        c.getString(0) + " · " + (t && pg ? "traslado y pago " : pg ? "pago " : "traslado ")
+                                + fecha(c.getInt(1))});
             }
         }
         return l;
