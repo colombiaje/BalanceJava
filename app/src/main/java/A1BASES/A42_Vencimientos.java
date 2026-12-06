@@ -53,7 +53,7 @@ public final class A42_Vencimientos {
     private static final String TAG_INDICADOR = "A42_indicador_vencimientos";
     private static A1_1_AyudanteBD ayudante;
 
-    private static synchronized SQLiteDatabase abrir(Context ctx) {
+    static synchronized SQLiteDatabase abrir(Context ctx) { // (6-dic) también A45
         if (ayudante == null) {
             ayudante = new A1_1_AyudanteBD(ctx.getApplicationContext(), A1_1_AyudanteBD.balanceSqlite_String_PSF,
                     null, A1_1_AyudanteBD.version1BalanceSqlite_int_PSF);
@@ -82,7 +82,7 @@ public final class A42_Vencimientos {
         boolean esUnico() { return "UNICO".equals(tipo); }
     }
 
-    private static List<V> leer(SQLiteDatabase db) {
+    static List<V> leer(SQLiteDatabase db) { // (6-dic) también A45
         List<V> l = new ArrayList<>();
         // ⭐ (30-nov, Jorge) Agrupado por clase (Pasivo primero, luego Activo, luego el resto) y tipo
         // de cuenta; dentro de cada grupo, por fecha.
@@ -176,15 +176,16 @@ public final class A42_Vencimientos {
                 + " AND estado <> 'REGISTRADO'", new Object[]{vid, paso, fechaVenc});
     }
 
-    /** 📝 Pendientes por registrar: "Energía · pago 30/12", ... */
-    static List<String> porRegistrar(SQLiteDatabase db) {
-        List<String> l = new ArrayList<>();
-        try (Cursor c = db.rawQuery("SELECT v.nombre, p.paso, p.fecha_vencimiento FROM " + TP + " p"
+    /** 📝 Pendientes por registrar: {vid, paso, fecha, "Energía · pago 30/12"}. */
+    static List<Object[]> porRegistrar(SQLiteDatabase db) {
+        List<Object[]> l = new ArrayList<>();
+        try (Cursor c = db.rawQuery("SELECT v.nombre, p.paso, p.fecha_vencimiento, p.vencimiento_id FROM " + TP + " p"
                 + " JOIN " + T + " v ON v.vencimiento_id = p.vencimiento_id"
                 + " WHERE p.estado = 'PENDIENTE' ORDER BY p.fecha_vencimiento, v.nombre", null)) {
             while (c.moveToNext()) {
-                l.add(c.getString(0) + " · " + ("PAGO".equals(c.getString(1)) ? "pago " : "traslado ")
-                        + fecha(c.getInt(2)));
+                l.add(new Object[]{c.getLong(3), c.getString(1), c.getInt(2),
+                        c.getString(0) + " · " + ("PAGO".equals(c.getString(1)) ? "pago " : "traslado ")
+                                + fecha(c.getInt(2))});
             }
         }
         return l;
@@ -754,14 +755,27 @@ public final class A42_Vencimientos {
                 + "\nToca uno para abrirlo.");
         caja.addView(resumen);
         // ⭐ (4-dic, BD v42) 📝 pasos marcados que aún falta registrar en la contabilidad
-        List<String> pend = porRegistrar(db);
+        List<Object[]> pend = porRegistrar(db);
         if (!pend.isEmpty()) {
             TextView pr = new TextView(ctx);
-            pr.setText("📝 Por registrar (" + pend.size() + "):\n   " + android.text.TextUtils.join("\n   ", pend));
+            pr.setText("📝 Por registrar (" + pend.size() + "): toca uno para armarlo en F1");
             pr.setTextColor(Color.parseColor("#0D47A1"));
             pr.setTypeface(Typeface.DEFAULT_BOLD);
-            pr.setPadding(0, 0, 0, (int) (6 * d));
             caja.addView(pr);
+            // ⭐ (6-dic, fase 2) cada pendiente abre el registro: valores → borrador en F1 › Nuevo
+            for (Object[] p : pend) {
+                TextView f = opcion(ctx, "📝 " + p[3]);
+                GradientDrawable gp = new GradientDrawable();
+                gp.setCornerRadius(10 * d);
+                gp.setColor(Color.parseColor("#BBDEFB"));
+                gp.setStroke((int) d, Color.parseColor("#1565C0"));
+                f.setBackground(gp);
+                f.setOnClickListener(x -> {
+                    dialogo.dismiss();
+                    A45_RegistroVencimientos.registrar(ctx, (Long) p[0], (String) p[1], (Integer) p[2]);
+                });
+                caja.addView(f);
+            }
         }
         // ⭐ (4-dic, Jorge) filtro arriba: buscar un vencimiento sin recorrer la lista
         if (!lista.isEmpty()) caja.addView(A43_FiltroLista.crear(ctx, caja, "Filtrar vencimientos"));
@@ -1324,6 +1338,22 @@ public final class A42_Vencimientos {
                         pintarPasos[0].run();
                     } else if ("REGISTRADO".equals(est)) {
                         Toast.makeText(ctx, "Ya está registrado en la contabilidad.", Toast.LENGTH_SHORT).show();
+                    } else if ("PENDIENTE".equals(est)) {
+                        // ⭐ (6-dic, fase 2) registrar ahora o deshacer
+                        new AlertDialog.Builder(ctx)
+                                .setTitle("📝 " + textoPaso(paso, null).substring(2) + " · " + fecha(v.fecha))
+                                .setItems(new String[]{"📝 Registrar ahora (armar en F1 › Nuevo)", "↩ Deshacer la marca"},
+                                        (dd, w) -> {
+                                            if (w == 0) {
+                                                if (dlg[0] != null) dlg[0].dismiss(); // no queda encima de F1
+                                                A45_RegistroVencimientos.registrar(ctx, v.id, paso, v.fecha);
+                                            } else {
+                                                deshacerPaso(abrir(ctx), v.id, paso, v.fecha);
+                                                pintarPasos[0].run();
+                                            }
+                                        })
+                                .setNegativeButton("Cancelar", null)
+                                .show();
                     } else {
                         new AlertDialog.Builder(ctx)
                                 .setTitle("¿Deshacer \"" + textoPaso(paso, null).substring(2) + "\"?")
@@ -1754,7 +1784,7 @@ public final class A42_Vencimientos {
         return d.getYear() * 10000 + d.getMonthValue() * 100 + d.getDayOfMonth();
     }
 
-    private static String fecha(int f) {
+    static String fecha(int f) { // (6-dic) también A45
         return (f % 100) + "/" + ((f / 100) % 100) + "/" + (f / 10000);
     }
 
