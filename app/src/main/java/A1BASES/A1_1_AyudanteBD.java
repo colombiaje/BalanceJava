@@ -197,7 +197,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // ⭐ CAMBIO: versión 14 → 15 para disparar onUpgrade en dispositivos existentes — agrega
     // transacciones_inventario.costo_total (ver comentario de clase arriba y la migración
     // "if (oldVersion < 15)" en onUpgrade()).
-    public static final int version1BalanceSqlite_int_PSF = 42; // v42 vencimientos: pasos trasladé/pagué y pendientes por registrar (4-dic); v41 vencimientos: cuenta de pago, bolsillo y segunda cuenta (4-dic); v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
+    public static final int version1BalanceSqlite_int_PSF = 43; // v43 pasos: documento con que se registró (6-dic); v42 vencimientos: pasos trasladé/pagué y pendientes por registrar (4-dic); v41 vencimientos: cuenta de pago, bolsillo y segunda cuenta (4-dic); v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
 
     // ─────────────────────────────────────────────
     //  CONSTANTES DE LOS CATÁLOGOS DE GRUPO1/GRUPO2  ⭐ NUEVO v4
@@ -2489,6 +2489,10 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                 + "marcado INTEGER NOT NULL, "             // AAAAMMDD: cuándo se marcó
                 + "estado TEXT NOT NULL, "                 // HECHO | PENDIENTE | REGISTRADO
                 + "PRIMARY KEY (vencimiento_id, paso, fecha_vencimiento))");
+        // ⭐ (6-dic, BD v43, fase 3) número del documento con que quedó registrado el paso
+        if (!columnaEn(db, TABLE_VENCIMIENTOS_PASOS, "documento")) {
+            db.execSQL("ALTER TABLE " + TABLE_VENCIMIENTOS_PASOS + " ADD COLUMN documento TEXT");
+        }
     }
 
     public static final String TABLE_VENCIMIENTOS_FACTURAS = "vencimientos_facturas";
@@ -4111,7 +4115,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         }
 
         // ⭐ NUEVO (30-nov, Jorge): versión 36 — vencimientos (aditivo: una tabla vacía).
-        if (oldVersion < 42) { // v36 tabla; v37 periodicidad y holgura; v38 facturas; v39 fechas opcionales; v41 cuentas de pago; v42 pasos
+        if (oldVersion < 43) { // v36 tabla; v37 periodicidad y holgura; v38 facturas; v39 fechas opcionales; v41 cuentas de pago; v42 pasos
             asegurarVencimientos(db);
         }
 

@@ -191,6 +191,58 @@ public final class A42_Vencimientos {
         return l;
     }
 
+    /**
+     * ⭐ (6-dic, Jorge, fase 3) Verificar pagos anteriores: por período, traslado y pago con su
+     * estado y el documento con que se registraron. Con F1 a la vista, tocar uno abre ese documento.
+     */
+    private static void registrosPorPeriodo(Context ctx, V v, AlertDialog formulario) {
+        A45_RegistroVencimientos.sincronizar(ctx);
+        List<String> lineas = new ArrayList<>();
+        List<String> docs = new ArrayList<>();
+        try (Cursor c = abrir(ctx).rawQuery("SELECT fecha_vencimiento,"
+                + " MAX(CASE WHEN paso = 'TRASLADO' THEN estado END), MAX(CASE WHEN paso = 'TRASLADO' THEN documento END),"
+                + " MAX(CASE WHEN paso = 'PAGO' THEN estado END), MAX(CASE WHEN paso = 'PAGO' THEN documento END)"
+                + " FROM " + TP + " WHERE vencimiento_id = ? GROUP BY fecha_vencimiento ORDER BY fecha_vencimiento DESC",
+                new String[]{String.valueOf(v.id)})) {
+            while (c.moveToNext()) {
+                String dT = c.getString(2), dP = c.getString(4);
+                lineas.add("📅 " + fecha(c.getInt(0)) + "\n   Traslado: " + estadoCorto(c.getString(1), dT)
+                        + "\n   Pago: " + estadoCorto(c.getString(3), dP));
+                docs.add(dP != null ? dP : dT);
+            }
+        }
+        AlertDialog.Builder b = new AlertDialog.Builder(ctx).setTitle("✅ Registros · " + v.nombre)
+                .setNegativeButton("Cerrar", null);
+        if (lineas.isEmpty()) {
+            b.setMessage("Aún no hay pasos marcados en ningún período.");
+        } else {
+            b.setItems(lineas.toArray(new String[0]), (dd, w) -> {
+                String doc = docs.get(w);
+                if (doc == null) return;
+                B_FRAGMENTS.F1_CrudDocumento f1 = A45_RegistroVencimientos.f1Visible(ctx);
+                if (f1 == null) {
+                    Toast.makeText(ctx, "Documento " + doc + ": ábrelo desde F1 (lista 📅).", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (formulario != null) formulario.dismiss();
+                f1.abrirDocumentoEnEdicion(doc);
+            });
+        }
+        b.show();
+    }
+
+    private static String estadoCorto(String estado, String doc) {
+        if (estado == null) return "— sin marcar";
+        switch (estado) {
+            case "HECHO":
+                return "✅ hecho (bolsillo interno, sin registro)";
+            case "PENDIENTE":
+                return "📝 falta registrar";
+            default:
+                return "✅ registrado" + (doc == null ? "" : " · documento " + doc);
+        }
+    }
+
     private static String textoPaso(String paso, String estado) {
         boolean pago = "PAGO".equals(paso);
         if (estado == null) return pago ? "✔ Ya pagué" : "✔ Ya trasladé";
@@ -755,6 +807,7 @@ public final class A42_Vencimientos {
                 + "\nToca uno para abrirlo.");
         caja.addView(resumen);
         // ⭐ (4-dic, BD v42) 📝 pasos marcados que aún falta registrar en la contabilidad
+        A45_RegistroVencimientos.sincronizar(ctx); // ⭐ (fase 3) cierra los 📝 ya guardados en F1
         List<Object[]> pend = porRegistrar(db);
         if (!pend.isEmpty()) {
             TextView pr = new TextView(ctx);
@@ -764,7 +817,8 @@ public final class A42_Vencimientos {
             caja.addView(pr);
             // ⭐ (6-dic, fase 2) cada pendiente abre el registro: valores → borrador en F1 › Nuevo
             for (Object[] p : pend) {
-                TextView f = opcion(ctx, "📝 " + p[3]);
+                boolean enB = A45_RegistroVencimientos.enBorrador(ctx, (Long) p[0], (String) p[1], (Integer) p[2]);
+                TextView f = opcion(ctx, "📝 " + p[3] + (enB ? "  ·  en borrador de F1 › Nuevo" : ""));
                 GradientDrawable gp = new GradientDrawable();
                 gp.setCornerRadius(10 * d);
                 gp.setColor(Color.parseColor("#BBDEFB"));
@@ -1073,6 +1127,8 @@ public final class A42_Vencimientos {
             pasosFila.addView(b);
         }
         caja.addView(pasosFila);
+        Button registrosBt = boton(ctx, "✅ Registros por período"); // ⭐ (6-dic, fase 3)
+        caja.addView(registrosBt);
 
         TextView avisoTx = new TextView(ctx);
         avisoTx.setText("Días de aviso previo:");
@@ -1316,12 +1372,21 @@ public final class A42_Vencimientos {
         // ⭐ (4-dic, BD v42) ✔ Ya trasladé / ✔ Ya pagué del período que se está mostrando
         if (nuevo || v.esUnico()) {
             pasosFila.setVisibility(View.GONE);
+            registrosBt.setVisibility(View.GONE);
         } else {
+            registrosBt.setOnClickListener(x -> registrosPorPeriodo(ctx, v, dlg[0]));
             final Runnable[] pintarPasos = new Runnable[1];
             pintarPasos[0] = () -> {
+                A45_RegistroVencimientos.sincronizar(ctx); // ⭐ (fase 3)
                 SQLiteDatabase db = abrir(ctx);
-                trasladoBt.setText(textoPaso("TRASLADO", estadoPaso(db, v.id, "TRASLADO", v.fecha)));
-                pagadoBt.setText(textoPaso("PAGO", estadoPaso(db, v.id, "PAGO", v.fecha)));
+                for (String ps : new String[]{"TRASLADO", "PAGO"}) {
+                    String est = estadoPaso(db, v.id, ps, v.fecha);
+                    String tx = textoPaso(ps, est);
+                    if ("PENDIENTE".equals(est) && A45_RegistroVencimientos.enBorrador(ctx, v.id, ps, v.fecha)) {
+                        tx = tx.replace("por registrar", "en borrador F1");
+                    }
+                    ("PAGO".equals(ps) ? pagadoBt : trasladoBt).setText(tx);
+                }
             };
             pintarPasos[0].run();
             for (String paso : new String[]{"TRASLADO", "PAGO"}) {
@@ -1345,7 +1410,10 @@ public final class A42_Vencimientos {
                                 .setItems(new String[]{"📝 Registrar ahora (armar en F1 › Nuevo)", "↩ Deshacer la marca"},
                                         (dd, w) -> {
                                             if (w == 0) {
-                                                if (dlg[0] != null) dlg[0].dismiss(); // no queda encima de F1
+                                                // el formulario se cierra solo si se va a armar (no queda encima de F1)
+                                                boolean esperaPago = "TRASLADO".equals(paso)
+                                                        && estadoPaso(abrir(ctx), v.id, "PAGO", v.fecha) == null;
+                                                if (!esperaPago && dlg[0] != null) dlg[0].dismiss();
                                                 A45_RegistroVencimientos.registrar(ctx, v.id, paso, v.fecha);
                                             } else {
                                                 deshacerPaso(abrir(ctx), v.id, paso, v.fecha);
@@ -1710,6 +1778,7 @@ public final class A42_Vencimientos {
         StringBuilder hoyTx = new StringBuilder(), mananaTx = new StringBuilder();
         int porRegistrar; // ⭐ (4-dic, BD v42) 📝
         try {
+            A45_RegistroVencimientos.sincronizar(act); // ⭐ (fase 3)
             porRegistrar = porRegistrar(abrir(act)).size();
             for (V v : leer(abrir(act))) {
                 int est = estado(v, hoy);

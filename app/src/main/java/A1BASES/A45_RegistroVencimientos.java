@@ -26,12 +26,65 @@ import java.util.Map;
  *  - Traslado: cuenta de pago +, bolsillo −.
  *  - Pago:     cuenta del vencimiento + (valor 1), segunda cuenta + (valor 2), cuenta de pago − (suma).
  *
- * El pendiente sigue 📝 hasta la fase 3 (cerrarlo al guardar); se recuerda cuál quedó en el
- * borrador en las preferencias "vencimientos_borrador".
+ * Fase 3 (6-dic, Jorge): traslado y pago del mismo período van en UN documento (el traslado
+ * espera al pago, decisión a); al guardar, el 📝 queda ✅ REGISTRADO con el número del documento
+ * (sincronizar); si ya está en el borrador sin guardar, no se arma otra vez.
  */
 public class A45_RegistroVencimientos {
 
     static final String PREFS_BORRADOR = "vencimientos_borrador";
+
+    // ─────────────────────────────────────────────
+    //  ⭐ (6-dic, fase 3) Borrador en curso y cierre del 📝 al guardar
+    // ─────────────────────────────────────────────
+
+    /**
+     * Revisa el borrador armado (preferencias): si F1 ya lo guardó (sus líneas están en
+     * "transacciones" con la misma descripción) los pasos quedan REGISTRADO con el número del
+     * documento; si se descartó (ya no está en la caché de Nuevo) se olvida y el 📝 sigue
+     * pendiente. Se llama al abrir la lista, el indicador de F1, el vencimiento y al registrar.
+     * @return true si el borrador sigue sin guardar en F1 › Nuevo.
+     */
+    static boolean sincronizar(Context ctx) {
+        android.content.SharedPreferences p = ctx.getApplicationContext()
+                .getSharedPreferences(PREFS_BORRADOR, Context.MODE_PRIVATE);
+        String desc = p.getString("desc", null);
+        if (desc == null) return false;
+        SQLiteDatabase db = A42_Vencimientos.abrir(ctx);
+        String doc = null;
+        try (android.database.Cursor c = db.rawQuery("SELECT c1_Documento FROM transacciones"
+                + " WHERE c6_Descripcion = ? ORDER BY rowid DESC LIMIT 1", new String[]{desc})) {
+            if (c.moveToFirst()) doc = c.getString(0);
+        }
+        if (doc != null) {
+            long vid = p.getLong("vid", -1);
+            int fecha = p.getInt("fecha", 0);
+            for (String paso : p.getString("pasos", "").split(",")) {
+                if (paso.isEmpty()) continue;
+                db.execSQL("UPDATE " + A1_1_AyudanteBD.TABLE_VENCIMIENTOS_PASOS + " SET estado = 'REGISTRADO',"
+                        + " documento = ? WHERE vencimiento_id = ? AND paso = ? AND fecha_vencimiento = ?",
+                        new Object[]{doc, vid, paso, fecha});
+            }
+            p.edit().clear().apply();
+            return false;
+        }
+        boolean enCache;
+        try (android.database.Cursor c = db.rawQuery("SELECT COUNT(*) FROM cache_registros"
+                + " WHERE area_id = ? AND c6_Descripcion = ?",
+                new String[]{String.valueOf(A1_1_AyudanteBD.AREA_CREATE), desc})) {
+            enCache = c.moveToFirst() && c.getInt(0) > 0;
+        }
+        if (!enCache) p.edit().clear().apply(); // descartado: el 📝 sigue pendiente
+        return enCache;
+    }
+
+    /** true si ese paso está en el borrador sin guardar de F1 › Nuevo. */
+    static boolean enBorrador(Context ctx, long vid, String paso, int fecha) {
+        android.content.SharedPreferences p = ctx.getApplicationContext()
+                .getSharedPreferences(PREFS_BORRADOR, Context.MODE_PRIVATE);
+        return p.getString("desc", null) != null && p.getLong("vid", -1) == vid && p.getInt("fecha", 0) == fecha
+                && ("," + p.getString("pasos", "") + ",").contains("," + paso + ",");
+    }
 
     /** Punto de entrada: vid, paso (TRASLADO | PAGO) y período (fecha del vencimiento). */
     static void registrar(Context ctx, long vid, String paso, int fechaVenc) {
@@ -43,12 +96,36 @@ public class A45_RegistroVencimientos {
             Toast.makeText(ctx, "No encontré el vencimiento.", Toast.LENGTH_LONG).show();
             return;
         }
-        boolean traslado = "TRASLADO".equals(paso);
+        // ⭐ (fase 3) no repetir: ya en el borrador sin guardar
+        if (sincronizar(ctx) && enBorrador(ctx, vid, paso, fechaVenc)) {
+            new AlertDialog.Builder(ctx).setTitle("Ya está en el borrador")
+                    .setMessage("Este registro ya está armado en F1 › Nuevo, sin guardar. Revísalo y toca Guardar.")
+                    .setPositiveButton("Ir a F1 › Nuevo", (d, w) -> irAF1Nuevo(ctx))
+                    .setNegativeButton("Cancelar", null).show();
+            return;
+        }
+        SQLiteDatabase db = A42_Vencimientos.abrir(ctx);
+        String estT = A42_Vencimientos.estadoPaso(db, vid, "TRASLADO", fechaVenc);
+        String estP = A42_Vencimientos.estadoPaso(db, vid, "PAGO", fechaVenc);
+        // ⭐ (6-dic, decisión a de Jorge) el traslado espera y se registra con el pago, en un documento
+        if ("TRASLADO".equals(paso) && estP == null) {
+            new AlertDialog.Builder(ctx).setTitle("Se registra junto con el pago")
+                    .setMessage("El traslado de " + v.nombre + " se registra en el mismo documento del pago. "
+                            + "Cuando pagues, marca ✔ Ya pagué y toca el 📝.")
+                    .setPositiveButton("Entendido", null).show();
+            return;
+        }
+        boolean conTraslado = "PENDIENTE".equals(estT);
+        boolean conPago = "PENDIENTE".equals(estP);
+        if (!conTraslado && !conPago) {
+            Toast.makeText(ctx, "No hay nada pendiente de registrar.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         // Cuentas necesarias
         String falta = null;
         if (v.pagoId == null) falta = "🏦 Se paga desde";
-        else if (traslado && v.bolsilloId == null) falta = "👛 Bolsillo";
-        else if (!traslado && v.cuentaId == null) falta = "Cuenta";
+        else if (conTraslado && v.bolsilloId == null) falta = "👛 Bolsillo";
+        else if (conPago && v.cuentaId == null) falta = "Cuenta";
         if (falta != null) {
             new AlertDialog.Builder(ctx).setTitle("Falta una cuenta")
                     .setMessage("Para registrar, asigna \"" + falta + "\" en el vencimiento " + v.nombre + ".")
@@ -67,50 +144,58 @@ public class A45_RegistroVencimientos {
                     .setNegativeButton("Cancelar", null).show();
             return;
         }
-        pedirValores(ctx, v, traslado, fechaVenc);
+        pedirValores(ctx, v, conTraslado, conPago, fechaVenc);
     }
 
-    private static void pedirValores(Context ctx, A42_Vencimientos.V v, boolean traslado, int fechaVenc) {
+    private static void pedirValores(Context ctx, A42_Vencimientos.V v, boolean conTraslado, boolean conPago,
+                                     int fechaVenc) {
         float d = ctx.getResources().getDisplayMetrics().density;
         LinearLayout caja = new LinearLayout(ctx);
         caja.setOrientation(LinearLayout.VERTICAL);
         caja.setPadding((int) (20 * d), (int) (8 * d), (int) (20 * d), 0);
-        boolean dos = !traslado && v.cuenta2Id != null;
-        TextView t1 = new TextView(ctx);
-        t1.setText(traslado ? "Valor trasladado de " + v.bolsillo + " a " + v.pago + ":"
-                : "Valor de " + v.cuenta + ":");
-        caja.addView(t1);
-        EditText e1 = campoValor(ctx);
-        caja.addView(e1);
-        EditText e2 = campoValor(ctx);
+        boolean dos = conPago && v.cuenta2Id != null;
+        EditText eT = campoValor(ctx), e1 = campoValor(ctx), e2 = campoValor(ctx);
+        if (conTraslado) {
+            caja.addView(etiqueta(ctx, "Valor trasladado de " + v.bolsillo + " a " + v.pago + ":", 0));
+            caja.addView(eT);
+        }
+        if (conPago) {
+            caja.addView(etiqueta(ctx, "Valor pagado de " + v.cuenta + ":", conTraslado ? (int) (8 * d) : 0));
+            caja.addView(e1);
+        }
         if (dos) {
-            TextView t2 = new TextView(ctx);
-            t2.setText("Valor de " + v.cuenta2 + ":");
-            t2.setPadding(0, (int) (8 * d), 0, 0);
-            caja.addView(t2);
+            caja.addView(etiqueta(ctx, "Valor pagado de " + v.cuenta2 + ":", (int) (8 * d)));
             caja.addView(e2);
         }
+        String titulo = conTraslado && conPago ? "📝 Traslado y pago · " : conTraslado ? "📝 Traslado · " : "📝 Pago · ";
         AlertDialog dlg = new AlertDialog.Builder(ctx)
-                .setTitle((traslado ? "📝 Traslado · " : "📝 Pago · ") + v.nombre)
+                .setTitle(titulo + v.nombre)
                 .setView(caja)
                 .setPositiveButton("Armar en F1", null)
                 .setNegativeButton("Cancelar", null)
                 .create();
         dlg.setOnShowListener(x -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b -> {
-            long v1 = valor(e1), v2 = dos ? valor(e2) : 0;
-            if (v1 <= 0 || (dos && v2 < 0)) {
-                Toast.makeText(ctx, "Escribe un valor mayor que cero.", Toast.LENGTH_SHORT).show();
+            long vt = conTraslado ? valor(eT) : 0, v1 = conPago ? valor(e1) : 0, v2 = dos ? valor(e2) : 0;
+            if ((conTraslado && vt <= 0) || (conPago && v1 <= 0) || v2 < 0) {
+                Toast.makeText(ctx, "Escribe valores mayores que cero.", Toast.LENGTH_SHORT).show();
                 return;
             }
-            if (v1 + v2 > Integer.MAX_VALUE) {
+            if (vt > Integer.MAX_VALUE || v1 + v2 > Integer.MAX_VALUE) {
                 Toast.makeText(ctx, "Valor demasiado grande.", Toast.LENGTH_SHORT).show();
                 return;
             }
             dlg.dismiss();
-            if (armarBorrador(ctx, v, traslado, fechaVenc, v1, v2)) irAF1Nuevo(ctx);
+            if (armarBorrador(ctx, v, conTraslado, conPago, fechaVenc, vt, v1, v2)) irAF1Nuevo(ctx);
         }));
         dlg.show();
-        e1.requestFocus();
+        (conTraslado ? eT : e1).requestFocus();
+    }
+
+    private static TextView etiqueta(Context ctx, String t, int arriba) {
+        TextView tv = new TextView(ctx);
+        tv.setText(t);
+        tv.setPadding(0, arriba, 0, 0);
+        return tv;
     }
 
     private static EditText campoValor(Context ctx) {
@@ -128,9 +213,9 @@ public class A45_RegistroVencimientos {
         }
     }
 
-    /** Escribe las líneas en la caché de F1 › Nuevo. */
-    private static boolean armarBorrador(Context ctx, A42_Vencimientos.V v, boolean traslado, int fechaVenc,
-                                         long v1, long v2) {
+    /** Escribe las líneas en la caché de F1 › Nuevo (traslado y pago en un solo documento). */
+    private static boolean armarBorrador(Context ctx, A42_Vencimientos.V v, boolean conTraslado, boolean conPago,
+                                         int fechaVenc, long vt, long v1, long v2) {
         int hoy = A42_Vencimientos.hoy();
         ArrayList<A3_2_TipoTransaccionesGetsYSets> items = new ArrayList<>();
         SQLiteDatabase db = A42_Vencimientos.abrir(ctx);
@@ -139,14 +224,15 @@ public class A45_RegistroVencimientos {
                 .format(new java.util.Date());
         Map<Long, Object[]> cuentas = new HashMap<>();
         for (Object[] c : A1_1_AyudanteBD.cuentasParaAjuste(db)) cuentas.put((Long) c[0], c);
-        String venceTx = " (vence " + A42_Vencimientos.fecha(fechaVenc) + ")";
-        if (traslado) {
-            String desc = "Traslado del bolsillo para " + v.nombre + venceTx;
-            items.add(item(documento, 1, v.pagoId, v1, desc, ahora, hoy, cuentas));
-            items.add(item(documento, 2, v.bolsilloId, -v1, desc, ahora, hoy, cuentas));
-        } else {
-            String desc = "Pago " + v.nombre + venceTx;
-            int n = 0;
+        // La descripción identifica el borrador para cerrar el 📝 al guardar: no cambiarla en F1.
+        String desc = (conTraslado && conPago ? "Traslado y pago " : conTraslado ? "Traslado del bolsillo para "
+                : "Pago ") + v.nombre + " (vence " + A42_Vencimientos.fecha(fechaVenc) + ")";
+        int n = 0;
+        if (conTraslado) {
+            items.add(item(documento, ++n, v.pagoId, vt, desc, ahora, hoy, cuentas));
+            items.add(item(documento, ++n, v.bolsilloId, -vt, desc, ahora, hoy, cuentas));
+        }
+        if (conPago) {
             items.add(item(documento, ++n, v.cuentaId, v1, desc, ahora, hoy, cuentas));
             if (v.cuenta2Id != null && v2 > 0) items.add(item(documento, ++n, v.cuenta2Id, v2, desc, ahora, hoy, cuentas));
             items.add(item(documento, ++n, v.pagoId, -(v1 + v2), desc, ahora, hoy, cuentas));
@@ -160,10 +246,11 @@ public class A45_RegistroVencimientos {
             Toast.makeText(ctx, "No se pudo armar el borrador en F1.", Toast.LENGTH_LONG).show();
             return false;
         }
-        // para la fase 3: qué pendiente quedó en el borrador
+        // qué pasos quedaron en el borrador (para cerrarlos al guardar)
+        String pasos = (conTraslado ? "TRASLADO" : "") + (conTraslado && conPago ? "," : "") + (conPago ? "PAGO" : "");
         ctx.getApplicationContext().getSharedPreferences(PREFS_BORRADOR, Context.MODE_PRIVATE).edit()
-                .putLong("vid", v.id).putString("paso", traslado ? "TRASLADO" : "PAGO")
-                .putInt("fecha", fechaVenc).apply();
+                .putLong("vid", v.id).putString("pasos", pasos).putInt("fecha", fechaVenc)
+                .putString("desc", desc).apply();
         Toast.makeText(ctx, "📝 Borrador armado en F1 › Nuevo: revísalo y toca Guardar.", Toast.LENGTH_LONG).show();
         return true;
     }
@@ -206,7 +293,7 @@ public class A45_RegistroVencimientos {
         }
     }
 
-    private static B_FRAGMENTS.F1_CrudDocumento f1Visible(Context ctx) {
+    static B_FRAGMENTS.F1_CrudDocumento f1Visible(Context ctx) {
         if (!(ctx instanceof androidx.fragment.app.FragmentActivity)) return null;
         androidx.fragment.app.Fragment host = ((androidx.fragment.app.FragmentActivity) ctx).getSupportFragmentManager()
                 .findFragmentById(com.jj.appbalancev31.R.id.contenedor_fragments_f0_Xf);
