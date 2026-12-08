@@ -1440,12 +1440,23 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // valor a declarar es lo del año (movimientos entre ?2 y ?3), no el saldo acumulado desde el
     // inicio; en las demás (Activo, Pasivo…) sigue siendo el saldo al fin del año (?1). Mismos
     // tres parámetros y en el mismo orden que antes (fin, inicio, fin).
+    // ⭐ (8-dic, Jorge, pendiente 8) Causa raíz: las líneas con Fecha inicial 0 (c8 vacía, causa
+    // vieja) entraban SIEMPRE en el saldo de las cuentas de balance del año (COALESCE(c8, 0) <= fin),
+    // aunque fueran de un año posterior, y nunca en ingresos/gastos. Ahora se usa la misma fecha
+    // efectiva del cierre por período (A37, build 101): la Fecha inicial si es válida; si no, la
+    // fecha de la Fecha y hora (c7). Solo si ninguna es válida queda 0 (antes de todo).
+    private static final String FECHA_C7_RENTA =
+            "CAST(REPLACE(REPLACE(SUBSTR(t.c7_FechaYHora, 1, 10), '.', ''), '-', '') AS INTEGER)";
+    private static final String FECHA_EFECTIVA_RENTA =
+            "(CASE WHEN IFNULL(t.c8_FechaInicial, 0) BETWEEN 19000101 AND 21001231 THEN t.c8_FechaInicial"
+                    + " WHEN IFNULL(" + FECHA_C7_RENTA + ", 0) BETWEEN 19000101 AND 21001231 THEN " + FECHA_C7_RENTA
+                    + " ELSE 0 END)";
     private static final String SQL_SALDOS_RENTA_POR_CUENTA =
             "SELECT cu.cuenta_id, cu.Cuenta, cu.tipo_cuenta_id, tc.naturaleza_normal, cu.renglon_renta_id, " +
                     "COALESCE(SUM(CASE WHEN rr.naturaleza IN ('Ingreso', 'Gasto') " +
-                    "THEN (CASE WHEN t.c8_FechaInicial BETWEEN ?2 AND ?3 THEN t.c5_Valor END) " +
-                    "ELSE (CASE WHEN COALESCE(t.c8_FechaInicial, 0) <= ?1 THEN t.c5_Valor END) END), 0), " +
-                    "COALESCE(SUM(CASE WHEN t.c8_FechaInicial BETWEEN ?2 AND ?3 " +
+                    "THEN (CASE WHEN " + FECHA_EFECTIVA_RENTA + " BETWEEN ?2 AND ?3 THEN t.c5_Valor END) " +
+                    "ELSE (CASE WHEN " + FECHA_EFECTIVA_RENTA + " <= ?1 THEN t.c5_Valor END) END), 0), " +
+                    "COALESCE(SUM(CASE WHEN " + FECHA_EFECTIVA_RENTA + " BETWEEN ?2 AND ?3 " +
                     "AND CAST(t.c1_Documento AS INTEGER) <> 0 THEN 1 END), 0) " +
                     "FROM cuentas cu " +
                     "LEFT JOIN " + TABLE_TIPO_CUENTA + " tc ON tc.tipo_cuenta_id = cu.tipo_cuenta_id " +
