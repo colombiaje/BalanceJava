@@ -1828,9 +1828,15 @@ public final class A42_Vencimientos {
         if (proximos > 0) lineas.add(proximos + " por atender");
         boolean soloPend = lineas.isEmpty();
         if (porRegistrar > 0) lineas.add("📝 " + porRegistrar + " por registrar");
-        b.setText((soloPend ? "" : "⏰ ") + android.text.TextUtils.join("\n    ", lineas));
-        b.setMaxWidth((int) (act.getResources().getDisplayMetrics().widthPixels * 0.32));
-        b.setTextSize(13);
+        // ⭐ (8-dic, Jorge) solo el ícono con su color; el detalle, al mantenerlo presionado
+        String detalle = (soloPend ? "" : "⏰ ") + android.text.TextUtils.join("\n", lineas);
+        b.setText(soloPend ? "📝" : "⏰");
+        b.setContentDescription(detalle);
+        b.setOnLongClickListener(x -> {
+            Toast.makeText(act, detalle, Toast.LENGTH_LONG).show();
+            return true;
+        });
+        b.setTextSize(24);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(Color.BLACK);
         GradientDrawable g = new GradientDrawable();
@@ -1841,13 +1847,13 @@ public final class A42_Vencimientos {
                 : soloPend ? "#1565C0" : "#F9A825"));
         b.setBackground(g);
         b.setElevation(8 * d);
-        b.setPadding((int) (10 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
+        b.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.setMargins(0, 0, 0, (int) (4 * d));
+        p.setMargins((int) (6 * d), 0, (int) (6 * d), 0);
         b.setLayoutParams(p);
         b.setOnClickListener(x -> mostrar(act));
-        barra(act).addView(b, 0); // ⏰ siempre arriba; ⚖ (A46) debajo
+        barra(act).addView(b, 0); // ⏰ primero; ⚖ (A46) a su derecha
     }
 
     // ─────────────────────────────────────────────
@@ -1865,14 +1871,14 @@ public final class A42_Vencimientos {
         float d = act.getResources().getDisplayMetrics().density;
         LinearLayout barra = new LinearLayout(act);
         barra.setTag(TAG_BARRA);
-        barra.setOrientation(LinearLayout.VERTICAL);
+        // ⭐ (8-dic, Jorge, captura del 13T) íconos en fila, centrados en la zona libre del medio
+        barra.setOrientation(LinearLayout.HORIZONTAL);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
-        p.setMargins((int) (6 * d), (int) (56 * d), 0, 0);
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        p.setMargins(0, (int) (act.getResources().getDisplayMetrics().heightPixels * 0.50), 0, 0);
         barra.setLayoutParams(p);
         content.addView(barra);
         ocultarConMenuLateral(act, barra);
-        bajoLaBarraSuperior(act, barra);
         return barra;
     }
 

@@ -37,8 +37,14 @@ public final class A46_IndicadorConciliacion {
         float d = act.getResources().getDisplayMetrics().density;
         TextView b = new TextView(act);
         b.setTag(TAG);
-        b.setText(tx);
-        b.setTextSize(14);
+        // ⭐ (8-dic, Jorge) solo el ícono con su color; el detalle, al mantenerlo presionado
+        b.setText("⚖");
+        b.setContentDescription(tx);
+        b.setOnLongClickListener(x -> {
+            android.widget.Toast.makeText(act, tx, android.widget.Toast.LENGTH_LONG).show();
+            return true;
+        });
+        b.setTextSize(24);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(Color.BLACK);
         GradientDrawable g = new GradientDrawable();
@@ -48,10 +54,10 @@ public final class A46_IndicadorConciliacion {
         g.setStroke((int) (2 * d), Color.parseColor(alerta ? "#F9A825" : "#4527A0"));
         b.setBackground(g);
         b.setElevation(8 * d);
-        b.setPadding((int) (10 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
+        b.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.setMargins(0, 0, 0, (int) (4 * d));
+        p.setMargins((int) (6 * d), 0, (int) (6 * d), 0);
         b.setLayoutParams(p);
         b.setOnClickListener(x -> A41_Conciliacion.mostrar(act, null));
         A42_Vencimientos.barra(act).addView(b); // debajo del ⏰
