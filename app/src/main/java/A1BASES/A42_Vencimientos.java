@@ -1847,13 +1847,12 @@ public final class A42_Vencimientos {
                 : soloPend ? "#1565C0" : "#F9A825"));
         b.setBackground(g);
         b.setElevation(8 * d);
-        b.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
+        b.setPadding((int) (8 * d), (int) (4 * d), (int) (8 * d), (int) (4 * d));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.setMargins((int) (6 * d), 0, (int) (6 * d), 0);
         b.setLayoutParams(p);
         b.setOnClickListener(x -> mostrar(act));
-        barra(act).addView(b, 0); // ⏰ primero; ⚖ (A46) a su derecha
+        barra(act).addView(b, 0); // ⏰ al extremo izquierdo (antes del espaciador)
     }
 
     // ─────────────────────────────────────────────
@@ -1871,39 +1870,58 @@ public final class A42_Vencimientos {
         float d = act.getResources().getDisplayMetrics().density;
         LinearLayout barra = new LinearLayout(act);
         barra.setTag(TAG_BARRA);
-        // ⭐ (8-dic, Jorge, captura del 13T) íconos en fila, centrados en la zona libre del medio
+        // ⭐ (8-dic, Jorge, captura del 13T) ⏰ en el extremo izquierdo y ⚖ en el derecho de la
+        // fila de sumas (+ y −) del documento en F1: ahí no tapan nada. Un espaciador los separa.
         barra.setOrientation(LinearLayout.HORIZONTAL);
-        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        p.setMargins(0, (int) (act.getResources().getDisplayMetrics().heightPixels * 0.50), 0, 0);
+        barra.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        p.setMargins((int) (2 * d), (int) (act.getResources().getDisplayMetrics().heightPixels * 0.50), (int) (2 * d), 0);
         barra.setLayoutParams(p);
+        View espaciador = new View(act);
+        espaciador.setTag(TAG_ESPACIADOR);
+        espaciador.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+        barra.addView(espaciador);
         content.addView(barra);
         ocultarConMenuLateral(act, barra);
+        seguirFilaDeSumas(act, content);
+        barra.post(() -> ubicar(act));
         return barra;
     }
 
+    static final String TAG_ESPACIADOR = "A42_espaciador_indicadores";
+
     /**
-     * ⭐ (8-dic, Jorge, 13T) Causa raíz de "sigue tapando el menú lateral": el margen fijo de 56 dp
-     * suponía que la capa de contenido empieza debajo de la barra de estado; con la app dibujada
-     * de borde a borde (Android 15 / targetSdk 35) empieza en el borde de la pantalla y la barra
-     * quedaba sobre la barra superior, encima del botón ☰. Ahora se mide la barra superior real
-     * (toolbar) y la barra de indicadores va justo debajo de ella, en cualquier equipo.
+     * Pone la barra a la altura de la fila de sumas de F1 (sumaPositivos_XTv) si está a la vista;
+     * si no (otras áreas de F1, Informes), a media pantalla.
      */
-    private static void bajoLaBarraSuperior(Activity act, View barra) {
-        View toolbar = act.findViewById(com.jj.appbalancev31.R.id.toolbar);
+    private static void ubicar(Activity act) {
         ViewGroup content = act.findViewById(android.R.id.content);
-        if (toolbar == null || content == null) return;
-        toolbar.post(() -> {
-            int[] t = new int[2], c = new int[2];
-            toolbar.getLocationInWindow(t);
+        if (content == null) return;
+        View barra = content.findViewWithTag(TAG_BARRA);
+        if (barra == null || !(barra.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
+        int top = (int) (act.getResources().getDisplayMetrics().heightPixels * 0.50);
+        View fila = act.findViewById(com.jj.appbalancev31.R.id.sumaPositivos_XTv);
+        if (fila != null && fila.isShown() && fila.getHeight() > 0) {
+            int[] f = new int[2], c = new int[2];
+            fila.getLocationInWindow(f);
             content.getLocationInWindow(c);
-            int top = t[1] - c[1] + toolbar.getHeight();
-            if (top <= 0 || !(barra.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
-            float d = act.getResources().getDisplayMetrics().density;
-            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) barra.getLayoutParams();
-            p.topMargin = top + (int) (4 * d);
+            top = f[1] - c[1] + fila.getHeight() / 2 - barra.getHeight() / 2;
+        }
+        FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) barra.getLayoutParams();
+        if (p.topMargin != top) {
+            p.topMargin = top;
             barra.setLayoutParams(p);
-        });
+        }
+    }
+
+    /** Reubica la barra cuando cambia el diseño o se desplaza la pantalla (una sola escucha). */
+    private static void seguirFilaDeSumas(Activity act, ViewGroup content) {
+        if (content.getTag(com.jj.appbalancev31.R.id.sumaPositivos_XTv) != null) return;
+        content.setTag(com.jj.appbalancev31.R.id.sumaPositivos_XTv, Boolean.TRUE);
+        android.view.ViewTreeObserver vto = content.getViewTreeObserver();
+        vto.addOnGlobalLayoutListener(() -> ubicar(act));
+        vto.addOnScrollChangedListener(() -> ubicar(act));
     }
 
     /** Quita un indicador de la barra; si la barra queda vacía, la quita también. */
@@ -1913,7 +1931,7 @@ public final class A42_Vencimientos {
         View v = content.findViewWithTag(tag);
         if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
         View barra = content.findViewWithTag(TAG_BARRA);
-        if (barra instanceof ViewGroup && ((ViewGroup) barra).getChildCount() == 0) content.removeView(barra);
+        if (barra instanceof ViewGroup && ((ViewGroup) barra).getChildCount() <= 1) content.removeView(barra); // solo el espaciador
     }
 
     /**

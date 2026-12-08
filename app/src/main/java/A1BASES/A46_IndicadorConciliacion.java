@@ -54,13 +54,12 @@ public final class A46_IndicadorConciliacion {
         g.setStroke((int) (2 * d), Color.parseColor(alerta ? "#F9A825" : "#4527A0"));
         b.setBackground(g);
         b.setElevation(8 * d);
-        b.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
+        b.setPadding((int) (8 * d), (int) (4 * d), (int) (8 * d), (int) (4 * d));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.setMargins((int) (6 * d), 0, (int) (6 * d), 0);
         b.setLayoutParams(p);
         b.setOnClickListener(x -> A41_Conciliacion.mostrar(act, null));
-        A42_Vencimientos.barra(act).addView(b); // debajo del ⏰
+        A42_Vencimientos.barra(act).addView(b); // al extremo derecho (después del espaciador)
     }
 
     /** onPause de F1 / Informes: solo se ve sobre esas pantallas. */
