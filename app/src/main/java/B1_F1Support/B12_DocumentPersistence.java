@@ -75,6 +75,7 @@ public class B12_DocumentPersistence {
     private Long plantillaUsadaAlGuardar = null;
 
     public boolean baseParaGuardarEnLaEnBDConListaDocumento(String nombreDelRadioButton) {
+        f1.recalcularConciliacionPendiente(); // ⭐ (8-dic) aplica el último Físico escrito antes de guardar
         plantillaUsadaAlGuardar = null;
         assignDocumentDate(nombreDelRadioButton);
         // ⭐ (15-nov, plantillas P2): foto del documento para preguntar, tras guardar, si pasa a
@@ -610,6 +611,117 @@ public class B12_DocumentPersistence {
     // ═══════════════════════════════════════════════════════════════
     // 4. primerRegistroAListaDocumentoCuentaConciliable
     // ═══════════════════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════════════════
+    // ⭐ NUEVO (8-dic, Jorge) recalcularLineaConciliacion — regla única de "A conciliar"
+    // ═══════════════════════════════════════════════════════════════
+    // Regla de Jorge: con una cuenta de conciliación asignada (antes o después de empezar los
+    // registros) y el Físico escrito, el documento lleva SIEMPRE una sola línea automática a esa
+    // cuenta, con + o −, por la diferencia:
+    //     línea = Físico − (saldo en libros + movimientos de esa cuenta en el documento, sin la
+    //             línea automática)
+    // (en Editar, el saldo en libros excluye lo que ya aportaba este mismo documento).
+    // Causas raíz que reemplaza (primerRegistroAListaDocumentoCuentaConciliable):
+    //  a) solo se creaba con el documento vacío (cuenta asignada después → nunca);
+    //  b) se disparaba al tocar/escribir Valor, con $dAc de otro momento: con el Físico aún vacío
+    //     salía por TODO el saldo; con la cuenta cambiada, con el saldo de la anterior;
+    //  c) no contaba los movimientos de esa cuenta ya registrados en el documento;
+    //  d) nunca se corregía al cambiar el Físico;
+    //  e) no refrescaba las sumas + y −.
+    // Se llama al cambiar el Físico (en vivo, con una pausa corta), al cambiar la cuenta, al
+    // agregar/modificar/borrar líneas y antes de Guardar. Solo en Nuevo y Editar.
+    // La línea automática se reconoce por la cuenta y la descripción "Salida/Entrada del dia".
+    private boolean recalculandoConciliacion = false;
+    private String cuentaLineaAuto = null;
+    private static final String SALIDA = "Salida del dia", ENTRADA = "Entrada del dia";
+
+    private boolean esLineaAuto(A3_2_TipoTransaccionesGetsYSets it, String cuenta) {
+        if (it == null || it.esFilaSubtotal()) return false;
+        String d = it.tipoT_6Description_String, c = it.tipoT_3Accout_String;
+        return (SALIDA.equals(d) || ENTRADA.equals(d)) && c != null
+                && (c.equals(cuenta) || c.equals(cuentaLineaAuto));
+    }
+
+    /**
+     * @param borrarSiFisicoVacio true cuando el usuario borró el Físico o cambió la cuenta: se
+     *     quita la línea automática. false (cargas, restauraciones, otros eventos): con el Físico
+     *     vacío no se toca nada, para no borrar la línea de un documento ya guardado.
+     */
+    public void recalcularLineaConciliacion(boolean borrarSiFisicoVacio) {
+        if (recalculandoConciliacion) return;
+        int area = f1.currentRadioButtonId;
+        if (area != com.jj.appbalancev31.R.id.create_XRb && area != com.jj.appbalancev31.R.id.updateDelete_XRb) return;
+        if (f1.cuentaConciliacion_XSp == null || f1.cuentaConciliacion_XSp.getSelectedItem() == null) return;
+        recalculandoConciliacion = true;
+        try {
+            String cuenta = f1.cuentaConciliacion_XSp.getSelectedItem().toString().trim();
+            String strFisico = f1.inputPhysicalVsAccounting_XEt.getText().toString().trim();
+            java.util.List<A3_2_TipoTransaccionesGetsYSets> lista = f1.listaDocumento_ArrayLTT;
+            int idx = -1;
+            for (int i = 0; i < lista.size(); i++) {
+                if (esLineaAuto(lista.get(i), cuenta)) { idx = i; break; }
+            }
+            boolean sinCuenta = cuenta.isEmpty() || "1 No conciliar".equals(cuenta);
+            Integer fisico = null;
+            try { if (!strFisico.isEmpty()) fisico = Integer.parseInt(strFisico); } catch (NumberFormatException ignorada) { }
+            if (sinCuenta || fisico == null) {
+                if ((borrarSiFisicoVacio || sinCuenta) && idx >= 0) {
+                    lista.remove(idx);
+                    refrescarTrasConciliacion();
+                }
+                return;
+            }
+            // saldo en libros (en Editar, sin lo que ya aportaba este documento)
+            A23_QueryResult<Void> q = f1.a22QueryManager.querySumTransactionsByAccount(cuenta);
+            int saldo = q == null ? 0 : q.getSuma();
+            boolean enEdicion = area == com.jj.appbalancev31.R.id.updateDelete_XRb && f1.documentoCargadoParaEdicion;
+            if (enEdicion && f1.movimientosOriginalesDocumento_HashMap.containsKey(cuenta)) {
+                saldo -= f1.movimientosOriginalesDocumento_HashMap.get(cuenta);
+            }
+            int movs = 0;
+            for (int i = 0; i < lista.size(); i++) {
+                A3_2_TipoTransaccionesGetsYSets it = lista.get(i);
+                if (i == idx || it.esFilaSubtotal() || it.tipoT_5Value_Integer == null) continue;
+                if (cuenta.equals(it.tipoT_3Accout_String)) movs += it.tipoT_5Value_Integer;
+            }
+            int valor = fisico - (saldo + movs);
+            if (valor == 0) {
+                if (idx >= 0) { lista.remove(idx); refrescarTrasConciliacion(); }
+                return;
+            }
+            if (idx >= 0) {
+                A3_2_TipoTransaccionesGetsYSets it = lista.get(idx);
+                it.tipoTset_3CuentaMetodoEnA5(cuenta);
+                it.tipoTset_5ValorMetodoEnA5(valor);
+                it.tipoTset_4MasMenosMetodoEnA5(valor < 0 ? "-" : "+");
+                it.tipoTset_6DescripcionMetodoEnA5(valor < 0 ? SALIDA : ENTRADA);
+            } else {
+                f1.DateOfDocument_Integer = f1.dateCurrent_ArrayInteger[5];
+                f1.dateCurrent_ArrayInteger = f1.metodosVarios_Class.fechasYHoras();
+                f1.dynamicQueryAtributtesAccount();
+                A3_2_TipoTransaccionesGetsYSets nuevo = f1.calculator.construirItemRegistroInicial(
+                        -valor, cuenta, f1.nuevoNumeroDocEnAdicionar_String,
+                        A99_MetodosVarios.stringFechaYHora, f1.DateOfDocument_Integer, f1.atributosCuenta_ArrayS);
+                if (nuevo == null) return;
+                lista.add(0, nuevo); // como antes: primera línea del documento
+            }
+            cuentaLineaAuto = cuenta;
+            refrescarTrasConciliacion();
+        } catch (Exception e) {
+            Log.e(TAG, "Error en recalcularLineaConciliacion", e);
+        } finally {
+            recalculandoConciliacion = false;
+        }
+    }
+
+    private void refrescarTrasConciliacion() {
+        f1.renumerarItemsListaDocumento();
+        f1.actualizarTotales();   // sumas + y − (causa e)
+        f1.actualizarListView();
+        int size = f1.listaDocumento_ArrayLTT.size();
+        f1.consecutivoItemRegistro_XTv.setText(size > 0 ? "Item:\n" + size + "/" + size : "0/0");
+    }
+
+    /** ⚠ Reemplazado (8-dic) por recalcularLineaConciliacion; se conserva sin llamadas. */
     public void primerRegistroAListaDocumentoCuentaConciliable() {
         if (f1.listaDocumento_ArrayLTT.size() != 0) return;
         if (f1.$dAc == 0) return;
@@ -843,6 +955,7 @@ public class B12_DocumentPersistence {
         int size = f1.listaDocumento_ArrayLTT.size();
         f1.consecutivoItemRegistro_XTv.setText(
                 size > 0 ? "Item:\n" + size + "/" + size : "0/0");
+        recalcularLineaConciliacion(false); // ⭐ (8-dic) la línea automática se ajusta al documento
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -873,6 +986,7 @@ public class B12_DocumentPersistence {
 
         f1.sumarItemListaDocumento();
         f1.clearViewValuesAreaRecords();
+        recalcularLineaConciliacion(false); // ⭐ (8-dic)
         Toast.makeText(f1.getActivity(), "✅ Registro de inventario modificado", Toast.LENGTH_SHORT).show();
     }
 

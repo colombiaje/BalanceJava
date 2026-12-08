@@ -130,6 +130,9 @@ public class RecordDocumentUnit {
                         if (!f1.restaurandoConciliacion) {
                             f1.inputPhysicalVsAccounting_XEt.setText("");
                         }
+                        // ⭐ (8-dic) la línea automática sigue a la cuenta (se quita si el Físico
+                        // quedó vacío por el cambio; se ajusta si se está restaurando)
+                        f1.recalcularLineaConciliacion(!f1.restaurandoConciliacion);
 
                         if (selected.equals("1 No conciliar")) {
                             f1.saldoCuentaAconciliar_XTv.setVisibility(View.GONE);
@@ -154,14 +157,19 @@ public class RecordDocumentUnit {
         f1.inputPhysicalVsAccounting_XEt.setOnKeyListener((v, keyCode, event) -> {
             if (event.getAction() == KeyEvent.ACTION_DOWN
                     && keyCode == KeyEvent.KEYCODE_ENTER) {
+                f1.recalcularConciliacionPendiente(); // ⭐ (8-dic) terminó de escribir
                 f1.ocultarTeclado();
                 return true;
             }
             return false;
         });
 
-        f1.inputPhysicalVsAccounting_XEt.setOnFocusChangeListener(
-                (v, hasFocus) -> { if (!hasFocus) f1.ocultarTeclado(); });
+        f1.inputPhysicalVsAccounting_XEt.setOnFocusChangeListener((v, hasFocus) -> {
+            if (!hasFocus) {
+                f1.recalcularConciliacionPendiente(); // ⭐ (8-dic) terminó de escribir
+                f1.ocultarTeclado();
+            }
+        });
 
         f1.inputPhysicalVsAccounting_XEt.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
@@ -172,6 +180,9 @@ public class RecordDocumentUnit {
                 // con dato, lila vacío, con borde). Antes solo cambiaba al teclear 1 o 2 caracteres
                 // y no al pegar desde la calculadora, ni cuando faltaba la cuenta a conciliar.
                 fondoConBorde(f1.inputPhysicalVsAccounting_XEt, s.length() > 0 ? "#1de9b6" : "#F4D7F5");
+                // ⭐ (8-dic, Jorge) la línea automática se ajusta en vivo: tras una pausa corta
+                // (no hace falta saber cuál es el último dígito: siempre se corrige la misma línea)
+                f1.programarRecalculoConciliacion();
                 if (count > 0 && count < 3) {
                     if (f1.cuentaConciliacion_XSp.getSelectedItem().toString().isEmpty()) {
                         Toast.makeText(f1.getActivity(),
@@ -214,7 +225,8 @@ public class RecordDocumentUnit {
             if (hasFocus) {
                 // ⭐ (14-nov, Jorge): ya no se oculta el teclado al recibir el foco; competía con
                 // el toque del usuario y a veces salía y a veces no.
-                f1.primerRegistroAListaDocumentoCuentaConciliable();
+                // ⭐ (8-dic, Jorge) la línea automática de "A conciliar" ya no se crea aquí (causa
+                // raíz del valor errado): ver B12.recalcularLineaConciliacion.
             }
         });
 
@@ -238,7 +250,7 @@ public class RecordDocumentUnit {
                         f1.actualizarSumasListado();
                         f1.digitarFisicoVsSaldoConciliacion();
                         fondoConBorde(f1.valor_XEt, "#1de9b6");
-                        f1.primerRegistroAListaDocumentoCuentaConciliable();
+                        // ⭐ (8-dic) sin primerRegistro…: ver B12.recalcularLineaConciliacion
                         f1.$quedaPorRegistrarConRegistroActual = 0;
                         f1.seeGridLAyoutAccount();
                     } else {

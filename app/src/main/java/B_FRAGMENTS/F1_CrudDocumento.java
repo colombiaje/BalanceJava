@@ -1656,6 +1656,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
     }
 
     public void procesarActualizacionCompleta() {
+        recalcularLineaConciliacion(false); // ⭐ (8-dic) p. ej. tras borrar o modificar una línea
         digitarFisicoVsSaldoConciliacion();
         actualizarTotales();
         actualizarListView();
@@ -2115,6 +2116,34 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
 
     public void primerRegistroAListaDocumentoCuentaConciliable() {
         persistence.primerRegistroAListaDocumentoCuentaConciliable();
+    }
+
+    // ⭐ NUEVO (8-dic, Jorge) línea automática de "A conciliar" (ver B12.recalcularLineaConciliacion)
+    private final android.os.Handler manejadorConciliacion = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean recalculoConciliacionPendiente = false;
+    private final Runnable recalculoConciliacionDiferido = () -> {
+        recalculoConciliacionPendiente = false;
+        if (isAdded() && persistence != null) persistence.recalcularLineaConciliacion(true);
+    };
+
+    public void recalcularLineaConciliacion(boolean borrarSiFisicoVacio) {
+        if (persistence != null) persistence.recalcularLineaConciliacion(borrarSiFisicoVacio);
+    }
+
+    /** Mientras se escribe el Físico: espera una pausa corta y recalcula la misma línea. */
+    public void programarRecalculoConciliacion() {
+        manejadorConciliacion.removeCallbacks(recalculoConciliacionDiferido);
+        recalculoConciliacionPendiente = true;
+        manejadorConciliacion.postDelayed(recalculoConciliacionDiferido, 600);
+    }
+
+    /** Antes de Guardar o al terminar de escribir: aplica ya el recálculo pendiente. */
+    public void recalcularConciliacionPendiente() {
+        if (recalculoConciliacionPendiente) { // (sin hasCallbacks: minSdk 27)
+            manejadorConciliacion.removeCallbacks(recalculoConciliacionDiferido);
+            recalculoConciliacionPendiente = false;
+            recalcularLineaConciliacion(true);
+        }
     }
 
     public void losDemasRegistrosAListaDocumento() {
