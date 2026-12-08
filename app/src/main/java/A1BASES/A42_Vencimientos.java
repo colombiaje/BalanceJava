@@ -1872,7 +1872,32 @@ public final class A42_Vencimientos {
         barra.setLayoutParams(p);
         content.addView(barra);
         ocultarConMenuLateral(act, barra);
+        bajoLaBarraSuperior(act, barra);
         return barra;
+    }
+
+    /**
+     * ⭐ (8-dic, Jorge, 13T) Causa raíz de "sigue tapando el menú lateral": el margen fijo de 56 dp
+     * suponía que la capa de contenido empieza debajo de la barra de estado; con la app dibujada
+     * de borde a borde (Android 15 / targetSdk 35) empieza en el borde de la pantalla y la barra
+     * quedaba sobre la barra superior, encima del botón ☰. Ahora se mide la barra superior real
+     * (toolbar) y la barra de indicadores va justo debajo de ella, en cualquier equipo.
+     */
+    private static void bajoLaBarraSuperior(Activity act, View barra) {
+        View toolbar = act.findViewById(com.jj.appbalancev31.R.id.toolbar);
+        ViewGroup content = act.findViewById(android.R.id.content);
+        if (toolbar == null || content == null) return;
+        toolbar.post(() -> {
+            int[] t = new int[2], c = new int[2];
+            toolbar.getLocationInWindow(t);
+            content.getLocationInWindow(c);
+            int top = t[1] - c[1] + toolbar.getHeight();
+            if (top <= 0 || !(barra.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
+            float d = act.getResources().getDisplayMetrics().density;
+            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) barra.getLayoutParams();
+            p.topMargin = top + (int) (4 * d);
+            barra.setLayoutParams(p);
+        });
     }
 
     /** Quita un indicador de la barra; si la barra queda vacía, la quita también. */
