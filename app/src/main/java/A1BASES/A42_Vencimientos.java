@@ -1849,6 +1849,29 @@ public final class A42_Vencimientos {
         b.setLayoutParams(p);
         b.setOnClickListener(x -> mostrar(act));
         content.addView(b);
+        ocultarConMenuLateral(act, b);
+    }
+
+    /**
+     * ⭐ (8-dic, Jorge) Causa raíz de "tapa el menú lateral" (13T): el indicador va en la capa de
+     * contenido de la actividad, ENCIMA del DrawerLayout, así que el menú se abría por debajo.
+     * Se oculta mientras el menú lateral está abierto o deslizándose y vuelve al cerrarlo.
+     */
+    private static void ocultarConMenuLateral(Activity act, View b) {
+        View dv = act.findViewById(com.jj.appbalancev31.R.id.drawer_layout);
+        if (!(dv instanceof androidx.drawerlayout.widget.DrawerLayout)) return;
+        androidx.drawerlayout.widget.DrawerLayout drawer = (androidx.drawerlayout.widget.DrawerLayout) dv;
+        if (drawer.isDrawerOpen(androidx.core.view.GravityCompat.START)) b.setVisibility(View.INVISIBLE);
+        if (drawer.getTag(com.jj.appbalancev31.R.id.drawer_layout) != null) return; // escucha ya puesta
+        drawer.setTag(com.jj.appbalancev31.R.id.drawer_layout, Boolean.TRUE);
+        drawer.addDrawerListener(new androidx.drawerlayout.widget.DrawerLayout.SimpleDrawerListener() {
+            @Override
+            public void onDrawerSlide(View drawerView, float offset) {
+                ViewGroup content = act.findViewById(android.R.id.content);
+                View ind = content == null ? null : content.findViewWithTag(TAG_INDICADOR);
+                if (ind != null) ind.setVisibility(offset > 0f ? View.INVISIBLE : View.VISIBLE);
+            }
+        });
     }
 
     /** F1.onPause: el indicador solo se ve sobre F1. */

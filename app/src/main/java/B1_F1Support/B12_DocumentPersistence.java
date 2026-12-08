@@ -254,6 +254,15 @@ public class B12_DocumentPersistence {
         f1.numeroConsecutivoDocEnEdicion_XTv.setText(f1.documentoRecibido_Resultado_String);
         f1.metodosVarios_Class.fechasYHoras();
         if ("create_XRb".equals(nombreDelRadioButton)) ofrecerVolverAAjustesFiscales();
+        // ⭐ (8-dic, Jorge) el 📝 de vencimientos se cierra al instante de Guardar (antes, al volver
+        // a la lista o a F1): el indicador ⏰ sincroniza, marca ✅ y pasa el vencimiento al siguiente.
+        if (guardadoOk) {
+            try {
+                A1BASES.A42_Vencimientos.actualizarIndicador(f1.getActivity());
+            } catch (Exception e) {
+                Log.e("B12", "Indicador de vencimientos: " + e.getMessage(), e);
+            }
+        }
         if (guardadoOk && plantillaDelDocumento != null && f1.getContext() != null) {
             new A1BASES.A29_AdministrarPlantillasDialogo(f1.getContext(),
                     () -> f1.dynamicQueryByDescriptionPlantillaOnly(f1.descripcionABuscarEnPlantilla_XAtv))
