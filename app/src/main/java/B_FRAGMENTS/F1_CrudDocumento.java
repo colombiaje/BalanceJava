@@ -2121,6 +2121,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
     // ⭐ NUEVO (8-dic, Jorge) línea automática de "A conciliar" (ver B12.recalcularLineaConciliacion)
     private final android.os.Handler manejadorConciliacion = new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean recalculoConciliacionPendiente = false;
+    public boolean cambiandoCuentaConciliacion = false; // ⭐ (8-dic) vaciado del Físico por cambio de cuenta
     private final Runnable recalculoConciliacionDiferido = () -> {
         recalculoConciliacionPendiente = false;
         if (isAdded() && persistence != null) persistence.recalcularLineaConciliacion(true);

@@ -572,6 +572,16 @@ public class B12_DocumentPersistence {
                 f1.dynamicQuerySumByAccountAcordingToArgument();
                 f1.dynamicQueryByAllAccountAz();
                 f1.$sAc = Integer.parseInt(String.valueOf(f1.sumaTransaccionesCuenta2));
+                // ⭐ (8-dic, build 195, Estado 2-3 de Jorge) en Editar, el Saldo mostrado ya incluía
+                // este mismo documento (124) mientras la línea automática se calcula sin él (144):
+                // Dif. salía distinto de lo que hacía la línea. Ahora, igual que en Nuevo, Saldo es
+                // el saldo en libros SIN este documento, y Dif. = Saldo − Físico es coherente.
+                String cc = f1.cuentaConciliacion_XSp.getSelectedItem().toString().trim();
+                if (f1.currentRadioButtonId == com.jj.appbalancev31.R.id.updateDelete_XRb
+                        && f1.documentoCargadoParaEdicion
+                        && f1.movimientosOriginalesDocumento_HashMap.containsKey(cc)) {
+                    f1.$sAc -= f1.movimientosOriginalesDocumento_HashMap.get(cc);
+                }
             } else {
                 f1.$sAc = 0;
             }

@@ -128,18 +128,22 @@ public class RecordDocumentUnit {
                         // cuenta desde la caché, donde el Físico restaurado SÍ corresponde a
                         // esta misma cuenta (ver F1_CrudDocumento.restaurandoConciliacion).
                         if (!f1.restaurandoConciliacion) {
+                            // ⭐ (8-dic, build 195) este vaciado NO es "el usuario borró el
+                            // Físico": no debe quitar la línea automática (en Editar borraba la
+                            // ya guardada y el documento quedaba descuadrado, Estado 2 de Jorge)
+                            f1.cambiandoCuentaConciliacion = true;
                             f1.inputPhysicalVsAccounting_XEt.setText("");
+                            f1.cambiandoCuentaConciliacion = false;
                         }
-                        // ⭐ (8-dic) la línea automática sigue a la cuenta (se quita si el Físico
-                        // quedó vacío por el cambio; se ajusta si se está restaurando)
-                        f1.recalcularLineaConciliacion(!f1.restaurandoConciliacion);
+                        // ⭐ (8-dic) con el Físico vacío no toca nada; si se está restaurando, ajusta
+                        f1.recalcularLineaConciliacion(false);
 
                         if (selected.equals("1 No conciliar")) {
                             f1.saldoCuentaAconciliar_XTv.setVisibility(View.GONE);
                             f1.inputPhysicalVsAccounting_XEt.setVisibility(View.GONE);
                             f1.diferenciaAConciliar_XTv.setVisibility(View.GONE);
                         } else {
-                            f1.saldoCuentaAconciliar_XTv.setText("saldo: \n" + f1.$sAc);
+                            f1.digitarFisicoVsSaldoConciliacion(); // ⭐ (8-dic) Saldo coherente (en Editar, sin este documento)
                             f1.saldoCuentaAconciliar_XTv.setVisibility(View.VISIBLE);
                             f1.inputPhysicalVsAccounting_XEt.setVisibility(View.VISIBLE);
                             f1.diferenciaAConciliar_XTv.setVisibility(View.VISIBLE);
@@ -182,7 +186,7 @@ public class RecordDocumentUnit {
                 fondoConBorde(f1.inputPhysicalVsAccounting_XEt, s.length() > 0 ? "#1de9b6" : "#F4D7F5");
                 // ⭐ (8-dic, Jorge) la línea automática se ajusta en vivo: tras una pausa corta
                 // (no hace falta saber cuál es el último dígito: siempre se corrige la misma línea)
-                f1.programarRecalculoConciliacion();
+                if (!f1.cambiandoCuentaConciliacion) f1.programarRecalculoConciliacion();
                 if (count > 0 && count < 3) {
                     if (f1.cuentaConciliacion_XSp.getSelectedItem().toString().isEmpty()) {
                         Toast.makeText(f1.getActivity(),
