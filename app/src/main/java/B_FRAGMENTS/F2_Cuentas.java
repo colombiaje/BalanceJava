@@ -1045,7 +1045,19 @@ public class F2_Cuentas extends DialogFragment {
         todasLasCuentas_XLv.getLocationOnScreen(pos);
         if (pos[1] <= 0) return; // aún sin ubicar
         float dp = getResources().getDisplayMetrics().density;
-        int alto = visible.bottom - pos[1] - (int) (8 * dp);
+        // ⭐ (8-dic, Jorge, build 198) Causa raíz de "no se ven las últimas cuentas": el alto se
+        // medía hasta el borde inferior de la VENTANA, pero el contenedor de la pantalla termina
+        // antes (lo de abajo queda recortado): la lista era más alta que el espacio real y sus
+        // últimas filas quedaban fuera de la vista, sin poder desplazarse hasta ellas. Ahora el
+        // límite es el borde visible del contenedor (la parte de la pantalla que de verdad se ve).
+        int limite = visible.bottom;
+        android.view.View contenedor = getView() != null && getView().getParent() instanceof android.view.View
+                ? (android.view.View) getView().getParent() : getView();
+        android.graphics.Rect rc = new android.graphics.Rect();
+        if (contenedor != null && contenedor.getGlobalVisibleRect(rc) && rc.bottom > pos[1]) {
+            limite = Math.min(limite, rc.bottom);
+        }
+        int alto = limite - pos[1] - (int) (8 * dp);
         int minimo = (int) (200 * dp);
         if (alto < minimo) alto = minimo;
         ViewGroup.LayoutParams lp = todasLasCuentas_XLv.getLayoutParams();
