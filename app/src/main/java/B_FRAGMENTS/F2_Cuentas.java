@@ -1036,6 +1036,8 @@ public class F2_Cuentas extends DialogFragment {
     // ⭐ NUEVO (25-nov tarde, Jorge): alto de la lista = desde donde empieza hasta el borde inferior
     // visible (sin barra de navegación). Solo desde el menú; como diálogo (F1) sigue en 400dp.
     // Se recalcula en cada layout, pero solo cambia algo si el alto es distinto (no hace bucle).
+    private int bordeRecorteLista = 0; // ⭐ (8-dic) borde inferior visible real de la lista (0 = sin medir)
+
     private void ajustarAltoLista() {
         if (getDialog() != null || !isAdded() || todasLasCuentas_XLv == null
                 || area4SeeAccountsXGl == null || area4SeeAccountsXGl.getVisibility() != View.VISIBLE) return;
@@ -1050,13 +1052,17 @@ public class F2_Cuentas extends DialogFragment {
         // antes (lo de abajo queda recortado): la lista era más alta que el espacio real y sus
         // últimas filas quedaban fuera de la vista, sin poder desplazarse hasta ellas. Ahora el
         // límite es el borde visible del contenedor (la parte de la pantalla que de verdad se ve).
+        // ⭐ (8-dic, build 199) el build 198 medía el contenedor del fragmento, pero quien recorta
+        // está más adentro (Jorge: la franja blanca seguía tapando el final). Ahora se mide la
+        // propia lista: si su parte visible termina antes que la lista, ahí hay un recorte; se
+        // recuerda ese borde (para no crecer y volver a recortarse) y la lista se ajusta a él.
         int limite = visible.bottom;
-        android.view.View contenedor = getView() != null && getView().getParent() instanceof android.view.View
-                ? (android.view.View) getView().getParent() : getView();
-        android.graphics.Rect rc = new android.graphics.Rect();
-        if (contenedor != null && contenedor.getGlobalVisibleRect(rc) && rc.bottom > pos[1]) {
-            limite = Math.min(limite, rc.bottom);
+        android.graphics.Rect rv = new android.graphics.Rect();
+        if (todasLasCuentas_XLv.getHeight() > 0 && todasLasCuentas_XLv.getGlobalVisibleRect(rv)
+                && rv.bottom < pos[1] + todasLasCuentas_XLv.getHeight() - 2) {
+            bordeRecorteLista = bordeRecorteLista == 0 ? rv.bottom : Math.min(bordeRecorteLista, rv.bottom);
         }
+        if (bordeRecorteLista > pos[1]) limite = Math.min(limite, bordeRecorteLista);
         int alto = limite - pos[1] - (int) (8 * dp);
         int minimo = (int) (200 * dp);
         if (alto < minimo) alto = minimo;
