@@ -44,8 +44,9 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
 
 ## 3. Estado actual
 
-- **Último build:** 179 (commit 7b50a50), **probado OK** (4-dic).
-- **Versión de BD:** **v40**.
+- **Último build:** 199 (commit 6d7af20), **probado OK** (8-dic). Pendiente de probar: build 196 (renta y Fecha inicial 0).
+- **Versión de BD:** **v43** (v41 vencimientos: cuenta de pago, bolsillo, segunda cuenta; v42 `vencimientos_pasos`; v43 `vencimientos_pasos.documento`).
+- Hechos 8-dic: indicadores ⏰ y ⚖ (A46) a los lados de la fila de sumas de F1; A conciliar = una sola línea automática (B12.recalcularLineaConciliacion); renta con fecha efectiva (c8 o c7); F2 lista A-Z completa (alto medido con el recorte real de la lista).
   - v35: `conciliacion` y `conciliacion_marcas`.
   - v36–v37: `vencimientos` (+ `periodo_meses`, `holgura`).
   - v38–v39: `vencimientos.fecha_confirmada`; tabla `vencimientos_facturas` (fecha = pago oportuno; `suspension`, `ref_actual`, `ref_proxima` opcionales).
@@ -94,7 +95,7 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
   - `payload = {engine:"prose", ops:[{op:"replace", target:{kind:"find", find:{kind:"text", text:"<inicio de la entrada más reciente>"}}, with:{from:{kind:"inline", content:"<entrada nueva> · <inicio anterior>"}, as:"text"}}]}`
   - La entrada nueva va **antes** de la más reciente: "commit, build N, por probar (fecha): …".
   - Cuando Jorge confirma, se cambia "por probar" por "probado OK".
-- Entrada más reciente hoy: "7b50a50, build 179, probado OK (4-dic, Jorge: "resultado exitoso"):".
+- Entrada más reciente (8-dic): "6d7af20, build 199, probado OK (8-dic, …". Debajo está la entrada "LIMPIEZA DE PENDIENTES (8-dic)" con la única lista vigente.
 
 ## 5. Proyecto vencimientos → registro contable en tiempo real (aprobado 3-dic) — ✅ TERMINADO (6-dic, builds 180-188, BD v43)
 
