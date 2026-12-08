@@ -427,6 +427,27 @@ public final class A41_Conciliacion {
         return cuadre + "\n" + curso;
     }
 
+    /**
+     * ⭐ (8-dic, Jorge) Resumen para el indicador ⚖ (A46) en F1 e Informes:
+     * {cuentas en la lista, en curso (⏳ con saldo del banco escrito), modificadas después de
+     * conciliar (⚠), sin conciliar nunca}. Mismo criterio que estadoParaLista.
+     */
+    public static int[] resumenParaIndicador(Context ctx) {
+        SQLiteDatabase db = abrir(ctx);
+        int total = 0, enCurso = 0, modificadas = 0, nunca = 0;
+        try (Cursor c = db.rawQuery("SELECT k.cuenta_id, cu.Cuenta FROM " + T + " k"
+                + " JOIN cuentas cu ON cu.cuenta_id = k.cuenta_id", null)) {
+            while (c.moveToNext()) {
+                total++;
+                Estado e = leerEstado(db, c.getLong(0), c.getString(1));
+                if (bancoEscrito(e.bancoPesos)) enCurso++;
+                if (e.fechaUltima == null) nunca++;
+                else if (libros(db, e.cuentaId, e.fechaUltima) != e.librosUltimo) modificadas++;
+            }
+        }
+        return new int[]{total, enCurso, modificadas, nunca};
+    }
+
     private static void agregarCuenta(Context ctx, Acciones acciones) {
         SQLiteDatabase db = abrir(ctx);
         final List<Long> ids = new ArrayList<>();

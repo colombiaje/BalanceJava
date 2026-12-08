@@ -1799,8 +1799,7 @@ public final class A42_Vencimientos {
         if (act == null) return;
         ViewGroup content = act.findViewById(android.R.id.content);
         if (content == null) return;
-        View viejo = content.findViewWithTag(TAG_INDICADOR);
-        if (viejo != null) content.removeView(viejo);
+        quitarDeBarra(act, TAG_INDICADOR);
         int hoy = hoy(), manana = aEntero(LocalDate.now().plusDays(1)), vencidos = 0, proximos = 0;
         StringBuilder hoyTx = new StringBuilder(), mananaTx = new StringBuilder();
         int porRegistrar; // ⭐ (4-dic, BD v42) 📝
@@ -1843,13 +1842,47 @@ public final class A42_Vencimientos {
         b.setBackground(g);
         b.setElevation(8 * d);
         b.setPadding((int) (10 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.setMargins(0, 0, 0, (int) (4 * d));
+        b.setLayoutParams(p);
+        b.setOnClickListener(x -> mostrar(act));
+        barra(act).addView(b, 0); // ⏰ siempre arriba; ⚖ (A46) debajo
+    }
+
+    // ─────────────────────────────────────────────
+    //  ⭐ (8-dic, Jorge) Barra de indicadores arriba a la izquierda: ⏰ vencimientos y ⚖
+    //  conciliación (A46) apilados, sin taparse entre sí.
+    // ─────────────────────────────────────────────
+
+    static final String TAG_BARRA = "A42_barra_indicadores";
+
+    /** La barra (la crea si no existe) en la capa de contenido de la actividad. */
+    static LinearLayout barra(Activity act) {
+        ViewGroup content = act.findViewById(android.R.id.content);
+        View v = content.findViewWithTag(TAG_BARRA);
+        if (v instanceof LinearLayout) return (LinearLayout) v;
+        float d = act.getResources().getDisplayMetrics().density;
+        LinearLayout barra = new LinearLayout(act);
+        barra.setTag(TAG_BARRA);
+        barra.setOrientation(LinearLayout.VERTICAL);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
         p.setMargins((int) (6 * d), (int) (56 * d), 0, 0);
-        b.setLayoutParams(p);
-        b.setOnClickListener(x -> mostrar(act));
-        content.addView(b);
-        ocultarConMenuLateral(act, b);
+        barra.setLayoutParams(p);
+        content.addView(barra);
+        ocultarConMenuLateral(act, barra);
+        return barra;
+    }
+
+    /** Quita un indicador de la barra; si la barra queda vacía, la quita también. */
+    static void quitarDeBarra(Activity act, String tag) {
+        ViewGroup content = act.findViewById(android.R.id.content);
+        if (content == null) return;
+        View v = content.findViewWithTag(tag);
+        if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
+        View barra = content.findViewWithTag(TAG_BARRA);
+        if (barra instanceof ViewGroup && ((ViewGroup) barra).getChildCount() == 0) content.removeView(barra);
     }
 
     /**
@@ -1868,7 +1901,7 @@ public final class A42_Vencimientos {
             @Override
             public void onDrawerSlide(View drawerView, float offset) {
                 ViewGroup content = act.findViewById(android.R.id.content);
-                View ind = content == null ? null : content.findViewWithTag(TAG_INDICADOR);
+                View ind = content == null ? null : content.findViewWithTag(TAG_BARRA);
                 if (ind != null) ind.setVisibility(offset > 0f ? View.INVISIBLE : View.VISIBLE);
             }
         });
@@ -1879,8 +1912,7 @@ public final class A42_Vencimientos {
         if (act == null) return;
         ViewGroup content = act.findViewById(android.R.id.content);
         if (content == null) return;
-        View b = content.findViewWithTag(TAG_INDICADOR);
-        if (b != null) content.removeView(b);
+        quitarDeBarra(act, TAG_INDICADOR);
     }
 
     // ─────────────────────────────────────────────

@@ -2698,6 +2698,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
         super.onPause();
         A1BASES.A41_Conciliacion.ocultarBotonVolver(getActivity()); // ⭐ (29-nov) solo se ve sobre F1
         A1BASES.A42_Vencimientos.ocultarIndicador(getActivity()); // ⭐ (30-nov) vencimientos
+        A1BASES.A46_IndicadorConciliacion.ocultar(getActivity()); // ⭐ (8-dic) ⚖
 
         // Instancia recién creada por la navegación desde F3_2 que aún no procesó el documento
         // recibido: su pantalla está en blanco solo porque todavía no se cargó. Si continuara,
@@ -2809,6 +2810,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
         reabrirConsultaSiQuedoAbierta();
         A1BASES.A41_Conciliacion.actualizarBotonVolver(getActivity()); // ⭐ (29-nov) ⚖ Volver a conciliar
         A1BASES.A42_Vencimientos.actualizarIndicador(getActivity()); // ⭐ (30-nov) ⏰ vencimientos
+        A1BASES.A46_IndicadorConciliacion.actualizar(getActivity()); // ⭐ (8-dic) ⚖ conciliación
     }
 
     // ⭐ NUEVO (11-nov, Jorge): si el usuario tenía abierta la consulta de una cuenta (F3_2) y se

@@ -259,6 +259,7 @@ public class B12_DocumentPersistence {
         if (guardadoOk) {
             try {
                 A1BASES.A42_Vencimientos.actualizarIndicador(f1.getActivity());
+                A1BASES.A46_IndicadorConciliacion.actualizar(f1.getActivity()); // ⚖ (8-dic)
             } catch (Exception e) {
                 Log.e("B12", "Indicador de vencimientos: " + e.getMessage(), e);
             }
