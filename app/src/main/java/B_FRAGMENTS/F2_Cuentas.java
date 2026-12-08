@@ -2430,6 +2430,13 @@ public class F2_Cuentas extends DialogFragment {
 
         A23_QueryResult queryAllAccounts_Result = a22QueryManager.queryAllAccounts();
         ArrayList<A3_1_TipoCuentasGetsYSets> queryAzAllAccounts_Result_ArrayList = queryAllAccounts_Result.getDatos();
+        // ⭐ (8-dic, Jorge, pendiente 9) la lista de F2 va en orden A-Z por nombre de cuenta (antes
+        // por id); la columna Item sigue mostrando el id. Solo esta lista: los respaldos no cambian.
+        if (queryAzAllAccounts_Result_ArrayList != null) {
+            java.util.Collections.sort(queryAzAllAccounts_Result_ArrayList, (x, y) -> String.CASE_INSENSITIVE_ORDER.compare(
+                    x.tipoT_2Cuenta_String == null ? "" : x.tipoT_2Cuenta_String.trim(),
+                    y.tipoT_2Cuenta_String == null ? "" : y.tipoT_2Cuenta_String.trim()));
+        }
 
         // IMPORTANTE: Remover encabezados previos antes de agregar uno nuevo
         if (todasLasCuentas_XLv.getHeaderViewsCount() > 0) {
