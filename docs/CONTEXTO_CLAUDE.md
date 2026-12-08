@@ -75,7 +75,7 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
 
 ### ⭐ Lista vigente de pendientes (limpieza del 8-dic, aprobada por Jorge; ver checklist "LIMPIEZA DE PENDIENTES")
 
-- Sencillos: (8) renta y Fecha inicial 0 → hecho en build 196, por probar; (9) informe ordenado A-Z (falta que Jorge diga cuál informe).
+- Sencillos: (8) renta y Fecha inicial 0 → hecho en build 196, por probar; (9) cerrado 8-dic: lista de cuentas de F2 en A-Z y completa (builds 197-199).
 - Complejos: (10) cobros periódicos ACTIVO por cobrar (faltan respuestas a, b, c); (11) agregar líneas al documento del día existente; (12) programador de inversiones; (13) catálogo general de artículos + cierre con inventario; (14) repaso de inventario hacia atrás en F1; (15) informe a fecha de corte.
 - De Jorge, sin código: (16) configurar cuentas completas en F2; (17) cerrado 8-dic (ya corregido en el 13T); (18) prueba v2 → v29 en otro equipo; (19) transaccion_id en CSV y visualización del informe.
 - Hechos el 8-dic: indicadores ⏰ y ⚖ (A46) a los lados de la fila de sumas de F1; A conciliar con una sola línea automática (B12.recalcularLineaConciliacion, builds 194-195).
