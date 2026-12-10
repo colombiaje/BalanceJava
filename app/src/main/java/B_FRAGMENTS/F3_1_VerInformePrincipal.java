@@ -229,12 +229,14 @@ public class F3_1_VerInformePrincipal extends Fragment {
         // F1_CrudDocumento (ver F1_CrudDocumento.actualizarBadgeAuditoria()
         // para el mismo badge en esa otra pantalla).
         actualizarBadgeAuditoria();
+        A1BASES.A42_Vencimientos.actualizarIndicador(getActivity()); // ⭐ (10-dic, Jorge) ⏰ también en Informes
         A1BASES.A46_IndicadorConciliacion.actualizar(getActivity()); // ⭐ (8-dic, Jorge) ⚖ conciliación
     }
 
     @Override
     public void onPause() {
         super.onPause();
+        A1BASES.A42_Vencimientos.ocultarIndicador(getActivity()); // ⭐ (10-dic) ⏰ solo sobre Informes
         A1BASES.A46_IndicadorConciliacion.ocultar(getActivity()); // ⭐ (8-dic) solo sobre Informes
     }
 

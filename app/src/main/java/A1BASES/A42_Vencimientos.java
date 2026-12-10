@@ -2131,7 +2131,9 @@ public final class A42_Vencimientos {
         } catch (Exception e) {
             return;
         }
-        if (vencidos + proximos + porRegistrar + porVerificar == 0 && hoyTx.length() == 0 && mananaTx.length() == 0) return;
+        // ⭐ (10-dic, Jorge) siempre visible, como ⚖: sin pendientes queda verde (antes se ocultaba, y
+        // con los pagados fuera del conteo desaparecía del todo).
+        boolean nada = vencidos + proximos + porRegistrar + porVerificar == 0 && hoyTx.length() == 0 && mananaTx.length() == 0;
         float d = act.getResources().getDisplayMetrics().density;
         TextView b = new TextView(act);
         b.setTag(TAG_INDICADOR);
@@ -2145,9 +2147,10 @@ public final class A42_Vencimientos {
         if (porRegistrar > 0) lineas.add("📝 " + porRegistrar + " por registrar");
         if (porVerificar > 0) lineas.add("🔎 " + porVerificar + " por verificar (📎)");
         // ⭐ (8-dic, Jorge) solo el ícono con su color; el detalle, al mantenerlo presionado
-        String detalle = (soloPend ? "" : "⏰ ") + android.text.TextUtils.join("\n", lineas);
-        boolean soloVerif = soloPend && porRegistrar == 0; // ⭐ (10-dic) solo 🔎 📎: sin el azul del 📝
-        b.setText(soloVerif ? "🔎" : soloPend ? "📝" : "⏰");
+        if (nada) lineas.add("✓ Sin vencimientos pendientes");
+        String detalle = (soloPend && !nada ? "" : "⏰ ") + android.text.TextUtils.join("\n", lineas);
+        boolean soloVerif = soloPend && porRegistrar == 0 && !nada; // ⭐ (10-dic) solo 🔎 📎: sin el azul del 📝
+        b.setText(nada ? "⏰" : soloVerif ? "🔎" : soloPend ? "📝" : "⏰");
         b.setContentDescription(detalle);
         b.setOnLongClickListener(x -> {
             Toast.makeText(act, detalle, Toast.LENGTH_LONG).show();
@@ -2159,8 +2162,8 @@ public final class A42_Vencimientos {
         GradientDrawable g = new GradientDrawable();
         g.setCornerRadius(10 * d);
         boolean cerca = hoyTx.length() > 0 || mananaTx.length() > 0;
-        g.setColor(Color.parseColor(vencidos > 0 ? "#EF9A9A" : cerca ? "#FFB74D" : soloVerif ? "#FFE0B2" : soloPend ? "#BBDEFB" : "#FFE082"));
-        g.setStroke((int) (2 * d), Color.parseColor(vencidos > 0 ? "#C62828" : cerca ? "#E65100"
+        g.setColor(Color.parseColor(nada ? "#C5E1A5" : vencidos > 0 ? "#EF9A9A" : cerca ? "#FFB74D" : soloVerif ? "#FFE0B2" : soloPend ? "#BBDEFB" : "#FFE082"));
+        g.setStroke((int) (2 * d), Color.parseColor(nada ? "#7CB342" : vencidos > 0 ? "#C62828" : cerca ? "#E65100"
                 : soloVerif ? "#E65100" : soloPend ? "#1565C0" : "#F9A825"));
         b.setBackground(g);
         b.setElevation(8 * d);
