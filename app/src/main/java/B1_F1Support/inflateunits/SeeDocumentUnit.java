@@ -53,28 +53,45 @@ public class SeeDocumentUnit {
     }
 
     /**
-     * ⭐ (10-dic, Jorge) Las líneas de un ajuste automático de costo de inventario (⚖) ya guardado
-     * no se modifican ni se eliminan sueltas: su valor es la diferencia entre el saldo contable y
-     * el costo del inventario a la fecha del ajuste; cambiarlo descuadra la cuenta sin tocar el
-     * inventario. Si hay que rehacerlo: eliminar el documento completo y volver a crear el ajuste
-     * desde ⚖ (se recalcula con los valores de ese momento).
+     * ⭐ (10-dic, Jorge) Líneas de un ajuste automático de costo de inventario (⚖) ya guardado:
+     * su valor es la diferencia entre el saldo contable y el costo del inventario el día del
+     * ajuste. Misma regla que los artículos: si el ajuste es lo último de su cuenta con
+     * inventario, se puede modificar o eliminar tras un aviso (cambiar el valor puede dejar la
+     * cuenta sin cuadrar); si hay movimientos posteriores, se rehúsa.
+     * @return true si la acción queda en manos del diálogo (no seguir).
      */
-    private boolean rehusarSiEsAjusteCosto(A3_2_TipoTransaccionesGetsYSets it) {
+    private boolean controlarAjusteCosto(int action, int position) {
+        if (position < 0 || position >= f1.listaDocumento_ArrayLTT.size()) return false;
+        A3_2_TipoTransaccionesGetsYSets it = f1.listaDocumento_ArrayLTT.get(position);
         String d = it.tipoTget_6DescripcionMetodoEnA5();
-        if (d == null || !d.startsWith(A1BASES.A12_InventarioHelper.AJUSTE_COSTO)
-                || it.tipoTget_15TransaccionIdMetodoEnA5() == null) return false;
+        Long tid = it.tipoTget_15TransaccionIdMetodoEnA5();
+        if (d == null || !d.startsWith(A1BASES.A12_InventarioHelper.AJUSTE_COSTO) || tid == null) return false;
+        String doc = it.tipoTget_1DocumentoMetodoEnA5();
+        if (!f1.persistence.ajusteCostoEsUltimo(doc == null ? "" : doc.trim(), tid)) {
+            new AlertDialog.Builder(f1.getContext())
+                    .setTitle("⚖ Ajuste de costo no editable")
+                    .setMessage("Después de este ajuste hay movimientos de inventario de la misma cuenta: cambiarlo "
+                            + "alteraría valores ya usados. Solo se puede modificar o eliminar lo último de cada cuenta.")
+                    .setPositiveButton("Entendido", null).show();
+            return true;
+        }
         new AlertDialog.Builder(f1.getContext())
                 .setTitle("⚖ Ajuste automático de costo")
-                .setMessage("Esta línea la calculó la app: es la diferencia entre el saldo contable y el costo "
-                        + "del inventario el día del ajuste. Cambiarla descuadraría la cuenta sin tocar el inventario.\n\n"
-                        + "Si hay que rehacerlo, elimina el documento completo y vuelve a crear el ajuste desde ⚖.")
-                .setPositiveButton("Entendido", null).show();
+                .setMessage("Esta línea la calculó la app (diferencia entre el saldo contable y el costo del inventario). "
+                        + "Si cambias el valor, la cuenta puede quedar sin cuadrar con el inventario; puedes rehacer "
+                        + "el ajuste desde ⚖.")
+                .setPositiveButton(action == 0 ? "Modificar de todos modos" : "Eliminar de todos modos",
+                        (dd, w) -> ejecutarAccion(action, position))
+                .setNegativeButton("Cancelar", null).show();
         return true;
     }
 
     private void handleItemAction(int action, int position) {
-        if (position >= 0 && position < f1.listaDocumento_ArrayLTT.size()
-                && rehusarSiEsAjusteCosto(f1.listaDocumento_ArrayLTT.get(position))) return;
+        if (controlarAjusteCosto(action, position)) return;
+        ejecutarAccion(action, position);
+    }
+
+    private void ejecutarAccion(int action, int position) {
         switch (action) {
             case 0: // Modificar
                 // ⭐ NUEVO — combinado A.1/B.a (pedido de Jorge): un ítem de una cuenta con

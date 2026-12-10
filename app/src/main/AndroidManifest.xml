@@ -50,6 +50,7 @@
         <!-- android:configChanges="keyboardHidden|orientation|screenSize" se anida en el siguiente item -->
         <activity
             android:name="C_ACTIVITYS.C2_ActivityMenu"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:windowSoftInputMode="stateAlwaysHidden"
             android:label="@string/app_name"

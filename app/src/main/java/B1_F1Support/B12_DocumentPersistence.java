@@ -472,6 +472,36 @@ public class B12_DocumentPersistence {
     // decidir si deja "Modificar" o "Eliminar" sobre un ítem de inventario YA GUARDADO, sin
     // tener que manejar SQLiteDatabase directamente (mismo criterio de capas que ya usa el
     // resto de esta clase).
+    /**
+     * ⭐ (10-dic, Jorge) ¿El ajuste ⚖ de este documento es lo último de su cuenta con inventario?
+     * (ningún movimiento de inventario ni otro ajuste ⚖ de esa cuenta guardado después).
+     */
+    public boolean ajusteCostoEsUltimo(String documento, long transaccionId) {
+        SQLiteDatabase db = f1.ayudante_Class.getReadableDatabase();
+        try {
+            Long cuentaInv = null;
+            try (android.database.Cursor c = db.rawQuery("SELECT t.cuenta_id FROM transacciones t JOIN cuentas c"
+                    + " ON c.cuenta_id = t.cuenta_id WHERE CAST(t.c1_Documento AS TEXT) = ? AND c.con_inventario = 1"
+                    + " LIMIT 1", new String[]{documento})) {
+                if (c.moveToFirst() && !c.isNull(0)) cuentaInv = c.getLong(0);
+            }
+            if (cuentaInv == null) return true;
+            String[] a = {String.valueOf(cuentaInv), String.valueOf(transaccionId)};
+            try (android.database.Cursor c = db.rawQuery("SELECT COUNT(*) FROM transacciones_inventario ti"
+                    + " JOIN items_inventario i ON i.item_id = ti.item_id WHERE i.cuenta_id = ? AND ti.transaccion_id > ?", a)) {
+                if (c.moveToFirst() && c.getInt(0) > 0) return false;
+            }
+            try (android.database.Cursor c = db.rawQuery("SELECT COUNT(*) FROM transacciones WHERE cuenta_id = ?"
+                    + " AND transaccion_id > ? AND c6_Descripcion LIKE '" + A12_InventarioHelper.AJUSTE_COSTO + "%'"
+                    + " AND CAST(c1_Documento AS TEXT) <> '" + documento.replace("'", "") + "'", a)) {
+                if (c.moveToFirst() && c.getInt(0) > 0) return false;
+            }
+            return true;
+        } finally {
+            db.close();
+        }
+    }
+
     public boolean esUltimoMovimientoDeInventario(long itemInventarioId, long transaccionId) {
         SQLiteDatabase db = f1.ayudante_Class.getReadableDatabase();
         try {
