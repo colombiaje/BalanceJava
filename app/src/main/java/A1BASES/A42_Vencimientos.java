@@ -196,12 +196,9 @@ public final class A42_Vencimientos {
     static List<Object[]> candidatosLibre(SQLiteDatabase db, V v) {
         List<Object[]> l = new ArrayList<>();
         if (v.cuentaId == null || v.esUnico()) return l;
-        int inicio = aEntero(aFecha(v.fecha).minusMonths(Math.max(1, v.periodo)).plusDays(1));
-        try (Cursor c = db.rawQuery("SELECT ultimo_cumplido FROM " + T + " WHERE vencimiento_id = ?",
-                new String[]{String.valueOf(v.id)})) {
-            // lo anterior al último cumplido es del período pasado (estricto: ese mismo día no)
-            if (c.moveToFirst() && !c.isNull(0)) inicio = Math.max(inicio, aEntero(aFecha(c.getInt(0)).plusDays(1)));
-        }
+        // ⭐ (10-dic, build 201) la ventana arranca al día siguiente del vencimiento anterior; ya NO se
+        // corta en ultimo_cumplido (ocultaba pagos reales: Agua, doc 2871). Lo dudoso lo elige el usuario.
+        int inicio = inicioVentanaLibre(v);
         String f = A12_InventarioHelper.SQL_FECHA_LINEA;
         String cuentas = v.cuentaId + (v.cuenta2Id != null ? ", " + v.cuenta2Id : "");
         String sql = "SELECT CAST(t.c1_Documento AS TEXT) AS doc, MIN(" + f + ") AS fe, SUM(t.c5_Valor),"
@@ -219,6 +216,43 @@ public final class A42_Vencimientos {
             }
         }
         return l;
+    }
+
+    static int inicioVentanaLibre(V v) {
+        return aEntero(aFecha(v.fecha).minusMonths(Math.max(1, v.periodo)).plusDays(1));
+    }
+
+    static int ultimoCumplido(SQLiteDatabase db, long vid) {
+        try (Cursor c = db.rawQuery("SELECT IFNULL(ultimo_cumplido, 0) FROM " + T + " WHERE vencimiento_id = ?",
+                new String[]{String.valueOf(vid)})) {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        }
+    }
+
+    /** Diagnóstico para "Aún no encuentro tu registro": qué hay en la cuenta y desde cuándo se busca. */
+    static String diagnosticoLibre(SQLiteDatabase db, V v) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("\n\nDiagnóstico: busco desde el ").append(fecha(inicioVentanaLibre(v)))
+                .append(" en la cuenta id ").append(v.cuentaId);
+        if (v.cuenta2Id != null) sb.append(" y id ").append(v.cuenta2Id);
+        int uc = ultimoCumplido(db, v.id);
+        if (uc > 0) sb.append(" · último cumplido ").append(fecha(uc));
+        String f = A12_InventarioHelper.SQL_FECHA_LINEA;
+        String cuentas = v.cuentaId + (v.cuenta2Id != null ? ", " + v.cuenta2Id : "");
+        try (Cursor c = db.rawQuery("SELECT COUNT(*), MAX(" + f + ") FROM transacciones t WHERE t.cuenta_id IN ("
+                + cuentas + ") AND t.c5_Valor > 0", null)) {
+            if (c.moveToFirst()) sb.append("\nValores positivos en la cuenta: ").append(c.getInt(0))
+                    .append(c.isNull(1) ? "" : " · el más reciente " + fecha(c.getInt(1)));
+        } catch (Exception e) {
+            sb.append("\nError: ").append(e.getMessage());
+        }
+        try (Cursor c = db.rawQuery("SELECT documento FROM " + TP + " WHERE vencimiento_id = ? AND documento IS NOT NULL",
+                new String[]{String.valueOf(v.id)})) {
+            StringBuilder ds = new StringBuilder();
+            while (c.moveToNext()) ds.append(ds.length() == 0 ? "" : ", ").append(c.getString(0));
+            if (ds.length() > 0) sb.append("\nDocumentos ya asignados a otros períodos: ").append(ds);
+        }
+        return sb.toString();
     }
 
     /** Deja el pago del período registrado con ese documento y pasa el vencimiento al siguiente. */
@@ -242,7 +276,9 @@ public final class A42_Vencimientos {
             String estP = estadoPaso(db, v.id, "PAGO", v.fecha);
             if ("REGISTRADO".equals(estP)) continue;
             List<Object[]> cands = candidatosLibre(db, v);
-            if (cands.size() == 1 && (Integer) cands.get(0)[4] == 1) {
+            // solo se marca solo si es posterior al último cumplido (lo anterior pudo ser del período pasado)
+            if (cands.size() == 1 && (Integer) cands.get(0)[4] == 1
+                    && (Integer) cands.get(0)[1] > ultimoCumplido(db, v.id)) {
                 String doc = (String) cands.get(0)[0];
                 int sig = registrarLibre(db, v, doc);
                 if (ctx != null) Toast.makeText(ctx, "✅ " + v.nombre + ": pago detectado en el documento " + doc
@@ -1608,7 +1644,8 @@ public final class A42_Vencimientos {
                                     .setTitle("📎 Aún no encuentro tu registro")
                                     .setMessage("Busco un valor positivo (débito) a " + (v.cuenta.isEmpty() ? "la cuenta" : v.cuenta)
                                             + (v.cuenta2Id != null ? " o " + v.cuenta2 : "")
-                                            + " desde el período anterior, en un documento que no sea de otro período.")
+                                            + " desde el período anterior, en un documento que no sea de otro período."
+                                            + diagnosticoLibre(db, v))
                                     .setPositiveButton("🔎 Buscar otra vez", (dd, w) -> pintarPasos[0].run())
                                     .setNeutralButton("↩ Deshacer la marca", (dd, w) -> {
                                         deshacerPaso(abrir(ctx), v.id, paso, v.fecha);
