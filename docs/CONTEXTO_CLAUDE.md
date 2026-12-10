@@ -95,7 +95,8 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
   - `payload = {engine:"prose", ops:[{op:"replace", target:{kind:"find", find:{kind:"text", text:"<inicio de la entrada más reciente>"}}, with:{from:{kind:"inline", content:"<entrada nueva> · <inicio anterior>"}, as:"text"}}]}`
   - La entrada nueva va **antes** de la más reciente: "commit, build N, por probar (fecha): …".
   - Cuando Jorge confirma, se cambia "por probar" por "probado OK".
-- Entrada más reciente (8-dic): "6d7af20, build 199, probado OK (8-dic, …". Debajo está la entrada "LIMPIEZA DE PENDIENTES (8-dic)" con la única lista vigente.
+- ⚠ Desde el 10-dic el párrafo viejo llegó al límite de tamaño: las entradas nuevas van en el párrafo "BITÁCORA DESDE EL 10-DIC" (arriba del viejo), la más reciente primero, usando `find` sobre el texto tras "la más reciente primero): ".
+- Entrada más reciente antes del 10-dic (8-dic): "6d7af20, build 199, probado OK (8-dic, …". Debajo está la entrada "LIMPIEZA DE PENDIENTES (8-dic)" con la única lista vigente.
 
 ## 5. Proyecto vencimientos → registro contable en tiempo real (aprobado 3-dic) — ✅ TERMINADO (6-dic, builds 180-188, BD v43)
 
