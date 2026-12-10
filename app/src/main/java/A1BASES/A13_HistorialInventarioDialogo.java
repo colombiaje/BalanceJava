@@ -183,7 +183,7 @@ public class A13_HistorialInventarioDialogo {
                                 .setPositiveButton("Entendido", null)
                                 .show();
                     } catch (Exception e) {
-                        android.widget.A1BASES.A47_Aviso.makeText(context, e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+                        A1BASES.A47_Aviso.makeText(context, e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
                     } finally {
                         db.close();
                     }

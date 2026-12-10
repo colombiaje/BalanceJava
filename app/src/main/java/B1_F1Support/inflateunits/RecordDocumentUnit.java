@@ -603,7 +603,7 @@ public class RecordDocumentUnit {
 
     private void avisar(String texto) {
         if (f1.getActivity() != null) {
-            android.widget.A1BASES.A47_Aviso.makeText(f1.getActivity(), texto, android.widget.Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(f1.getActivity(), texto, android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 
