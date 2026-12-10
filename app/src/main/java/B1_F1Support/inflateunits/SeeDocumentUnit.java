@@ -52,7 +52,29 @@ public class SeeDocumentUnit {
                 });
     }
 
+    /**
+     * ⭐ (10-dic, Jorge) Las líneas de un ajuste automático de costo de inventario (⚖) ya guardado
+     * no se modifican ni se eliminan sueltas: su valor es la diferencia entre el saldo contable y
+     * el costo del inventario a la fecha del ajuste; cambiarlo descuadra la cuenta sin tocar el
+     * inventario. Si hay que rehacerlo: eliminar el documento completo y volver a crear el ajuste
+     * desde ⚖ (se recalcula con los valores de ese momento).
+     */
+    private boolean rehusarSiEsAjusteCosto(A3_2_TipoTransaccionesGetsYSets it) {
+        String d = it.tipoTget_6DescripcionMetodoEnA5();
+        if (d == null || !d.startsWith(A1BASES.A12_InventarioHelper.AJUSTE_COSTO)
+                || it.tipoTget_15TransaccionIdMetodoEnA5() == null) return false;
+        new AlertDialog.Builder(f1.getContext())
+                .setTitle("⚖ Ajuste automático de costo")
+                .setMessage("Esta línea la calculó la app: es la diferencia entre el saldo contable y el costo "
+                        + "del inventario el día del ajuste. Cambiarla descuadraría la cuenta sin tocar el inventario.\n\n"
+                        + "Si hay que rehacerlo, elimina el documento completo y vuelve a crear el ajuste desde ⚖.")
+                .setPositiveButton("Entendido", null).show();
+        return true;
+    }
+
     private void handleItemAction(int action, int position) {
+        if (position >= 0 && position < f1.listaDocumento_ArrayLTT.size()
+                && rehusarSiEsAjusteCosto(f1.listaDocumento_ArrayLTT.get(position))) return;
         switch (action) {
             case 0: // Modificar
                 // ⭐ NUEVO — combinado A.1/B.a (pedido de Jorge): un ítem de una cuenta con
