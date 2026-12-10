@@ -206,7 +206,9 @@ public final class A42_Vencimientos {
                 + " MAX(CASE WHEN LOWER(IFNULL(t.c6_Descripcion, '')) LIKE '%pago%'"
                 + "  OR LOWER(IFNULL(t.c6_Descripcion, '')) LIKE '%abono%' THEN 1 ELSE 0 END)"
                 + " FROM transacciones t WHERE t.cuenta_id IN (" + cuentas + ") AND t.c5_Valor > 0"
-                + " AND " + f + " >= ?"
+                // ⭐ (10-dic, build 202) CAST: el parámetro llega como texto y la fecha calculada no tiene
+                // afinidad; en SQLite un número nunca es >= un texto, así que no salía ningún candidato.
+                + " AND " + f + " >= CAST(? AS INTEGER)"
                 + " AND CAST(t.c1_Documento AS TEXT) NOT IN (SELECT documento FROM " + TP
                 + "  WHERE vencimiento_id = ? AND documento IS NOT NULL)"
                 + " GROUP BY doc ORDER BY fe, CAST(doc AS INTEGER)";
