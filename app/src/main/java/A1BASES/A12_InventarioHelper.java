@@ -542,6 +542,8 @@ public class A12_InventarioHelper {
             valores.put("unidad", unidad.trim());
         }
         if (decimales > 0) valores.put("decimales", Math.min(decimales, MAX_DECIMALES));
+        // ⭐ (10-dic, BD v44) enlazado al catálogo general (mismo nombre y unidad, o uno nuevo)
+        valores.put("articulo_id", A1_1_AyudanteBD.articuloDelCatalogo(db, nombre, unidad, decimales));
         return db.insertOrThrow("items_inventario", null, valores);
     }
 

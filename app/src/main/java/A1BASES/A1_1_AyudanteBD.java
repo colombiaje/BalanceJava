@@ -197,7 +197,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // ⭐ CAMBIO: versión 14 → 15 para disparar onUpgrade en dispositivos existentes — agrega
     // transacciones_inventario.costo_total (ver comentario de clase arriba y la migración
     // "if (oldVersion < 15)" en onUpgrade()).
-    public static final int version1BalanceSqlite_int_PSF = 43; // v43 pasos: documento con que se registró (6-dic); v42 vencimientos: pasos trasladé/pagué y pendientes por registrar (4-dic); v41 vencimientos: cuenta de pago, bolsillo y segunda cuenta (4-dic); v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
+    public static final int version1BalanceSqlite_int_PSF = 44; // v44 catálogo general de artículos (10-dic); v43 pasos: documento con que se registró (6-dic); v42 vencimientos: pasos trasladé/pagué y pendientes por registrar (4-dic); v41 vencimientos: cuenta de pago, bolsillo y segunda cuenta (4-dic); v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
 
     // ─────────────────────────────────────────────
     //  CONSTANTES DE LOS CATÁLOGOS DE GRUPO1/GRUPO2  ⭐ NUEVO v4
@@ -2545,6 +2545,56 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                 + "PRIMARY KEY (cuenta_id, c1_Documento, c2_ItemDoc, c5_Valor))");
     }
 
+    /**
+     * ⭐ (10-dic, Jorge, BD v44) Catálogo general de artículos. Un artículo (p. ej. "Dólar digital",
+     * USD) existe una sola vez; cada cuenta lo usa a través de items_inventario, que conserva su
+     * propio nombre (el sufijo de la plataforma, p. ej. "Dolares USDc"), su costo promedio y sus
+     * movimientos (cada cuenta es una bodega). items_inventario.articulo_id enlaza al catálogo.
+     * Idempotente: crea la tabla y la columna si faltan, y enlaza los artículos sin catálogo
+     * creando uno por cada nombre + unidad distintos (luego se ajustan en "🔗 Enlazar artículos").
+     */
+    static void asegurarCatalogoArticulos(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS articulos ("
+                + "articulo_id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                + "nombre TEXT NOT NULL COLLATE NOCASE, "
+                + "unidad TEXT NOT NULL DEFAULT '' COLLATE NOCASE, "
+                + "decimales INTEGER NOT NULL DEFAULT 0, "
+                + "activo INTEGER NOT NULL DEFAULT 1, "
+                + "UNIQUE (nombre, unidad))");
+        boolean tiene = false;
+        try (Cursor c = db.rawQuery("PRAGMA table_info(items_inventario)", null)) {
+            while (c.moveToNext()) if ("articulo_id".equalsIgnoreCase(c.getString(1))) tiene = true;
+        }
+        if (!tiene) {
+            db.execSQL("ALTER TABLE items_inventario ADD COLUMN articulo_id INTEGER REFERENCES articulos(articulo_id)");
+        }
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_items_inventario_articulo ON items_inventario(articulo_id)");
+        java.util.List<Object[]> sinCatalogo = new java.util.ArrayList<>();
+        try (Cursor c = db.rawQuery("SELECT item_id, TRIM(nombre), TRIM(IFNULL(unidad, '')), IFNULL(decimales, 0)"
+                + " FROM items_inventario WHERE articulo_id IS NULL", null)) {
+            while (c.moveToNext()) sinCatalogo.add(new Object[]{c.getLong(0), c.getString(1), c.getString(2), c.getInt(3)});
+        }
+        for (Object[] r : sinCatalogo) {
+            long art = articuloDelCatalogo(db, (String) r[1], (String) r[2], (Integer) r[3]);
+            db.execSQL("UPDATE items_inventario SET articulo_id = ? WHERE item_id = ?", new Object[]{art, r[0]});
+        }
+    }
+
+    /** Id del artículo del catálogo con ese nombre y unidad; lo crea si no existe. */
+    public static long articuloDelCatalogo(SQLiteDatabase db, String nombre, String unidad, int decimales) {
+        String n = nombre == null ? "" : nombre.trim();
+        String u = unidad == null ? "" : unidad.trim();
+        try (Cursor c = db.rawQuery("SELECT articulo_id FROM articulos WHERE nombre = ? AND unidad = ?",
+                new String[]{n, u})) {
+            if (c.moveToFirst()) return c.getLong(0);
+        }
+        android.content.ContentValues v = new android.content.ContentValues();
+        v.put("nombre", n);
+        v.put("unidad", u);
+        v.put("decimales", Math.max(0, Math.min(3, decimales)));
+        return db.insertOrThrow("articulos", null, v);
+    }
+
     /** ⭐ (26-nov, BD v33) Idempotente: items_inventario.decimales (0 = enteros, hasta 3). */
     static void asegurarDecimalesInventario(SQLiteDatabase db) {
         boolean tiene = false;
@@ -3134,6 +3184,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         asegurarInventarioOmitidas(db); // ⭐ NUEVO (27-nov, BD v34)
         asegurarConciliacion(db); // ⭐ NUEVO (29-nov, BD v35)
         asegurarVencimientos(db); // ⭐ NUEVO (30-nov, BD v36)
+        asegurarCatalogoArticulos(db); // ⭐ NUEVO (10-dic, BD v44)
         asegurarRegistroCambios(db); // ⭐ NUEVO (3-dic, BD v40)
     }
 
@@ -4130,6 +4181,11 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         // ⭐ NUEVO (30-nov, Jorge): versión 36 — vencimientos (aditivo: una tabla vacía).
         if (oldVersion < 43) { // v36 tabla; v37 periodicidad y holgura; v38 facturas; v39 fechas opcionales; v41 cuentas de pago; v42 pasos
             asegurarVencimientos(db);
+        }
+
+        // ⭐ NUEVO (10-dic, Jorge): versión 44 — catálogo general de artículos (aditivo).
+        if (oldVersion < 44) {
+            asegurarCatalogoArticulos(db);
         }
 
         // ⭐ NUEVO (3-dic, BD v40): SIEMPRE al final de cualquier actualización, para que las

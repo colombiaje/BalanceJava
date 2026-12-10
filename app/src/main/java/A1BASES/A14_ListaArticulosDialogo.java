@@ -137,6 +137,8 @@ public class A14_ListaArticulosDialogo {
                 .setTitle("Artículos de \"" + nombreCuenta + "\"")
                 .setView(scrollVertical)
                 .setPositiveButton("Cerrar", null)
+                // ⭐ (10-dic, BD v44) catálogo general: enlazar, crear y renombrar artículos
+                .setNeutralButton("🔗 Catálogo", (d, w) -> A48_CatalogoArticulos.mostrarAsistente(context))
                 .show();
     }
 

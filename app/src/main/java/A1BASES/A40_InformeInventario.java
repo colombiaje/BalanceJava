@@ -49,6 +49,8 @@ public final class A40_InformeInventario {
     static class Fila {
         long cuentaId, itemId;
         String cuenta, articulo, unidad;
+        long catalogoId;           // ⭐ (10-dic, BD v44) artículo del catálogo general (0 = sin)
+        String catalogo = "";      // nombre del catálogo, con su unidad
         int decimales, movimientos, ultimo;
         long unidades, costo;
     }
@@ -88,8 +90,10 @@ public final class A40_InformeInventario {
         List<Fila> l = new ArrayList<>();
         try (Cursor c = db.rawQuery("SELECT cu.cuenta_id, cu.Cuenta, i.item_id, i.nombre, IFNULL(i.unidad, ''),"
                 + " IFNULL(i.decimales, 0), IFNULL(SUM(ti.unidades), 0), IFNULL(SUM(ti.costo_total), 0),"
-                + " COUNT(ti.transaccion_id), IFNULL(MAX(" + A12_InventarioHelper.SQL_FECHA_LINEA + "), 0)"
+                + " COUNT(ti.transaccion_id), IFNULL(MAX(" + A12_InventarioHelper.SQL_FECHA_LINEA + "), 0),"
+                + " IFNULL(a.articulo_id, 0), IFNULL(a.nombre, ''), IFNULL(a.unidad, '')"
                 + " FROM items_inventario i JOIN cuentas cu ON cu.cuenta_id = i.cuenta_id"
+                + " LEFT JOIN articulos a ON a.articulo_id = i.articulo_id"
                 + " LEFT JOIN transacciones_inventario ti ON ti.item_id = i.item_id" + filtroCorte()
                 + " LEFT JOIN transacciones t ON t.transaccion_id = ti.transaccion_id"
                 + " WHERE i.activo = 1 GROUP BY i.item_id"
@@ -108,6 +112,8 @@ public final class A40_InformeInventario {
                 f.costo = c.getLong(7);
                 f.movimientos = c.getInt(8);
                 f.ultimo = c.getInt(9);
+                f.catalogoId = c.getLong(10);
+                f.catalogo = c.getString(11) + (c.getString(12).isEmpty() ? "" : " (" + c.getString(12) + ")");
                 l.add(f);
             }
         }
@@ -154,21 +160,26 @@ public final class A40_InformeInventario {
         return l;
     }
 
+    private static String grupo(Fila f) {
+        return f.catalogoId > 0 && !f.catalogo.trim().isEmpty() ? f.catalogo.trim() : f.articulo.trim();
+    }
+
     static List<Linea> porArticulo(List<Fila> filas) {
         Map<String, List<Fila>> grupos = new LinkedHashMap<>();
         List<Fila> ordenadas = new ArrayList<>(filas);
+        // ⭐ (10-dic, BD v44) agrupa por el artículo del catálogo general (antes por nombre)
         java.util.Collections.sort(ordenadas, (a, b) -> {
-            int x = a.articulo.trim().compareToIgnoreCase(b.articulo.trim());
+            int x = grupo(a).compareToIgnoreCase(grupo(b));
             return x != 0 ? x : a.cuenta.compareToIgnoreCase(b.cuenta);
         });
         for (Fila f : ordenadas) {
-            String clave = f.articulo.trim().toLowerCase(Locale.ROOT);
+            String clave = f.catalogoId > 0 ? "#" + f.catalogoId : f.articulo.trim().toLowerCase(Locale.ROOT);
             if (!grupos.containsKey(clave)) grupos.put(clave, new ArrayList<>());
             grupos.get(clave).add(f);
         }
         List<Linea> l = new ArrayList<>();
         for (List<Fila> g : grupos.values()) {
-            l.add(new Linea("G", new String[]{g.get(0).articulo.trim(), "", "", "", "", ""}, null));
+            l.add(new Linea("G", new String[]{grupo(g.get(0)), "", "", "", "", ""}, null));
             BigDecimal totalU = BigDecimal.ZERO;
             long totalC = 0;
             int totalM = 0, ultimo = 0;
@@ -178,7 +189,7 @@ public final class A40_InformeInventario {
                 totalC += f.costo;
                 totalM += f.movimientos;
                 ultimo = Math.max(ultimo, f.ultimo);
-                l.add(new Linea("A", new String[]{"   " + f.cuenta + (f.unidad == null || f.unidad.isEmpty() ? "" : " (" + f.unidad + ")"),
+                l.add(new Linea("A", new String[]{"   " + f.cuenta + " · " + nombreArticulo(f),
                         u.toPlainString(), String.valueOf(f.costo), precio(f.costo, u),
                         String.valueOf(f.movimientos), fecha(f.ultimo)}, f));
             }
@@ -505,26 +516,28 @@ public final class A40_InformeInventario {
                 List<Fila> filas = consultar(db);
                 if (porArticulo) {
                     java.util.Collections.sort(filas, (a, b) -> {
-                        int x = a.articulo.trim().compareToIgnoreCase(b.articulo.trim());
+                        int x = grupo(a).compareToIgnoreCase(grupo(b)); // ⭐ (10-dic) catálogo
                         return x != 0 ? x : a.cuenta.compareToIgnoreCase(b.cuenta);
                     });
                 }
                 for (Fila f : filas) {
                     BigDecimal u = real(f.unidades, f.decimales);
                     String pr = precio(f.costo, u);
-                    String a1 = porArticulo ? f.articulo.trim() : f.cuenta;
+                    String a1 = porArticulo ? grupo(f) : f.cuenta;
                     String a2 = porArticulo ? f.cuenta : f.articulo.trim();
                     saldos.filas.add(new String[]{a1, a2, f.unidad, u.toPlainString(),
                             String.valueOf(f.costo), "—".equals(pr) ? "" : pr, String.valueOf(f.movimientos), iso(f.ultimo)});
                 }
                 try (Cursor c = db.rawQuery("SELECT " + A12_InventarioHelper.SQL_FECHA_LINEA + ", t.c1_Documento,"
                         + " cu.Cuenta, i.nombre, IFNULL(i.unidad, ''), IFNULL(i.decimales, 0), ti.unidades, ti.costo_total,"
-                        + " IFNULL(t.c6_Descripcion, '')"
+                        + " IFNULL(t.c6_Descripcion, ''),"
+                        + " IFNULL(a.nombre || CASE WHEN IFNULL(a.unidad, '') = '' THEN '' ELSE ' (' || a.unidad || ')' END, TRIM(i.nombre))"
                         + " FROM transacciones_inventario ti JOIN items_inventario i ON i.item_id = ti.item_id"
+                        + " LEFT JOIN articulos a ON a.articulo_id = i.articulo_id"
                         + " JOIN cuentas cu ON cu.cuenta_id = i.cuenta_id"
                         + " JOIN transacciones t ON t.transaccion_id = ti.transaccion_id"
                         + (corte > 0 ? " WHERE " + A12_InventarioHelper.SQL_FECHA_LINEA + " <= " + corte : "")
-                        + (porArticulo ? " ORDER BY TRIM(i.nombre) COLLATE NOCASE, cu.Cuenta COLLATE NOCASE, 1, t.transaccion_id"
+                        + (porArticulo ? " ORDER BY 10 COLLATE NOCASE, cu.Cuenta COLLATE NOCASE, 1, t.transaccion_id"
                                 : " ORDER BY cu.Cuenta COLLATE NOCASE, TRIM(i.nombre) COLLATE NOCASE, 1, t.transaccion_id"),
                         null)) {
                     while (c.moveToNext()) {
@@ -534,7 +547,7 @@ public final class A40_InformeInventario {
                         String pr = precio(costo, u);
                         String iso = iso(fecha);
                         String cuenta = c.getString(2), articulo = c.getString(3).trim();
-                        movs.filas.add(new String[]{porArticulo ? articulo : cuenta, porArticulo ? cuenta : articulo,
+                        movs.filas.add(new String[]{porArticulo ? c.getString(9) : cuenta, porArticulo ? cuenta : articulo,
                                 iso, iso.isEmpty() ? "" : iso.substring(0, 4),
                                 iso.isEmpty() ? "" : iso.substring(0, 7), c.getString(1),
                                 c.getString(4), u.signum() < 0 ? "Salida" : "Entrada",
