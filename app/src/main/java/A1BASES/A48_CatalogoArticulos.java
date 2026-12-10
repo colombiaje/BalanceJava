@@ -17,7 +17,7 @@ import java.util.Locale;
 /**
  * ⭐ (10-dic, Jorge, BD v44) Catálogo general de artículos: asistente "🔗 Enlazar artículos".
  *
- * Cada artículo del catálogo (p. ej. "Dolar digital", USD) existe una vez; cada cuenta lo usa con
+ * Cada artículo del catálogo (p. ej. "Dolar digital") existe una vez; cada cuenta lo usa con
  * su propio nombre (el sufijo de la plataforma: "Dolares USDc" en ARQ) y su propio costo promedio.
  * Aquí se enlaza cada artículo de cada cuenta a su artículo del catálogo, se crean o renombran
  * artículos del catálogo, y se aplica la sugerencia: divisa (USD/EUR) + forma (efectivo si la
@@ -84,13 +84,14 @@ public final class A48_CatalogoArticulos {
     /** {nombre, unidad} sugeridos para el catálogo, o null si no se reconoce la divisa. */
     static String[] sugerir(String cuenta, String nombre, String unidad) {
         String t = (nombre + " " + unidad).toLowerCase(Locale.ROOT);
-        String divisa, codigo;
-        if (t.contains("usd") || t.contains("dolar") || t.contains("dólar")) { divisa = "Dolar"; codigo = "USD"; } // sin tilde, como los nombres de cuentas
-        else if (t.contains("eur")) { divisa = "Euro"; codigo = "EUR"; }
+        String divisa;
+        if (t.contains("usd") || t.contains("dolar") || t.contains("dólar")) divisa = "Dolar"; // sin tilde, como las cuentas
+        else if (t.contains("eur")) divisa = "Euro";
         else return null;
         String cu = cuenta.toLowerCase(Locale.ROOT);
         String forma = cu.contains("efectivo") || cu.contains("caja") ? "efectivo" : "digital";
-        return new String[]{divisa + " " + forma, codigo};
+        // ⭐ (10-dic, Jorge) monedas sin unidad en el catálogo: el nombre ya dice la divisa y la forma
+        return new String[]{divisa + " " + forma, ""};
     }
 
     private static int aplicarSugerencia(SQLiteDatabase db) {
@@ -243,7 +244,7 @@ public final class A48_CatalogoArticulos {
         n.setText(nombre);
         n.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         EditText u = new EditText(ctx);
-        u.setHint("Unidad (p. ej. USD)");
+        u.setHint("Unidad (opcional; p. ej. acciones)");
         u.setText(unidad);
         u.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
         caja.addView(n);
