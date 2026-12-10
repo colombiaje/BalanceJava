@@ -895,9 +895,18 @@ public class B12_DocumentPersistence {
         boolean cuentaConInventario = atributosCuenta.length > 8
                 && "1".equals(atributosCuenta[8]);
         if (cuentaConInventario) {
+            // ⭐ (10-dic, Jorge) el diálogo de inventario es el camino para dar entrada o salida a
+            // las unidades (y con ello el registro contable de la cuenta): si no se abrió al elegir
+            // la cuenta (misma cuenta ya elegida, o nombre escrito sin tocar la lista), se abre aquí.
+            if (!f1.enModoModificacion) {
+                f1.atributosCuenta_ArrayS = atributosCuenta;
+                f1.cuentaDemasRegistros_ArrayS = new String[]{cuentaAlItemList};
+                mostrarDialogoRegistroInventario(cuentaAlItemList, atributosCuenta);
+                return;
+            }
             Toast.makeText(f1.getActivity(),
-                    "\"" + cuentaAlItemList + "\" maneja inventario — completa el diálogo de " +
-                            "artículo/unidades que debió abrirse al elegir la cuenta.",
+                    "\"" + cuentaAlItemList + "\" maneja inventario: agrégala como línea nueva para abrir "
+                            + "el diálogo de artículo y unidades.",
                     Toast.LENGTH_LONG).show();
             return;
         }

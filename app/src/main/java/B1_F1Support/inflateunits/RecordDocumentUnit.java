@@ -384,9 +384,15 @@ public class RecordDocumentUnit {
             f1.cuenta_XSp.setSelection(0);
             Toast.makeText(f1.getActivity(), "Falta la descripcion", Toast.LENGTH_SHORT).show();
         } else {
-            f1.cuenta_XSp.setSelection(
-                    f1.accountAllAz_List.indexOf(
-                            f1.cuenta_XAtv.getText().toString()));
+            int idx = f1.accountAllAz_List.indexOf(f1.cuenta_XAtv.getText().toString());
+            if (idx >= 0 && idx == f1.cuenta_XSp.getSelectedItemPosition()
+                    && f1.cuenta_XSp.getOnItemSelectedListener() != null) {
+                // ⭐ (10-dic, Jorge) Android no avisa si se elige la misma cuenta que ya estaba:
+                // sin esto no se registraba la cuenta ni se abría el diálogo de inventario.
+                f1.cuenta_XSp.getOnItemSelectedListener().onItemSelected(f1.cuenta_XSp, null, idx, idx);
+            } else {
+                f1.cuenta_XSp.setSelection(idx);
+            }
         }
     }
 
