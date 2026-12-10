@@ -176,6 +176,105 @@ public final class A42_Vencimientos {
                 + " AND estado <> 'REGISTRADO'", new Object[]{vid, paso, fechaVenc});
     }
 
+    // ─────────────────────────────────────────────
+    //  ⭐ (10-dic, Jorge) 📎 "Esta vez lo registro yo" (solo ese período; no cambia la configuración).
+    //  El usuario registra libremente: en el documento del día, en otro buscado en Edición, antes
+    //  o después de la fecha. No sale el 📝; la app detecta el registro: un débito (+) a la cuenta
+    //  del vencimiento (o a la segunda cuenta) desde el período anterior, en un documento que no
+    //  esté ya asignado a otro período. Uno solo y con "pago"/"abono" en el detalle → se marca
+    //  solo; si hay varios, o no dice "pago", el usuario lo elige (🔎 por verificar). El traslado
+    //  del bolsillo queda solo como recordatorio.
+    // ─────────────────────────────────────────────
+
+    static final String PASO_LIBRE = "LIBRE";
+
+    static boolean esLibre(SQLiteDatabase db, long vid, int fechaVenc) {
+        return estadoPaso(db, vid, PASO_LIBRE, fechaVenc) != null;
+    }
+
+    /** Documentos candidatos: {doc, fecha AAAAMMDD, valor, detalle, conPago (0/1)}, del más antiguo. */
+    static List<Object[]> candidatosLibre(SQLiteDatabase db, V v) {
+        List<Object[]> l = new ArrayList<>();
+        if (v.cuentaId == null || v.esUnico()) return l;
+        int inicio = aEntero(aFecha(v.fecha).minusMonths(Math.max(1, v.periodo)).plusDays(1));
+        try (Cursor c = db.rawQuery("SELECT ultimo_cumplido FROM " + T + " WHERE vencimiento_id = ?",
+                new String[]{String.valueOf(v.id)})) {
+            // lo anterior al último cumplido es del período pasado (estricto: ese mismo día no)
+            if (c.moveToFirst() && !c.isNull(0)) inicio = Math.max(inicio, aEntero(aFecha(c.getInt(0)).plusDays(1)));
+        }
+        String f = A12_InventarioHelper.SQL_FECHA_LINEA;
+        String cuentas = v.cuentaId + (v.cuenta2Id != null ? ", " + v.cuenta2Id : "");
+        String sql = "SELECT CAST(t.c1_Documento AS TEXT) AS doc, MIN(" + f + ") AS fe, SUM(t.c5_Valor),"
+                + " MAX(IFNULL(t.c6_Descripcion, '')),"
+                + " MAX(CASE WHEN LOWER(IFNULL(t.c6_Descripcion, '')) LIKE '%pago%'"
+                + "  OR LOWER(IFNULL(t.c6_Descripcion, '')) LIKE '%abono%' THEN 1 ELSE 0 END)"
+                + " FROM transacciones t WHERE t.cuenta_id IN (" + cuentas + ") AND t.c5_Valor > 0"
+                + " AND " + f + " >= ?"
+                + " AND CAST(t.c1_Documento AS TEXT) NOT IN (SELECT documento FROM " + TP
+                + "  WHERE vencimiento_id = ? AND documento IS NOT NULL)"
+                + " GROUP BY doc ORDER BY fe, CAST(doc AS INTEGER)";
+        try (Cursor c = db.rawQuery(sql, new String[]{String.valueOf(inicio), String.valueOf(v.id)})) {
+            while (c.moveToNext()) {
+                l.add(new Object[]{c.getString(0), c.getInt(1), c.getLong(2), c.getString(3), c.getInt(4)});
+            }
+        }
+        return l;
+    }
+
+    /** Deja el pago del período registrado con ese documento y pasa el vencimiento al siguiente. */
+    static int registrarLibre(SQLiteDatabase db, V v, String doc) {
+        int fechaVenc = v.fecha;
+        db.execSQL("INSERT OR REPLACE INTO " + TP + " (vencimiento_id, paso, fecha_vencimiento, marcado, estado, documento)"
+                + " VALUES (?, 'PAGO', ?, ?, 'REGISTRADO', ?)", new Object[]{v.id, fechaVenc, hoy(), doc});
+        db.execSQL("UPDATE " + TP + " SET estado = 'HECHO' WHERE vencimiento_id = ? AND paso = 'TRASLADO'"
+                + " AND fecha_vencimiento = ? AND estado = 'PENDIENTE'", new Object[]{v.id, fechaVenc});
+        return avanzarTrasRegistro(db, v.id, fechaVenc);
+    }
+
+    /**
+     * Detección perezosa (lista, formulario, indicador, al guardar en F1): marca sola los 📎 con un
+     * único candidato que dice "pago". Devuelve los que quedan por verificar: {V, candidatos}.
+     */
+    static List<Object[]> detectarLibres(Context ctx, SQLiteDatabase db) {
+        List<Object[]> porVerificar = new ArrayList<>();
+        for (V v : leer(db)) {
+            if (v.esUnico() || !esLibre(db, v.id, v.fecha)) continue;
+            String estP = estadoPaso(db, v.id, "PAGO", v.fecha);
+            if ("REGISTRADO".equals(estP)) continue;
+            List<Object[]> cands = candidatosLibre(db, v);
+            if (cands.size() == 1 && (Integer) cands.get(0)[4] == 1) {
+                String doc = (String) cands.get(0)[0];
+                int sig = registrarLibre(db, v, doc);
+                if (ctx != null) Toast.makeText(ctx, "✅ " + v.nombre + ": pago detectado en el documento " + doc
+                        + (sig > 0 ? ". Próximo vencimiento ≈ " + fecha(sig) : ""), Toast.LENGTH_LONG).show();
+            } else if (!cands.isEmpty() || estP != null) {
+                porVerificar.add(new Object[]{v, cands});
+            }
+        }
+        return porVerificar;
+    }
+
+    /** 🔎 El usuario elige cuál documento es el registro del pago. */
+    private static void elegirRegistroLibre(Context ctx, V v, List<Object[]> cands, Runnable alTerminar) {
+        String[] items = new String[cands.size()];
+        for (int i = 0; i < cands.size(); i++) {
+            Object[] c = cands.get(i);
+            int fe = (Integer) c[1];
+            items[i] = ((Integer) c[4] == 1 ? "💳 " : "") + fecha(fe) + " · Doc " + c[0] + " · $ " + c[2] + "\n      " + c[3];
+        }
+        new AlertDialog.Builder(ctx)
+                .setTitle("🔎 ¿Cuál es el pago de " + v.nombre + " (" + fecha(v.fecha) + ")?")
+                .setItems(items, (dd, w) -> {
+                    String doc = (String) cands.get(w)[0];
+                    int sig = registrarLibre(abrir(ctx), v, doc);
+                    Toast.makeText(ctx, "✅ Pago registrado con el documento " + doc
+                            + (sig > 0 ? ". Próximo vencimiento ≈ " + fecha(sig) : ""), Toast.LENGTH_LONG).show();
+                    if (alTerminar != null) alTerminar.run();
+                })
+                .setNegativeButton("Ninguno", null)
+                .show();
+    }
+
     /**
      * 📝 Pendientes por registrar, UNA fila por vencimiento y período: {vid, paso, fecha, texto}.
      * ⭐ (6-dic, Jorge) Traslado y pago van juntos: la fila aparece después de "✔ Ya pagué"
@@ -188,6 +287,9 @@ public final class A42_Vencimientos {
                 + " MAX(CASE WHEN p.paso = 'TRASLADO' THEN p.estado END) AS t,"
                 + " MAX(CASE WHEN p.paso = 'PAGO' THEN p.estado END) AS pg"
                 + " FROM " + TP + " p JOIN " + T + " v ON v.vencimiento_id = p.vencimiento_id"
+                // ⭐ (10-dic, Jorge) con 📎 "esta vez lo registro yo" el período no lleva 📝
+                + " WHERE NOT EXISTS (SELECT 1 FROM " + TP + " l WHERE l.vencimiento_id = p.vencimiento_id"
+                + "  AND l.fecha_vencimiento = p.fecha_vencimiento AND l.paso = '" + PASO_LIBRE + "')"
                 + " GROUP BY p.vencimiento_id, p.fecha_vencimiento"
                 + " HAVING pg = 'PENDIENTE' OR (t = 'PENDIENTE' AND pg IS NOT NULL)"
                 + " ORDER BY p.fecha_vencimiento, v.nombre", null)) {
@@ -211,12 +313,13 @@ public final class A42_Vencimientos {
         List<String> docs = new ArrayList<>();
         try (Cursor c = abrir(ctx).rawQuery("SELECT fecha_vencimiento,"
                 + " MAX(CASE WHEN paso = 'TRASLADO' THEN estado END), MAX(CASE WHEN paso = 'TRASLADO' THEN documento END),"
-                + " MAX(CASE WHEN paso = 'PAGO' THEN estado END), MAX(CASE WHEN paso = 'PAGO' THEN documento END)"
+                + " MAX(CASE WHEN paso = 'PAGO' THEN estado END), MAX(CASE WHEN paso = 'PAGO' THEN documento END),"
+                + " MAX(CASE WHEN paso = '" + PASO_LIBRE + "' THEN 1 ELSE 0 END)" // ⭐ (10-dic) 📎
                 + " FROM " + TP + " WHERE vencimiento_id = ? GROUP BY fecha_vencimiento ORDER BY fecha_vencimiento DESC",
                 new String[]{String.valueOf(v.id)})) {
             while (c.moveToNext()) {
                 String dT = c.getString(2), dP = c.getString(4);
-                lineas.add("📅 " + fecha(c.getInt(0)) + "\n   Traslado: " + estadoCorto(c.getString(1), dT)
+                lineas.add("📅 " + fecha(c.getInt(0)) + (c.getInt(5) == 1 ? "  📎 registro libre" : "") + "\n   Traslado: " + estadoCorto(c.getString(1), dT)
                         + "\n   Pago: " + estadoCorto(c.getString(3), dP));
                 docs.add(dP != null ? dP : dT);
             }
@@ -841,6 +944,31 @@ public final class A42_Vencimientos {
                 caja.addView(f);
             }
         }
+        // ⭐ (10-dic, Jorge) 🔎 📎 registros libres por verificar (varios posibles o aún sin registro)
+        List<Object[]> verif = detectarLibres(ctx, db);
+        if (!verif.isEmpty()) {
+            TextView pv = new TextView(ctx);
+            pv.setText("🔎 Por verificar (" + verif.size() + "): registros que haces tú (📎)");
+            pv.setTextColor(Color.parseColor("#E65100"));
+            pv.setTypeface(Typeface.DEFAULT_BOLD);
+            caja.addView(pv);
+            for (Object[] o : verif) {
+                V vv = (V) o[0];
+                int n = ((List<?>) o[1]).size();
+                TextView f = opcion(ctx, "🔎 " + vv.nombre + " · " + fecha(vv.fecha) + " · "
+                        + (n > 0 ? "elige tu registro (" + n + ")" : "pagado, falta tu registro"));
+                GradientDrawable gp = new GradientDrawable();
+                gp.setCornerRadius(10 * d);
+                gp.setColor(Color.parseColor("#FFE0B2"));
+                gp.setStroke((int) d, Color.parseColor("#E65100"));
+                f.setBackground(gp);
+                f.setOnClickListener(x -> {
+                    dialogo.dismiss();
+                    formulario(ctx, vv);
+                });
+                caja.addView(f);
+            }
+        }
         // ⭐ (4-dic, Jorge) filtro arriba: buscar un vencimiento sin recorrer la lista
         if (!lista.isEmpty()) caja.addView(A43_FiltroLista.crear(ctx, caja, "Filtrar vencimientos"));
         // ⭐ (2-dic, Jorge) "＋ Nuevo vencimiento" al comienzo de la lista
@@ -1154,6 +1282,8 @@ public final class A42_Vencimientos {
             pasosFila.addView(b);
         }
         caja.addView(pasosFila);
+        Button libreBt = boton(ctx, ""); // ⭐ (10-dic, Jorge) 📎 esta vez lo registro yo
+        caja.addView(libreBt);
         Button registrosBt = boton(ctx, "✅ Registros por período"); // ⭐ (6-dic, fase 3)
         caja.addView(registrosBt);
 
@@ -1399,6 +1529,7 @@ public final class A42_Vencimientos {
         // ⭐ (4-dic, BD v42) ✔ Ya trasladé / ✔ Ya pagué del período que se está mostrando
         if (nuevo || v.esUnico()) {
             pasosFila.setVisibility(View.GONE);
+            libreBt.setVisibility(View.GONE);
             registrosBt.setVisibility(View.GONE);
         } else {
             registrosBt.setOnClickListener(x -> registrosPorPeriodo(ctx, v, dlg[0]));
@@ -1414,18 +1545,86 @@ public final class A42_Vencimientos {
                     }
                     ("PAGO".equals(ps) ? pagadoBt : trasladoBt).setText(tx);
                 }
+                // ⭐ (10-dic, Jorge) 📎 esta vez lo registro yo: sin 📝, la app detecta el registro
+                boolean libre = esLibre(db, v.id, v.fecha);
+                libreBt.setText(libre ? "📎 Esta vez lo registro yo ✔\n(toca para volver al 📝)"
+                        : "📎 Esta vez lo registro yo");
+                libreBt.setTextColor(Color.parseColor(libre ? "#E65100" : "#455A64"));
+                if (libre) {
+                    String estP = estadoPaso(db, v.id, "PAGO", v.fecha);
+                    if (!"REGISTRADO".equals(estP)) {
+                        int n = candidatosLibre(db, v).size();
+                        pagadoBt.setText(n > 0 ? "🔎 Elige tu registro\n(" + n + " posible" + (n == 1 ? ")" : "s)")
+                                : estP != null ? "📎 Pagado\nfalta tu registro" : "✔ Ya pagué");
+                    }
+                }
             };
             pintarPasos[0].run();
+            libreBt.setOnClickListener(x -> {
+                SQLiteDatabase db = abrir(ctx);
+                if ("REGISTRADO".equals(estadoPaso(db, v.id, "PAGO", v.fecha))) {
+                    Toast.makeText(ctx, "El pago de este período ya está registrado.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (esLibre(db, v.id, v.fecha)) {
+                    deshacerPaso(db, v.id, PASO_LIBRE, v.fecha);
+                    Toast.makeText(ctx, "Vuelve el registro con 📝 para este período.", Toast.LENGTH_SHORT).show();
+                } else {
+                    if (A45_RegistroVencimientos.enBorrador(ctx, v.id, "PAGO", v.fecha)
+                            || A45_RegistroVencimientos.enBorrador(ctx, v.id, "TRASLADO", v.fecha)) {
+                        Toast.makeText(ctx, "Hay un borrador de este vencimiento en F1 › Nuevo: guárdalo o descártalo primero.",
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    marcarPaso(db, v.id, PASO_LIBRE, v.fecha, "HECHO");
+                    // el traslado queda solo como recordatorio
+                    db.execSQL("UPDATE " + TP + " SET estado = 'HECHO' WHERE vencimiento_id = ? AND paso = 'TRASLADO'"
+                            + " AND fecha_vencimiento = ? AND estado = 'PENDIENTE'", new Object[]{v.id, v.fecha});
+                    Toast.makeText(ctx, "📎 Registra donde quieras (documento del día o uno en Edición), con la fecha que"
+                            + " quieras. Al guardar lo detecto (mejor si el detalle dice \"pago\").", Toast.LENGTH_LONG).show();
+                }
+                pintarPasos[0].run();
+            });
             for (String paso : new String[]{"TRASLADO", "PAGO"}) {
                 Button bt = "PAGO".equals(paso) ? pagadoBt : trasladoBt;
                 bt.setOnClickListener(x -> {
                     SQLiteDatabase db = abrir(ctx);
                     String est = estadoPaso(db, v.id, paso, v.fecha);
+                    boolean libre = esLibre(db, v.id, v.fecha); // ⭐ (10-dic) 📎
+                    if (libre && "PAGO".equals(paso) && !"REGISTRADO".equals(est)) {
+                        List<Object[]> cands = candidatosLibre(db, v);
+                        if (!cands.isEmpty()) {
+                            elegirRegistroLibre(ctx, v, cands, () -> {
+                                if (dlg[0] != null) dlg[0].dismiss();
+                                mostrar(ctx);
+                            });
+                        } else if (est == null) {
+                            marcarPaso(db, v.id, paso, v.fecha, "PENDIENTE");
+                            Toast.makeText(ctx, "📎 Pagado: haz tu registro en F1; al guardar lo detecto.",
+                                    Toast.LENGTH_LONG).show();
+                            pintarPasos[0].run();
+                        } else {
+                            new AlertDialog.Builder(ctx)
+                                    .setTitle("📎 Aún no encuentro tu registro")
+                                    .setMessage("Busco un valor positivo (débito) a " + (v.cuenta.isEmpty() ? "la cuenta" : v.cuenta)
+                                            + (v.cuenta2Id != null ? " o " + v.cuenta2 : "")
+                                            + " desde el período anterior, en un documento que no sea de otro período.")
+                                    .setPositiveButton("🔎 Buscar otra vez", (dd, w) -> pintarPasos[0].run())
+                                    .setNeutralButton("↩ Deshacer la marca", (dd, w) -> {
+                                        deshacerPaso(abrir(ctx), v.id, paso, v.fecha);
+                                        pintarPasos[0].run();
+                                    })
+                                    .setNegativeButton("Cerrar", null)
+                                    .show();
+                        }
+                        return;
+                    }
                     if (est == null) {
-                        // traslado con bolsillo interno del banco: solo recordatorio, sin registro
-                        boolean soloRecordatorio = "TRASLADO".equals(paso) && bolsilloId[0] == null;
+                        // traslado con bolsillo interno del banco (o con 📎): solo recordatorio, sin registro
+                        boolean soloRecordatorio = "TRASLADO".equals(paso) && (bolsilloId[0] == null || libre);
                         marcarPaso(db, v.id, paso, v.fecha, soloRecordatorio ? "HECHO" : "PENDIENTE");
-                        Toast.makeText(ctx, soloRecordatorio ? "✅ Traslado hecho (bolsillo interno: sin registro)"
+                        Toast.makeText(ctx, soloRecordatorio ? (libre ? "✅ Traslado hecho (recordatorio: el registro lo haces tú)"
+                                : "✅ Traslado hecho (bolsillo interno: sin registro)")
                                 : "📝 Queda pendiente el registro en F1", Toast.LENGTH_LONG).show();
                         pintarPasos[0].run();
                     } else if ("REGISTRADO".equals(est)) {
@@ -1802,10 +2001,11 @@ public final class A42_Vencimientos {
         quitarDeBarra(act, TAG_INDICADOR);
         int hoy = hoy(), manana = aEntero(LocalDate.now().plusDays(1)), vencidos = 0, proximos = 0;
         StringBuilder hoyTx = new StringBuilder(), mananaTx = new StringBuilder();
-        int porRegistrar; // ⭐ (4-dic, BD v42) 📝
+        int porRegistrar, porVerificar; // ⭐ (4-dic, BD v42) 📝 · (10-dic) 🔎
         try {
             A45_RegistroVencimientos.sincronizar(act); // ⭐ (fase 3)
             porRegistrar = porRegistrar(abrir(act)).size();
+            porVerificar = detectarLibres(act, abrir(act)).size(); // ⭐ (10-dic) 🔎 📎
             for (V v : leer(abrir(act))) {
                 int est = estado(v, hoy);
                 if (est == 2) vencidos++;
@@ -1816,7 +2016,7 @@ public final class A42_Vencimientos {
         } catch (Exception e) {
             return;
         }
-        if (vencidos + proximos + porRegistrar == 0 && hoyTx.length() == 0 && mananaTx.length() == 0) return;
+        if (vencidos + proximos + porRegistrar + porVerificar == 0 && hoyTx.length() == 0 && mananaTx.length() == 0) return;
         float d = act.getResources().getDisplayMetrics().density;
         TextView b = new TextView(act);
         b.setTag(TAG_INDICADOR);
@@ -1828,9 +2028,11 @@ public final class A42_Vencimientos {
         if (proximos > 0) lineas.add(proximos + " por atender");
         boolean soloPend = lineas.isEmpty();
         if (porRegistrar > 0) lineas.add("📝 " + porRegistrar + " por registrar");
+        if (porVerificar > 0) lineas.add("🔎 " + porVerificar + " por verificar (📎)");
         // ⭐ (8-dic, Jorge) solo el ícono con su color; el detalle, al mantenerlo presionado
         String detalle = (soloPend ? "" : "⏰ ") + android.text.TextUtils.join("\n", lineas);
-        b.setText(soloPend ? "📝" : "⏰");
+        boolean soloVerif = soloPend && porRegistrar == 0; // ⭐ (10-dic) solo 🔎 📎: sin el azul del 📝
+        b.setText(soloVerif ? "🔎" : soloPend ? "📝" : "⏰");
         b.setContentDescription(detalle);
         b.setOnLongClickListener(x -> {
             Toast.makeText(act, detalle, Toast.LENGTH_LONG).show();
@@ -1842,9 +2044,9 @@ public final class A42_Vencimientos {
         GradientDrawable g = new GradientDrawable();
         g.setCornerRadius(10 * d);
         boolean cerca = hoyTx.length() > 0 || mananaTx.length() > 0;
-        g.setColor(Color.parseColor(vencidos > 0 ? "#EF9A9A" : cerca ? "#FFB74D" : soloPend ? "#BBDEFB" : "#FFE082"));
+        g.setColor(Color.parseColor(vencidos > 0 ? "#EF9A9A" : cerca ? "#FFB74D" : soloVerif ? "#FFE0B2" : soloPend ? "#BBDEFB" : "#FFE082"));
         g.setStroke((int) (2 * d), Color.parseColor(vencidos > 0 ? "#C62828" : cerca ? "#E65100"
-                : soloPend ? "#1565C0" : "#F9A825"));
+                : soloVerif ? "#E65100" : soloPend ? "#1565C0" : "#F9A825"));
         b.setBackground(g);
         b.setElevation(8 * d);
         b.setPadding((int) (8 * d), (int) (4 * d), (int) (8 * d), (int) (4 * d));

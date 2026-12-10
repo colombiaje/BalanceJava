@@ -49,6 +49,10 @@ public class A45_RegistroVencimientos {
         android.content.SharedPreferences p = ctx.getApplicationContext()
                 .getSharedPreferences(PREFS_BORRADOR, Context.MODE_PRIVATE);
         String desc = p.getString("desc", null);
+        // ⭐ (10-dic, Jorge) 📎 registros libres: detectar los que el usuario ya hizo por su cuenta
+        try {
+            A42_Vencimientos.detectarLibres(ctx, A42_Vencimientos.abrir(ctx));
+        } catch (Exception ignorada) { /* nunca debe impedir el resto de la sincronización */ }
         if (desc == null) return false;
         SQLiteDatabase db = A42_Vencimientos.abrir(ctx);
         String doc = null;
