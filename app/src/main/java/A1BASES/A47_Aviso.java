@@ -94,7 +94,9 @@ public final class A47_Aviso {
                 WindowManager.LayoutParams.TYPE_APPLICATION,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT);
-        lp.token = act.getWindow().getDecorView().getWindowToken();
+        // Sin token explícito: el WindowManager de la actividad pone el de la app, como en un
+        // diálogo. (El token de la vista no sirve para TYPE_APPLICATION: daba BadTokenException
+        // y todo caía al Toast de abajo — build 213.)
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         lp.y = (int) (56 * d); // debajo de la barra superior, lejos del teclado
         lp.windowAnimations = android.R.style.Animation_Toast;

@@ -413,6 +413,13 @@ public class B12_DocumentPersistence {
                     // en baseParaGuardarEnLaEnBDConListaDocumento), no se bloquea.
                     continue;
                 }
+                // ⭐ (10-dic, Jorge) un ajuste automático de costo ⚖ es solo valor (sin artículo ni
+                // unidades) en la cuenta con inventario: es válido así. Bloquearlo impedía guardar
+                // el documento del ajuste (2854) al abrirlo en Edición.
+                String descAVerificar = p.tipoTget_6DescripcionMetodoEnA5();
+                if (descAVerificar != null && descAVerificar.startsWith(A12_InventarioHelper.AJUSTE_COSTO)) {
+                    continue;
+                }
                 String nombreCuentaAVerificar = p.tipoTget_3CuentaMetodoEnA5();
                 String nombreCuentaAVerificarRecortado =
                         nombreCuentaAVerificar == null ? null : nombreCuentaAVerificar.trim();
