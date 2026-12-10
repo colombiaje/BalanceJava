@@ -286,6 +286,15 @@ public final class A42_Vencimientos {
      */
     static List<Object[]> detectarLibres(Context ctx, SQLiteDatabase db) {
         List<Object[]> porVerificar = new ArrayList<>();
+        // ⭐ (10-dic, Jorge) pago ya registrado pero el vencimiento sigue en ese período (p. ej.
+        // registrado antes de la fase 3, caso tc nu): pasa solo al siguiente.
+        for (V v : leer(db)) {
+            if (!v.esUnico() && "REGISTRADO".equals(estadoPaso(db, v.id, "PAGO", v.fecha))) {
+                int sig = avanzarTrasRegistro(db, v.id, v.fecha);
+                if (ctx != null && sig > 0) Toast.makeText(ctx, "✅ " + v.nombre + ": pago ya registrado; próximo vencimiento ≈ "
+                        + fecha(sig), Toast.LENGTH_LONG).show();
+            }
+        }
         for (V v : leer(db)) {
             if (v.esUnico() || !esLibre(db, v.id, v.fecha)) continue;
             String estP = estadoPaso(db, v.id, "PAGO", v.fecha);
@@ -1458,7 +1467,18 @@ public final class A42_Vencimientos {
                 boolean esHoy = fecha[0] == hoy();
                 acc[0].setText(yaVencio ? "✔ Fecha vencida" : esHoy ? "🟠 Hoy se vence" : "Aún no se vence");
                 acc[0].setEnabled((yaVencio || esHoy) && !cerrada[0]);
-                if (esHoy && !cerrada[0]) {
+                // ⭐ (10-dic, Jorge) concordancia con la lista: con "Ya pagué" marcado en este período
+                // el estado es "Pagado" (gris), no vencido.
+                boolean pagadoAqui = !nuevo && !esUnico && !vencida[0] && fecha[0] == v.fecha && pagado(abrir(ctx), v);
+                if (pagadoAqui && !cerrada[0]) {
+                    acc[0].setText("✔ Pagado");
+                    GradientDrawable gris = new GradientDrawable();
+                    gris.setCornerRadius(10 * d);
+                    gris.setColor(Color.parseColor("#CFD8DC"));
+                    gris.setStroke((int) (2 * d), Color.parseColor("#607D8B"));
+                    acc[0].setBackground(gris);
+                    acc[0].setTextColor(Color.BLACK);
+                } else if (esHoy && !cerrada[0]) {
                     GradientDrawable naranja = new GradientDrawable();
                     naranja.setCornerRadius(10 * d);
                     naranja.setColor(Color.parseColor("#FFB74D"));
