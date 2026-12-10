@@ -3134,6 +3134,62 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
     }
 
     /**
+     * ⭐ (10-dic, Jorge, pendiente 11) Abre el documento en Edición (con el mismo control de
+     * Espera ⇄ / cerrar / cancelar) y, ya cargado, ejecuta "despues" (p. ej. agregar las líneas
+     * de un vencimiento). Si el usuario cancela, "despues" no se ejecuta.
+     */
+    public void abrirDocumentoEnEdicionYLuego(String documento, Runnable despues) {
+        if (documento == null || documento.trim().isEmpty()) return;
+        final String doc = documento.trim();
+        if (currentRadioButtonId != R.id.updateDelete_XRb) {
+            optionsDoc_XRg.check(R.id.updateDelete_XRb);
+        }
+        String abierto = documentoABuscarParaEditar_XATv.getText().toString().trim();
+        if (doc.equals(abierto) && documentoCargadoParaEdicion) { // ya está abierto
+            listaDocumento_XLv.post(despues);
+            return;
+        }
+        antesDeCambiarDocumento(doc, () -> {
+            documentoABuscarParaEditar_XATv.setText(doc);
+            documentoABuscarParaEditar_XATv.dismissDropDown();
+            if (documentoABuscarParaEditar_XATv.getOnItemClickListener() != null) {
+                documentoABuscarParaEditar_XATv.getOnItemClickListener().onItemClick(null, null, 0, 0);
+            }
+            listaDocumento_XLv.post(despues); // tras el cambio de área y la carga
+        });
+    }
+
+    /** ⭐ (10-dic, pendiente 11) true si Edición tiene cargado ese documento. */
+    public boolean enEdicionDocumento(String documento) {
+        return currentRadioButtonId == R.id.updateDelete_XRb && documentoCargadoParaEdicion
+                && documento != null && documento.trim().equals(documentoABuscarParaEditar_XATv.getText().toString().trim());
+    }
+
+    /** ⭐ (10-dic, pendiente 11) Número del documento abierto en Edición ("" si no hay). */
+    public String documentoAbiertoEnEdicion() {
+        if (currentRadioButtonId != R.id.updateDelete_XRb || !documentoCargadoParaEdicion
+                || listaDocumento_ArrayLTT == null || listaDocumento_ArrayLTT.isEmpty()) return "";
+        return documentoABuscarParaEditar_XATv.getText().toString().trim();
+    }
+
+    /** ⭐ (10-dic, pendiente 11) Agrega líneas al final del documento en pantalla y refresca todo. */
+    public void agregarLineasExternas(java.util.List<A3_2_TipoTransaccionesGetsYSets> lineas) {
+        if (lineas == null || lineas.isEmpty()) return;
+        listaDocumento_ArrayLTT.addAll(lineas);
+        procesarActualizacionCompleta(); // A conciliar, sumas y lista
+        listaDocumento_XLv.post(() -> listaDocumento_XLv.setSelection(listaDocumento_ArrayLTT.size() - 1));
+    }
+
+    /** ¿Alguna línea del documento en pantalla tiene esta descripción? */
+    public boolean tieneLineaConDescripcion(String descripcion) {
+        if (descripcion == null || listaDocumento_ArrayLTT == null) return false;
+        for (A3_2_TipoTransaccionesGetsYSets t : listaDocumento_ArrayLTT) {
+            if (descripcion.equals(t.tipoTget_6DescripcionMetodoEnA5())) return true;
+        }
+        return false;
+    }
+
+    /**
      * Control del documento abierto en Edición, antes de cambiarlo.
      * ⭐ (14-nov, Jorge): pregunta SIEMPRE que haya un documento abierto, tenga o no cambios —
      * el usuario puede necesitarlo aunque no lo haya modificado. Opciones: "Pasar a Espera ⇄"

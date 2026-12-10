@@ -12,6 +12,7 @@ import androidx.appcompat.app.AlertDialog;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -29,6 +30,12 @@ import java.util.Map;
  * Fase 3 (6-dic, Jorge): traslado y pago del mismo período van en UN documento (el traslado
  * espera al pago, decisión a); al guardar, el 📝 queda ✅ REGISTRADO con el número del documento
  * (sincronizar); si ya está en el borrador sin guardar, no se arma otra vez.
+ *
+ * ⭐ (10-dic, Jorge, pendiente 11) Destino a elegir: documento abierto en Edición, documento
+ * nuevo, un documento de hoy u otra fecha. En un documento existente las líneas van al final, con
+ * la fecha del documento (para el cuadre del día con las cuentas de conciliación), y se guarda en
+ * Edición. Lo que estuviera en Edición pasa a Espera ⇄ (o se cierra, a elección); al guardar se
+ * ofrece traerlo de vuelta.
  */
 public class A45_RegistroVencimientos {
 
@@ -77,14 +84,23 @@ public class A45_RegistroVencimientos {
                             + A42_Vencimientos.fecha(sig) + ": confírmalo con la factura.", Toast.LENGTH_LONG).show();
                 }
             }
+            boolean fueEdicion = p.getInt("area", A1_1_AyudanteBD.AREA_CREATE) == A1_1_AyudanteBD.AREA_UPDATE;
+            String esperaAntes = p.getString("espera", "");
             p.edit().clear().apply();
+            if (fueEdicion) ofrecerTraerDeEspera(ctx, esperaAntes);
             return false;
         }
         boolean enCache;
+        boolean enEdicion = p.getInt("area", A1_1_AyudanteBD.AREA_CREATE) == A1_1_AyudanteBD.AREA_UPDATE;
+        String areas = enEdicion ? A1_1_AyudanteBD.AREA_UPDATE + ", " + A1_1_AyudanteBD.AREA_UPDATE_ESPERA
+                : String.valueOf(A1_1_AyudanteBD.AREA_CREATE);
         try (android.database.Cursor c = db.rawQuery("SELECT COUNT(*) FROM cache_registros"
-                + " WHERE area_id = ? AND c6_Descripcion = ?",
-                new String[]{String.valueOf(A1_1_AyudanteBD.AREA_CREATE), desc})) {
+                + " WHERE area_id IN (" + areas + ") AND c6_Descripcion = ?", new String[]{desc})) {
             enCache = c.moveToFirst() && c.getInt(0) > 0;
+        }
+        if (!enCache && enEdicion) { // ⭐ (10-dic) aún solo en la pantalla de Edición
+            B_FRAGMENTS.F1_CrudDocumento f1 = f1Visible(ctx);
+            enCache = f1 != null && f1.tieneLineaConDescripcion(desc);
         }
         if (!enCache) p.edit().clear().apply(); // descartado: el 📝 sigue pendiente
         return enCache;
@@ -110,10 +126,14 @@ public class A45_RegistroVencimientos {
         }
         // ⭐ (fase 3) no repetir: ya en el borrador sin guardar
         if (sincronizar(ctx) && enBorrador(ctx, vid, paso, fechaVenc)) {
-            new AlertDialog.Builder(ctx).setTitle("Ya está en el borrador")
-                    .setMessage("Este registro ya está armado en F1 › Nuevo, sin guardar. Revísalo y toca Guardar.")
-                    .setPositiveButton("Ir a F1 › Nuevo", (d, w) -> irAF1Nuevo(ctx))
-                    .setNegativeButton("Cancelar", null).show();
+            boolean enEd = ctx.getApplicationContext().getSharedPreferences(PREFS_BORRADOR, Context.MODE_PRIVATE)
+                    .getInt("area", A1_1_AyudanteBD.AREA_CREATE) == A1_1_AyudanteBD.AREA_UPDATE;
+            AlertDialog.Builder b = new AlertDialog.Builder(ctx).setTitle("Ya está armado")
+                    .setMessage("Este registro ya está en F1 › " + (enEd ? "Edición" : "Nuevo")
+                            + ", sin guardar. Revísalo y toca Guardar.");
+            if (enEd) b.setPositiveButton("Entendido", null);
+            else b.setPositiveButton("Ir a F1 › Nuevo", (d, w) -> irAF1Nuevo(ctx)).setNegativeButton("Cancelar", null);
+            b.show();
             return;
         }
         SQLiteDatabase db = A42_Vencimientos.abrir(ctx);
@@ -144,18 +164,6 @@ public class A45_RegistroVencimientos {
                     .setPositiveButton("Entendido", null).show();
             return;
         }
-        // F1 › Nuevo ocupado: no se pisa
-        B_FRAGMENTS.F1_CrudDocumento f1 = f1Visible(ctx);
-        boolean nuevoEnPantalla = f1 != null && f1.currentRadioButtonId == com.jj.appbalancev31.R.id.create_XRb
-                && f1.hayDatosEnAreaActual(); // datos en pantalla que aún no están en la caché
-        if (nuevoEnPantalla || A5_CacheManager.tieneTrabajoPendienteReal(ctx, A1_1_AyudanteBD.AREA_CREATE)) {
-            new AlertDialog.Builder(ctx).setTitle("F1 › Nuevo está ocupado")
-                    .setMessage("F1 › Nuevo tiene un documento sin terminar. Guárdalo o descártalo y vuelve a "
-                            + "tocar el 📝: no lo voy a reemplazar.")
-                    .setPositiveButton("Ir a F1 › Nuevo", (d, w) -> irAF1Nuevo(ctx))
-                    .setNegativeButton("Cancelar", null).show();
-            return;
-        }
         pedirValores(ctx, v, conTraslado, conPago, fechaVenc);
     }
 
@@ -183,7 +191,7 @@ public class A45_RegistroVencimientos {
         AlertDialog dlg = new AlertDialog.Builder(ctx)
                 .setTitle(titulo + v.nombre)
                 .setView(caja)
-                .setPositiveButton("Armar en F1", null)
+                .setPositiveButton("Continuar", null)
                 .setNegativeButton("Cancelar", null)
                 .create();
         dlg.setOnShowListener(x -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b -> {
@@ -197,7 +205,7 @@ public class A45_RegistroVencimientos {
                 return;
             }
             dlg.dismiss();
-            if (armarBorrador(ctx, v, conTraslado, conPago, fechaVenc, vt, v1, v2)) irAF1Nuevo(ctx);
+            elegirDestino(ctx, v, conTraslado, conPago, fechaVenc, vt, v1, v2); // ⭐ (10-dic, pendiente 11)
         }));
         dlg.show();
         (conTraslado ? eT : e1).requestFocus();
@@ -229,26 +237,11 @@ public class A45_RegistroVencimientos {
     private static boolean armarBorrador(Context ctx, A42_Vencimientos.V v, boolean conTraslado, boolean conPago,
                                          int fechaVenc, long vt, long v1, long v2) {
         int hoy = A42_Vencimientos.hoy();
-        ArrayList<A3_2_TipoTransaccionesGetsYSets> items = new ArrayList<>();
         SQLiteDatabase db = A42_Vencimientos.abrir(ctx);
         String documento = A1_1_AyudanteBD.siguienteNumeroDocumento(db);
-        String ahora = new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.ROOT)
-                .format(new java.util.Date());
-        Map<Long, Object[]> cuentas = new HashMap<>();
-        for (Object[] c : A1_1_AyudanteBD.cuentasParaAjuste(db)) cuentas.put((Long) c[0], c);
-        // La descripción identifica el borrador para cerrar el 📝 al guardar: no cambiarla en F1.
-        String desc = (conTraslado && conPago ? "Traslado y pago " : conTraslado ? "Traslado del bolsillo para "
-                : "Pago ") + v.nombre + " (venció " + A42_Vencimientos.fecha(fechaVenc) + ")"; // (6-dic, Jorge) en pasado
-        int n = 0;
-        if (conTraslado) {
-            items.add(item(documento, ++n, v.pagoId, vt, desc, ahora, hoy, cuentas));
-            items.add(item(documento, ++n, v.bolsilloId, -vt, desc, ahora, hoy, cuentas));
-        }
-        if (conPago) {
-            items.add(item(documento, ++n, v.cuentaId, v1, desc, ahora, hoy, cuentas));
-            if (v.cuenta2Id != null && v2 > 0) items.add(item(documento, ++n, v.cuenta2Id, v2, desc, ahora, hoy, cuentas));
-            items.add(item(documento, ++n, v.pagoId, -(v1 + v2), desc, ahora, hoy, cuentas));
-        }
+        String desc = descripcion(v, conTraslado, conPago, fechaVenc);
+        ArrayList<A3_2_TipoTransaccionesGetsYSets> items = lineas(ctx, v, conTraslado, conPago, vt, v1, v2,
+                documento, hoy, 0, desc);
         A5_CacheManager.Encabezado enc = A5_CacheManager.restaurarEncabezado(ctx, A1_1_AyudanteBD.AREA_CREATE);
         if (enc == null) enc = new A5_CacheManager.Encabezado();
         enc.campo_0_otraFechaChb = "true";
@@ -262,9 +255,174 @@ public class A45_RegistroVencimientos {
         String pasos = (conTraslado ? "TRASLADO" : "") + (conTraslado && conPago ? "," : "") + (conPago ? "PAGO" : "");
         ctx.getApplicationContext().getSharedPreferences(PREFS_BORRADOR, Context.MODE_PRIVATE).edit()
                 .putLong("vid", v.id).putString("pasos", pasos).putInt("fecha", fechaVenc)
-                .putString("desc", desc).apply();
+                .putString("desc", desc).putInt("area", A1_1_AyudanteBD.AREA_CREATE).apply();
         Toast.makeText(ctx, "📝 Borrador armado en F1 › Nuevo: revísalo y toca Guardar.", Toast.LENGTH_LONG).show();
         return true;
+    }
+
+    /** La descripción identifica el registro para cerrar el 📝 al guardar: no cambiarla en F1. */
+    private static String descripcion(A42_Vencimientos.V v, boolean conTraslado, boolean conPago, int fechaVenc) {
+        return (conTraslado && conPago ? "Traslado y pago " : conTraslado ? "Traslado del bolsillo para "
+                : "Pago ") + v.nombre + " (venció " + A42_Vencimientos.fecha(fechaVenc) + ")"; // (6-dic, Jorge) en pasado
+    }
+
+    /** Líneas del traslado y del pago; numeradas desde n0 + 1, con la fecha indicada. */
+    private static ArrayList<A3_2_TipoTransaccionesGetsYSets> lineas(Context ctx, A42_Vencimientos.V v,
+            boolean conTraslado, boolean conPago, long vt, long v1, long v2, String documento, int fecha, int n0,
+            String desc) {
+        ArrayList<A3_2_TipoTransaccionesGetsYSets> items = new ArrayList<>();
+        String ahora = new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.ROOT)
+                .format(new java.util.Date());
+        Map<Long, Object[]> cuentas = new HashMap<>();
+        for (Object[] c : A1_1_AyudanteBD.cuentasParaAjuste(A42_Vencimientos.abrir(ctx))) cuentas.put((Long) c[0], c);
+        int n = n0;
+        if (conTraslado) {
+            items.add(item(documento, ++n, v.pagoId, vt, desc, ahora, fecha, cuentas));
+            items.add(item(documento, ++n, v.bolsilloId, -vt, desc, ahora, fecha, cuentas));
+        }
+        if (conPago) {
+            items.add(item(documento, ++n, v.cuentaId, v1, desc, ahora, fecha, cuentas));
+            if (v.cuenta2Id != null && v2 > 0) items.add(item(documento, ++n, v.cuenta2Id, v2, desc, ahora, fecha, cuentas));
+            items.add(item(documento, ++n, v.pagoId, -(v1 + v2), desc, ahora, fecha, cuentas));
+        }
+        return items;
+    }
+
+    // ─────────────────────────────────────────────
+    //  ⭐ (10-dic, Jorge, pendiente 11) ¿Dónde se registra?
+    // ─────────────────────────────────────────────
+
+    private static void elegirDestino(Context ctx, A42_Vencimientos.V v, boolean conTraslado, boolean conPago,
+                                      int fechaVenc, long vt, long v1, long v2) {
+        B_FRAGMENTS.F1_CrudDocumento f1 = f1Visible(ctx);
+        String abierto = f1 == null ? "" : f1.documentoAbiertoEnEdicion();
+        List<String> op = new ArrayList<>();
+        List<Runnable> acc = new ArrayList<>();
+        if (!abierto.isEmpty()) {
+            op.add("➕ Al documento abierto en Edición (" + abierto + ")");
+            acc.add(() -> agregarEnEdicion(ctx, v, conTraslado, conPago, fechaVenc, vt, v1, v2, abierto));
+        }
+        op.add("📄 Documento nuevo");
+        acc.add(() -> enNuevo(ctx, v, conTraslado, conPago, fechaVenc, vt, v1, v2));
+        op.add("📂 Un documento de hoy");
+        acc.add(() -> elegirDocumento(ctx, v, conTraslado, conPago, fechaVenc, vt, v1, v2, A42_Vencimientos.hoy()));
+        op.add("🔎 Otra fecha…");
+        acc.add(() -> {
+            java.time.LocalDate h = java.time.LocalDate.now();
+            android.app.DatePickerDialog dp = new android.app.DatePickerDialog(ctx, (vw, a, m, d) ->
+                    elegirDocumento(ctx, v, conTraslado, conPago, fechaVenc, vt, v1, v2, a * 10000 + (m + 1) * 100 + d),
+                    h.getYear(), h.getMonthValue() - 1, h.getDayOfMonth());
+            dp.show();
+        });
+        new AlertDialog.Builder(ctx).setTitle("¿Dónde lo registro?")
+                .setItems(op.toArray(new String[0]), (d, w) -> acc.get(w).run())
+                .setNegativeButton("Cancelar", null).show();
+    }
+
+    /** Documento nuevo: como antes (borrador en F1 › Nuevo), sin pisar un Nuevo ocupado. */
+    private static void enNuevo(Context ctx, A42_Vencimientos.V v, boolean conTraslado, boolean conPago,
+                                int fechaVenc, long vt, long v1, long v2) {
+        B_FRAGMENTS.F1_CrudDocumento f1 = f1Visible(ctx);
+        boolean nuevoEnPantalla = f1 != null && f1.currentRadioButtonId == com.jj.appbalancev31.R.id.create_XRb
+                && f1.hayDatosEnAreaActual(); // datos en pantalla que aún no están en la caché
+        if (nuevoEnPantalla || A5_CacheManager.tieneTrabajoPendienteReal(ctx, A1_1_AyudanteBD.AREA_CREATE)) {
+            new AlertDialog.Builder(ctx).setTitle("F1 › Nuevo está ocupado")
+                    .setMessage("F1 › Nuevo tiene un documento sin terminar. Guárdalo o descártalo, o elige un "
+                            + "documento existente: no lo voy a reemplazar.")
+                    .setPositiveButton("Ir a F1 › Nuevo", (d, w) -> irAF1Nuevo(ctx))
+                    .setNegativeButton("Cancelar", null).show();
+            return;
+        }
+        if (armarBorrador(ctx, v, conTraslado, conPago, fechaVenc, vt, v1, v2)) irAF1Nuevo(ctx);
+    }
+
+    /** Documentos con esa fecha: {doc, líneas, una descripción}. */
+    private static List<String[]> documentosDeFecha(Context ctx, int fecha) {
+        List<String[]> l = new ArrayList<>();
+        String f = A12_InventarioHelper.SQL_FECHA_LINEA;
+        try (android.database.Cursor c = A42_Vencimientos.abrir(ctx).rawQuery("SELECT CAST(t.c1_Documento AS TEXT) AS doc,"
+                + " COUNT(*), MAX(IFNULL(t.c6_Descripcion, '')) FROM transacciones t WHERE " + f + " = " + fecha
+                + " AND CAST(t.c1_Documento AS INTEGER) <> 0 GROUP BY doc ORDER BY CAST(doc AS INTEGER) DESC", null)) {
+            while (c.moveToNext()) l.add(new String[]{c.getString(0), String.valueOf(c.getInt(1)), c.getString(2)});
+        }
+        return l;
+    }
+
+    private static void elegirDocumento(Context ctx, A42_Vencimientos.V v, boolean conTraslado, boolean conPago,
+                                        int fechaVenc, long vt, long v1, long v2, int fecha) {
+        if (f1Visible(ctx) == null) {
+            new AlertDialog.Builder(ctx).setTitle("Abre F1")
+                    .setMessage("Para agregar a un documento existente, toca el 📝 desde F1 (indicador ⏰).")
+                    .setPositiveButton("Entendido", null).show();
+            return;
+        }
+        List<String[]> docs = documentosDeFecha(ctx, fecha);
+        if (docs.isEmpty()) {
+            new AlertDialog.Builder(ctx).setTitle("Sin documentos el " + A42_Vencimientos.fecha(fecha))
+                    .setMessage("No hay documentos con esa fecha. Elige otra fecha o un documento nuevo.")
+                    .setPositiveButton("Volver", (d, w) -> elegirDestino(ctx, v, conTraslado, conPago, fechaVenc, vt, v1, v2))
+                    .setNegativeButton("Cancelar", null).show();
+            return;
+        }
+        String[] items = new String[docs.size()];
+        for (int i = 0; i < docs.size(); i++) {
+            items[i] = "Doc " + docs.get(i)[0] + " · " + docs.get(i)[1] + " línea(s)\n      " + docs.get(i)[2];
+        }
+        new AlertDialog.Builder(ctx).setTitle("📂 Documentos del " + A42_Vencimientos.fecha(fecha))
+                .setItems(items, (d, w) -> agregarEnEdicion(ctx, v, conTraslado, conPago, fechaVenc, vt, v1, v2, docs.get(w)[0]))
+                .setNegativeButton("Cancelar", null).show();
+    }
+
+    /** Abre el documento en Edición y le agrega las líneas al final, con la fecha del documento. */
+    private static void agregarEnEdicion(Context ctx, A42_Vencimientos.V v, boolean conTraslado, boolean conPago,
+                                         int fechaVenc, long vt, long v1, long v2, String doc) {
+        B_FRAGMENTS.F1_CrudDocumento f1 = f1Visible(ctx);
+        if (f1 == null) {
+            Toast.makeText(ctx, "Abre F1 para agregar a un documento existente.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        android.content.SharedPreferences.Editor ed = ctx.getApplicationContext()
+                .getSharedPreferences(PREFS_BORRADOR, Context.MODE_PRIVATE).edit();
+        String esperaAntes = f1.navManager.obtenerNumeroDocDeSlot(A1_1_AyudanteBD.AREA_UPDATE_ESPERA);
+        f1.abrirDocumentoEnEdicionYLuego(doc, () -> {
+            if (!f1.isAdded() || !f1.enEdicionDocumento(doc)) {
+                Toast.makeText(ctx, "No se pudo abrir el documento " + doc + " en Edición.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            int fechaDoc = A42_Vencimientos.hoy();
+            int n0 = 0;
+            for (A3_2_TipoTransaccionesGetsYSets t : f1.listaDocumento_ArrayLTT) {
+                Integer fd = t.tipoTget_8FechaInicialMetodoEnA5();
+                if (n0 == 0 && fd != null && fd >= 19000101) fechaDoc = fd; // fecha del documento
+                try {
+                    n0 = Math.max(n0, Integer.parseInt(t.tipoTget_2ItemDocMetodoEnA5().trim()));
+                } catch (Exception ignorada) { n0 = Math.max(n0, 1); }
+            }
+            String desc = descripcion(v, conTraslado, conPago, fechaVenc);
+            f1.agregarLineasExternas(lineas(ctx, v, conTraslado, conPago, vt, v1, v2, doc, fechaDoc, n0, desc));
+            String pasos = (conTraslado ? "TRASLADO" : "") + (conTraslado && conPago ? "," : "") + (conPago ? "PAGO" : "");
+            ed.putLong("vid", v.id).putString("pasos", pasos).putInt("fecha", fechaVenc).putString("desc", desc)
+                    .putInt("area", A1_1_AyudanteBD.AREA_UPDATE).putString("doc", doc)
+                    .putString("espera", esperaAntes == null ? "" : esperaAntes).apply();
+            Toast.makeText(ctx, "📝 Líneas agregadas al documento " + doc + " (fecha " + A42_Vencimientos.fecha(fechaDoc)
+                    + "): revísalo y toca Guardar.", Toast.LENGTH_LONG).show();
+        });
+    }
+
+    /** Tras guardar en Edición: si un documento pasó a Espera por esto, ofrecer traerlo de vuelta. */
+    private static void ofrecerTraerDeEspera(Context ctx, String esperaAntes) {
+        B_FRAGMENTS.F1_CrudDocumento f1 = f1Visible(ctx);
+        if (f1 == null) return;
+        java.util.ArrayList<A3_2_TipoTransaccionesGetsYSets> regs = A5_CacheManager.restaurarRegistros(ctx,
+                A1_1_AyudanteBD.AREA_UPDATE_ESPERA);
+        if (regs == null || regs.isEmpty()) return;
+        String ahora = f1.navManager.obtenerNumeroDocDeSlot(A1_1_AyudanteBD.AREA_UPDATE_ESPERA);
+        if (ahora == null || "?".equals(ahora) || ahora.equals(esperaAntes)) return; // no lo pusimos nosotros
+        new AlertDialog.Builder(ctx).setTitle("⇄ Volver al documento " + ahora)
+                .setMessage("El registro del vencimiento quedó guardado. El documento " + ahora
+                        + " quedó en Espera: ¿lo traigo de vuelta a Edición?")
+                .setPositiveButton("Traerlo", (d, w) -> f1.antesDeTraerDeEspera(false))
+                .setNegativeButton("Después", null).show();
     }
 
     private static A3_2_TipoTransaccionesGetsYSets item(String documento, int n, Long cuentaId, long valor,
