@@ -286,6 +286,9 @@ public final class A42_Vencimientos {
      */
     static List<Object[]> detectarLibres(Context ctx, SQLiteDatabase db) {
         List<Object[]> porVerificar = new ArrayList<>();
+        try {
+            revisarRegistrosBorrados(ctx, db); // ⭐ (10-dic, Jorge)
+        } catch (Exception ignorada) { /* nunca debe impedir lo demás */ }
         // ⭐ (10-dic, Jorge) pago ya registrado pero el vencimiento sigue en ese período (p. ej.
         // registrado antes de la fase 3, caso tc nu): pasa solo al siguiente.
         for (V v : leer(db)) {
@@ -341,6 +344,52 @@ public final class A42_Vencimientos {
                 })
                 .setNegativeButton("Después", (dd, w) -> { if (alNinguno != null) alNinguno.run(); })
                 .show();
+    }
+
+    /**
+     * ⭐ (10-dic, Jorge) Si se borró el documento (o sus líneas) con que quedó registrado un paso,
+     * ese paso vuelve a "📝 por registrar" (el pago sí ocurrió; lo que falta es su registro). El
+     * vencimiento NO regresa de período (decisión de Jorge). Se busca también en "historial"
+     * (los cierres mueven ahí las líneas) y solo en registros de los últimos 60 días, para que un
+     * cambio posterior de cuentas del vencimiento no reabra períodos viejos.
+     */
+    static void revisarRegistrosBorrados(Context ctx, SQLiteDatabase db) {
+        java.util.Map<Long, V> porId = new java.util.HashMap<>();
+        for (V v : leer(db)) porId.put(v.id, v);
+        int desde = aEntero(LocalDate.now().minusDays(60));
+        List<Object[]> revisar = new ArrayList<>(); // {vid, paso, fecha, doc}
+        try (Cursor c = db.rawQuery("SELECT vencimiento_id, paso, fecha_vencimiento, documento FROM " + TP
+                + " WHERE estado = 'REGISTRADO' AND documento IS NOT NULL AND paso IN ('PAGO', 'TRASLADO')"
+                + " AND marcado >= " + desde, null)) {
+            while (c.moveToNext()) revisar.add(new Object[]{c.getLong(0), c.getString(1), c.getInt(2), c.getString(3)});
+        }
+        for (Object[] r : revisar) {
+            V v = porId.get((Long) r[0]);
+            if (v == null || v.cuentaId == null) continue;
+            boolean pago = "PAGO".equals(r[1]);
+            String cond;
+            if (pago) {
+                cond = "cuenta_id IN (" + v.cuentaId + (v.cuenta2Id != null ? ", " + v.cuenta2Id : "") + ") AND c5_Valor > 0";
+            } else {
+                if (v.bolsilloId == null) continue; // traslado sin registro propio
+                cond = "cuenta_id = " + v.bolsilloId + " AND c5_Valor < 0";
+            }
+            boolean sigue;
+            try (Cursor c = db.rawQuery("SELECT 1 FROM (SELECT cuenta_id, c5_Valor, CAST(c1_Documento AS TEXT) AS d"
+                    + " FROM transacciones UNION ALL SELECT cuenta_id, c5_Valor, CAST(c1_Documento AS TEXT) FROM historial)"
+                    + " WHERE d = ? AND " + cond + " LIMIT 1", new String[]{(String) r[3]})) {
+                sigue = c.moveToFirst();
+            }
+            if (sigue) continue;
+            db.execSQL("UPDATE " + TP + " SET estado = 'PENDIENTE', documento = NULL WHERE vencimiento_id = ?"
+                    + " AND paso = ? AND fecha_vencimiento = ?", new Object[]{r[0], r[1], r[2]});
+            // si era 📎 libre, vuelve al 📝 guiado para que aparezca en la lista
+            db.execSQL("DELETE FROM " + TP + " WHERE vencimiento_id = ? AND paso = '" + PASO_LIBRE
+                    + "' AND fecha_vencimiento = ?", new Object[]{r[0], r[2]});
+            if (ctx != null) Toast.makeText(ctx, "⚠ Se borró el registro de " + v.nombre + " (documento " + r[3]
+                    + "): el " + (pago ? "pago" : "traslado") + " del " + fecha((Integer) r[2])
+                    + " vuelve a quedar 📝 por registrar.", Toast.LENGTH_LONG).show();
+        }
     }
 
     /** 🔎 El usuario elige cuál documento es el registro del pago. */

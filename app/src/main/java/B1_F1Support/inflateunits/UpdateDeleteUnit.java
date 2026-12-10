@@ -200,6 +200,11 @@ public class UpdateDeleteUnit {
                         f1.dynamicQueryByDocumentinUpdate();
                         Toast.makeText(f1.getActivity(),
                                 "Documento eliminado", Toast.LENGTH_SHORT).show();
+                        // ⭐ (10-dic, Jorge) si era el registro de un vencimiento, su 📝 vuelve a pendiente
+                        try {
+                            A1BASES.A42_Vencimientos.actualizarIndicador(f1.getActivity());
+                            A1BASES.A46_IndicadorConciliacion.actualizar(f1.getActivity());
+                        } catch (Exception ignorada) { /* el borrado ya quedó hecho */ }
                         // ⭐ (29-nov) alarma de saldo conciliado y regreso a la conciliación
                         A1BASES.A41_Conciliacion.despuesDeGuardarEnF1(f1.getActivity(), conciliadosAntes);
                     })
