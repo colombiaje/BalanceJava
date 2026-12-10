@@ -724,7 +724,7 @@ public class F2_Cuentas extends DialogFragment {
                 count = account_XAct.getText().toString().length();
                 if (count>29) {
                     //mensajeSimilaresParaNuevas();
-                    Toast.makeText(getActivity(), "Maximo 30 caracteres", Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(getActivity(), "Maximo 30 caracteres", Toast.LENGTH_SHORT).show();
                     account_XAct.setFilters(new InputFilter[] { new InputFilter.LengthFilter(30) });
                 }
 
@@ -768,7 +768,7 @@ public class F2_Cuentas extends DialogFragment {
                 count = emulateAttributesAccount_XAct.getText().toString().length();
                 if (count>29) {
                     //mensajeSimilaresParaNuevas();
-                    Toast.makeText(getActivity(), "Maximo 30 caracteres", Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(getActivity(), "Maximo 30 caracteres", Toast.LENGTH_SHORT).show();
                     emulateAttributesAccount_XAct.setFilters(new InputFilter[] { new InputFilter.LengthFilter(30) });
                 }
 
@@ -1286,17 +1286,17 @@ public class F2_Cuentas extends DialogFragment {
 
         //caso 1 falta el nombre de la cuenta
         if (account_XAct.getText().toString().equals("")) {
-            Toast.makeText(getActivity(), "Falta el nombre de la cuenta", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "Falta el nombre de la cuenta", Toast.LENGTH_LONG).show();
         }
 
         //caso 2 verificar si la cuenta existe en la tabla de la bd
         else if ((llamadaCursorUnaCuenta != null && llamadaCursorUnaCuenta.moveToNext())){
-            Toast.makeText(getActivity() , "! Este nombre de cuenta ya existe ! ", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity() , "! Este nombre de cuenta ya existe ! ", Toast.LENGTH_SHORT).show();
         }
 
         //caso 3 falta seleccionar el tipo de cuenta
         else if (tipoCuentaIdSeleccionado == null) {
-            Toast.makeText(getActivity(), "Falta seleccione el tipo de cuenta", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "Falta seleccione el tipo de cuenta", Toast.LENGTH_LONG).show();
         }
 
         else {
@@ -1320,7 +1320,7 @@ public class F2_Cuentas extends DialogFragment {
             if (conHistorialCuentaNueva_boolean) iniciarHistorialPorNombre(cuentaNueva_String); // ⭐ historial P1
 
             cleanClickFieldsAccount();
-            Toast.makeText(getActivity(), "! Registro de cuenta nueva guardado ! ", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "! Registro de cuenta nueva guardado ! ", Toast.LENGTH_SHORT).show();
             cuentaSeleccionadaAqui = cuentaNueva_String;
             emulateAttributesAccount_XAct.setText("");
 
@@ -1438,7 +1438,7 @@ public class F2_Cuentas extends DialogFragment {
         guardarYAgregarOtro_XBt.setOnClickListener(v -> {
             String nombre = nombreArticulo_XEt.getText().toString().trim();
             if (nombre.isEmpty()) {
-                Toast.makeText(getActivity(), "Falta el nombre del artículo",
+                A1BASES.A47_Aviso.makeText(getActivity(), "Falta el nombre del artículo",
                         Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -1479,12 +1479,12 @@ public class F2_Cuentas extends DialogFragment {
         try {
             new A12_InventarioHelper().insertarItemInventario(
                     db, cuentaId, nombre, unidad.isEmpty() ? null : unidad, decimales);
-            Toast.makeText(getActivity(), "Artículo \"" + nombre + "\" guardado",
+            A1BASES.A47_Aviso.makeText(getActivity(), "Artículo \"" + nombre + "\" guardado",
                     Toast.LENGTH_SHORT).show();
             return true;
         } catch (Exception e) {
             Log.e("F2_DEBUG", "Error al guardar artículo de inventario", e);
-            Toast.makeText(getActivity(),
+            A1BASES.A47_Aviso.makeText(getActivity(),
                     "Error al guardar el artículo: " + e.getMessage(),
                     Toast.LENGTH_LONG).show();
             return false;
@@ -1828,13 +1828,13 @@ public class F2_Cuentas extends DialogFragment {
                 }
 
             } else {
-                Toast.makeText(getActivity(), "No existe la cuenta", Toast.LENGTH_SHORT).show();
+                A1BASES.A47_Aviso.makeText(getActivity(), "No existe la cuenta", Toast.LENGTH_SHORT).show();
                 db.close();
             }
         }
 
         else {
-            Toast.makeText(getActivity(), "Escribir el nombre de la cuenta a consultar", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "Escribir el nombre de la cuenta a consultar", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1880,7 +1880,7 @@ public class F2_Cuentas extends DialogFragment {
                                     account_XAct.requestFocus(); // Establece el foco en el campo
                                     account_XAct.setSelection(account_XAct.getText().length());// Coloca el cursor al final del texto actual
                                     account_XAct.setCursorVisible(true);// Asegura que el cursor parpadee
-                                    Toast.makeText(view.getContext(), "Acción realizada", Toast.LENGTH_SHORT).show();
+                                    A1BASES.A47_Aviso.makeText(view.getContext(), "Acción realizada", Toast.LENGTH_SHORT).show();
                                 },
                                 "No Aceptar", // Texto del botón negativo
                                 Color.YELLOW, // Color del texto del botón negativo
@@ -1970,7 +1970,7 @@ public class F2_Cuentas extends DialogFragment {
                     .show();
         } catch (Exception e) {
             Log.e(TAG, "No se pudo iniciar el historial: " + e.getMessage(), e);
-            Toast.makeText(getActivity(), "No se pudo iniciar el historial: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "No se pudo iniciar el historial: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
             bd.close();
         }
@@ -2013,7 +2013,7 @@ public class F2_Cuentas extends DialogFragment {
                     .setMessage("\"" + nombreOriginalEnModificar_String + "\" tiene cambios sin guardar.")
                     .setPositiveButton("Guardar", (d, w) -> {
                         clickModify(); // si guarda, el formulario se limpia; si cancela, sigue avisando
-                        Toast.makeText(getActivity(), "Toca " + (paso > 0 ? "▶" : "◀") +
+                        A1BASES.A47_Aviso.makeText(getActivity(), "Toca " + (paso > 0 ? "▶" : "◀") +
                                 " para seguir recorriendo", Toast.LENGTH_SHORT).show();
                     })
                     .setNeutralButton("Descartar y seguir", (d, w) -> {
@@ -2041,10 +2041,10 @@ public class F2_Cuentas extends DialogFragment {
         // ⭐ (14-nov, Jorge): recorrido circular — tras la última sigue la primera y viceversa.
         if (nuevo >= filas.size()) {
             nuevo = 0;
-            Toast.makeText(getActivity(), "De nuevo al inicio", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "De nuevo al inicio", Toast.LENGTH_SHORT).show();
         } else if (nuevo < 0) {
             nuevo = filas.size() - 1;
-            Toast.makeText(getActivity(), "Pasa a la última cuenta", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "Pasa a la última cuenta", Toast.LENGTH_SHORT).show();
         }
         ocultarTeclado(); // ⭐ (14-nov) E
         cargarCuentaParaNavegar(filas, nuevo);
@@ -2280,7 +2280,7 @@ public class F2_Cuentas extends DialogFragment {
             // aquí). En vez de caer de vuelta al viejo match por nombre, se aborta y se
             // pide volver a buscar la cuenta.
             if (cuentaIdEnModificar_Long == null) {
-                Toast.makeText(getActivity(),
+                A1BASES.A47_Aviso.makeText(getActivity(),
                         "No se pudo identificar la cuenta a modificar. Vuelve a buscarla.",
                         Toast.LENGTH_LONG).show();
                 return;
@@ -2294,7 +2294,7 @@ public class F2_Cuentas extends DialogFragment {
                     !cuenta.equals(nombreOriginalEnModificar_String);
 
             if (seEstaRenombrando && existeOtraCuentaConNombre(cuenta, cuentaIdEnModificar_Long)) {
-                Toast.makeText(getActivity(), "Ya existe otra cuenta con ese nombre", Toast.LENGTH_LONG).show();
+                A1BASES.A47_Aviso.makeText(getActivity(), "Ya existe otra cuenta con ese nombre", Toast.LENGTH_LONG).show();
                 return;
             }
 
@@ -2351,7 +2351,7 @@ public class F2_Cuentas extends DialogFragment {
         }
 
         else {
-            Toast.makeText(getActivity(), "Debes escribir el nombre y seleccionar el tipo de cuenta", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "Debes escribir el nombre y seleccionar el tipo de cuenta", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -2381,7 +2381,7 @@ public class F2_Cuentas extends DialogFragment {
         }
 
         if (actualizar == 1) {
-            Toast.makeText(getActivity(), fueRenombrado ? "Cuenta renombrada" : "Registro modificado", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), fueRenombrado ? "Cuenta renombrada" : "Registro modificado", Toast.LENGTH_SHORT).show();
             if (fueRenombrado) {
                 notificarActualizacionCuentas();
             } else {
@@ -2423,7 +2423,7 @@ public class F2_Cuentas extends DialogFragment {
                 mostrarDialogoPrimerArticulo(cuentaIdParaDialogoInventario, nombreCuentaParaDialogoInventario);
             }
         } else {
-            Toast.makeText(getActivity(), "La cuenta no existe", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "La cuenta no existe", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -2687,7 +2687,7 @@ public class F2_Cuentas extends DialogFragment {
                     .replace(R.id.consultaAuxiliarF2_XFl, fragment)
                     .commitAllowingStateLoss();
         } catch (Exception e) {
-            Toast.makeText(getActivity(), "No se pudo abrir la consulta", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "No se pudo abrir la consulta", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -2819,7 +2819,7 @@ public class F2_Cuentas extends DialogFragment {
     }
 
     private void mostrarToast (String mensaje) {
-        Toast.makeText(getActivity(), mensaje, Toast.LENGTH_SHORT).show();
+        A1BASES.A47_Aviso.makeText(getActivity(), mensaje, Toast.LENGTH_SHORT).show();
     }
 
     public void limpiarTextoEnCuentaABuscar () {
@@ -2884,7 +2884,7 @@ public class F2_Cuentas extends DialogFragment {
      */
     private void mostrarToastConDelay(String mensaje, int delay) {
         new Handler(Looper.getMainLooper()).postDelayed(() ->
-                        Toast.makeText(getActivity(), mensaje, Toast.LENGTH_SHORT).show(),
+                        A1BASES.A47_Aviso.makeText(getActivity(), mensaje, Toast.LENGTH_SHORT).show(),
                 delay
         );
     }
@@ -2944,7 +2944,7 @@ public class F2_Cuentas extends DialogFragment {
                 .setPositiveButton("Revisar", (d, w) -> {
                     int io = origen.getSelectedItemPosition(), id = destino.getSelectedItemPosition();
                     if (io == 0 || id == 0) {
-                        Toast.makeText(getActivity(), "Elige las dos cuentas.", Toast.LENGTH_LONG).show();
+                        A1BASES.A47_Aviso.makeText(getActivity(), "Elige las dos cuentas.", Toast.LENGTH_LONG).show();
                         return;
                     }
                     revisarFusion((Long) cuentas.get(io - 1)[0], (Long) cuentas.get(id - 1)[0]);
@@ -2989,7 +2989,7 @@ public class F2_Cuentas extends DialogFragment {
 
     private void ejecutarFusion(long origen, long destino) {
         final Context app = requireContext().getApplicationContext();
-        Toast.makeText(getActivity(), "Respaldando y fusionando…", Toast.LENGTH_SHORT).show();
+        A1BASES.A47_Aviso.makeText(getActivity(), "Respaldando y fusionando…", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             String titulo, texto;
             A1BASES.A32_Respaldos.Resultado antes = A1BASES.A32_Respaldos.puntoDeRestauracion(app, "antes-fusion");

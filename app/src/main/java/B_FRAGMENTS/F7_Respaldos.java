@@ -295,7 +295,7 @@ public class F7_Respaldos extends Fragment {
                     public void alTerminarDrive(boolean ok, String mensaje) {
                         if (!isAdded()) return;
                         refrescarEstado();
-                        Toast.makeText(requireContext(), (ok ? "✓ " : "✗ ") + mensaje, Toast.LENGTH_LONG).show();
+                        A1BASES.A47_Aviso.makeText(requireContext(), (ok ? "✓ " : "✗ ") + mensaje, Toast.LENGTH_LONG).show();
                     }
                 });
     }
@@ -306,7 +306,7 @@ public class F7_Respaldos extends Fragment {
     private void elegirRespaldoLocal() {
         List<File> locales = A32_Respaldos.respaldosLocales();
         if (locales.isEmpty()) {
-            Toast.makeText(requireContext(), "No hay respaldos completos en este equipo.", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(requireContext(), "No hay respaldos completos en este equipo.", Toast.LENGTH_LONG).show();
             return;
         }
         // ⭐ CAMBIO (21-nov, Jorge): cada copia muestra cuántas cuentas y transacciones tiene
@@ -361,11 +361,11 @@ public class F7_Respaldos extends Fragment {
                 cerrarEspera();
                 if (!isAdded()) return;
                 if (fin == null) {
-                    Toast.makeText(requireContext(), "No se pudo consultar Drive: " + err, Toast.LENGTH_LONG).show();
+                    A1BASES.A47_Aviso.makeText(requireContext(), "No se pudo consultar Drive: " + err, Toast.LENGTH_LONG).show();
                     return;
                 }
                 if (fin.isEmpty()) {
-                    Toast.makeText(requireContext(), "No hay respaldos completos en Drive.", Toast.LENGTH_LONG).show();
+                    A1BASES.A47_Aviso.makeText(requireContext(), "No hay respaldos completos en Drive.", Toast.LENGTH_LONG).show();
                     return;
                 }
                 String[] items = new String[fin.size()];
@@ -399,7 +399,7 @@ public class F7_Respaldos extends Fragment {
                 cerrarEspera();
                 if (!isAdded()) return;
                 if (fin == null) {
-                    Toast.makeText(requireContext(), "No se pudo descargar: " + err + ". No se cambió nada.", Toast.LENGTH_LONG).show();
+                    A1BASES.A47_Aviso.makeText(requireContext(), "No se pudo descargar: " + err + ". No se cambió nada.", Toast.LENGTH_LONG).show();
                     return;
                 }
                 revisarYConfirmar(fin, elegido[1], "Drive");
@@ -511,7 +511,7 @@ public class F7_Respaldos extends Fragment {
     private void elegirRespaldoParaExportar(boolean todas) {
         List<File> locales = A32_Respaldos.respaldosLocales();
         if (locales.isEmpty()) {
-            Toast.makeText(requireContext(), "No hay respaldos .db en este equipo.", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(requireContext(), "No hay respaldos .db en este equipo.", Toast.LENGTH_LONG).show();
             return;
         }
         String[] items = new String[locales.size()];
@@ -533,7 +533,7 @@ public class F7_Respaldos extends Fragment {
         try {
             tablas = A32_Respaldos.tablasDeRespaldo(db);
         } catch (Exception e) {
-            Toast.makeText(requireContext(), "No se pudo abrir el respaldo: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(requireContext(), "No se pudo abrir el respaldo: " + e.getMessage(), Toast.LENGTH_LONG).show();
             return;
         }
         String[] items = new String[tablas.size()];
@@ -572,7 +572,7 @@ public class F7_Respaldos extends Fragment {
             A32_Respaldos.Exportacion r = A32_Respaldos.exportarTodasLasTablas(app, db, new A32_Respaldos.Escucha() {
                 @Override public void alTerminarLocal(A32_Respaldos.Resultado x) { }
                 @Override public void alTerminarDrive(boolean ok, String mensaje) {
-                    Toast.makeText(app, (ok ? "✓ " : "✗ ") + mensaje, Toast.LENGTH_LONG).show();
+                    A1BASES.A47_Aviso.makeText(app, (ok ? "✓ " : "✗ ") + mensaje, Toast.LENGTH_LONG).show();
                 }
             });
             principal.post(() -> {
@@ -683,7 +683,7 @@ public class F7_Respaldos extends Fragment {
                 cerrarEspera();
                 if (!isAdded()) return;
                 if (err != null) {
-                    Toast.makeText(requireContext(), "No se pudieron descartar: " + err, Toast.LENGTH_LONG).show();
+                    A1BASES.A47_Aviso.makeText(requireContext(), "No se pudieron descartar: " + err, Toast.LENGTH_LONG).show();
                     return;
                 }
                 enviarASheets(plantillaSaldos);
@@ -938,13 +938,13 @@ public class F7_Respaldos extends Fragment {
 
     private void abrirEnlace(String enlace) {
         if (enlace == null) {
-            Toast.makeText(requireContext(), "La hoja no trae enlace; ábrela desde Drive.", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(requireContext(), "La hoja no trae enlace; ábrela desde Drive.", Toast.LENGTH_LONG).show();
             return;
         }
         try {
             startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(enlace)));
         } catch (Exception e) {
-            Toast.makeText(requireContext(), "No se pudo abrir: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(requireContext(), "No se pudo abrir: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -962,7 +962,7 @@ public class F7_Respaldos extends Fragment {
                 .setPositiveButton("Guardar", (d, w) -> {
                     String nuevo = campo.getText().toString().trim().replaceAll("[^A-Za-z0-9-]", "");
                     if (nuevo.isEmpty()) {
-                        Toast.makeText(requireContext(), "Escribe letras o números.", Toast.LENGTH_SHORT).show();
+                        A1BASES.A47_Aviso.makeText(requireContext(), "Escribe letras o números.", Toast.LENGTH_SHORT).show();
                         return;
                     }
                     A32_Respaldos.cambiarEquipo(requireContext(), nuevo);
@@ -981,7 +981,7 @@ public class F7_Respaldos extends Fragment {
                     requireActivity().findViewById(R.id.nav_view);
             menu.getMenu().performIdentifierAction(destino, 0);
         } catch (Exception e) {
-            Toast.makeText(requireContext(), "No se pudo abrir la pantalla.", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(requireContext(), "No se pudo abrir la pantalla.", Toast.LENGTH_SHORT).show();
         }
     }
 

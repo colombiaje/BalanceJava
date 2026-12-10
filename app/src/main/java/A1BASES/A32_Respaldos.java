@@ -926,7 +926,7 @@ public class A32_Respaldos {
                         .putString(CLAVE_AUTO_DRIVE, r.ok ? "… subiendo" : "— no se subió (falló la copia local)")
                         .apply();
                 if (!r.ok) {
-                    android.widget.Toast.makeText(app, "✗ Respaldo automático: " + r.mensaje,
+                    android.widget.A1BASES.A47_Aviso.makeText(app, "✗ Respaldo automático: " + r.mensaje,
                             android.widget.Toast.LENGTH_LONG).show();
                 }
             }
@@ -935,7 +935,7 @@ public class A32_Respaldos {
             public void alTerminarDrive(boolean ok, String mensaje) {
                 sp.edit().putString(CLAVE_AUTO_DRIVE, ok ? "✓ subido" : "✗ " + mensaje).apply();
                 if (!ok) {
-                    android.widget.Toast.makeText(app, "✗ Respaldo automático: " + mensaje,
+                    android.widget.A1BASES.A47_Aviso.makeText(app, "✗ Respaldo automático: " + mensaje,
                             android.widget.Toast.LENGTH_LONG).show();
                 }
             }
@@ -956,7 +956,7 @@ public class A32_Respaldos {
                 String[] drive = subirADrive(app, archivo, tipo, 5);
                 guardarEstadoDrive(app, "ok".equals(drive[0]), drive[1]);
                 if (!"ok".equals(drive[0])) {
-                    PRINCIPAL.post(() -> android.widget.Toast.makeText(app,
+                    PRINCIPAL.post(() -> android.widget.A1BASES.A47_Aviso.makeText(app,
                             "✗ Punto de restauración no subido a Drive: " + drive[1],
                             android.widget.Toast.LENGTH_LONG).show());
                 }

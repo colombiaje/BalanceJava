@@ -63,7 +63,7 @@ public final class A29_AdministrarPlantillasDialogo {
                 .setMessage(mensaje)
                 .setPositiveButton("Actualizar el modelo", (d, w) -> {
                     boolean ok = A27_Plantillas.reemplazarModelo(ctx, plantillaId, null, documento);
-                    Toast.makeText(ctx, ok ? "Modelo de \"" + p.nombre + "\" actualizado"
+                    A1BASES.A47_Aviso.makeText(ctx, ok ? "Modelo de \"" + p.nombre + "\" actualizado"
                             : "No se pudo actualizar", Toast.LENGTH_LONG).show();
                     avisarCambio();
                 })
@@ -113,7 +113,7 @@ public final class A29_AdministrarPlantillasDialogo {
     public void crearDesdeDocumento(List<A3_2_TipoTransaccionesGetsYSets> documento) {
         List<A27_Plantillas.NuevoItem> items = A27_Plantillas.desdeDocumento(documento);
         if (items.isEmpty()) {
-            Toast.makeText(ctx, "No hay ítems en pantalla para crear una plantilla", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(ctx, "No hay ítems en pantalla para crear una plantilla", Toast.LENGTH_LONG).show();
             return;
         }
         A27_Plantillas.Parecido parecido = A27_Plantillas.masParecida(ctx, items, null);
@@ -124,7 +124,7 @@ public final class A29_AdministrarPlantillasDialogo {
                             "¿Actualizar esa plantilla con este documento en lugar de crear otra?")
                     .setPositiveButton("Actualizar esa", (d, w) -> {
                         boolean ok = A27_Plantillas.reemplazarModelo(ctx, parecido.plantilla.id, null, items);
-                        Toast.makeText(ctx, ok ? "Modelo de \"" + parecido.plantilla.nombre + "\" actualizado"
+                        A1BASES.A47_Aviso.makeText(ctx, ok ? "Modelo de \"" + parecido.plantilla.nombre + "\" actualizado"
                                 : "No se pudo actualizar", Toast.LENGTH_LONG).show();
                         avisarCambio();
                     })
@@ -148,17 +148,17 @@ public final class A29_AdministrarPlantillasDialogo {
                 .setPositiveButton("Crear", (d, w) -> {
                     String n = nombre.getText().toString().trim();
                     if (n.isEmpty()) {
-                        Toast.makeText(ctx, "Falta el nombre", Toast.LENGTH_SHORT).show();
+                        A1BASES.A47_Aviso.makeText(ctx, "Falta el nombre", Toast.LENGTH_SHORT).show();
                         return;
                     }
                     A27_Plantillas.Plantilla existente = A27_Plantillas.buscarPorNombre(ctx, n);
                     if (existente != null) {
-                        Toast.makeText(ctx, "Ya existe \"" + existente.nombre + "\"; use otro nombre o actualícela",
+                        A1BASES.A47_Aviso.makeText(ctx, "Ya existe \"" + existente.nombre + "\"; use otro nombre o actualícela",
                                 Toast.LENGTH_LONG).show();
                         return;
                     }
                     long id = A27_Plantillas.crear(ctx, n, periodicidadMarcada(grupo), null, items);
-                    Toast.makeText(ctx, id > 0 ? "Plantilla \"" + n + "\" creada (" +
+                    A1BASES.A47_Aviso.makeText(ctx, id > 0 ? "Plantilla \"" + n + "\" creada (" +
                             A27_Plantillas.listarActivas(ctx).size() + " activas)" : "No se pudo crear",
                             Toast.LENGTH_LONG).show();
                     avisarCambio();
@@ -172,7 +172,7 @@ public final class A29_AdministrarPlantillasDialogo {
     public void administrar() {
         final List<A27_Plantillas.Plantilla> todas = A27_Plantillas.listarTodas(ctx);
         if (todas.isEmpty()) {
-            Toast.makeText(ctx, "Aún no hay plantillas nuevas", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(ctx, "Aún no hay plantillas nuevas", Toast.LENGTH_SHORT).show();
             return;
         }
         int activas = 0;
@@ -212,7 +212,7 @@ public final class A29_AdministrarPlantillasDialogo {
                         case "Desactivar":
                         case "Activar":
                             A27_Plantillas.activar(ctx, p.id, !activa);
-                            Toast.makeText(ctx, "\"" + p.nombre + "\" " + (activa ? "desactivada" : "activada"),
+                            A1BASES.A47_Aviso.makeText(ctx, "\"" + p.nombre + "\" " + (activa ? "desactivada" : "activada"),
                                     Toast.LENGTH_SHORT).show();
                             avisarCambio();
                             administrar();
@@ -235,7 +235,7 @@ public final class A29_AdministrarPlantillasDialogo {
                     String n = nombre.getText().toString().trim();
                     if (n.isEmpty()) return;
                     boolean ok = A27_Plantillas.renombrar(ctx, p.id, n);
-                    Toast.makeText(ctx, ok ? "Renombrada" : "Ese nombre ya lo usa otra plantilla",
+                    A1BASES.A47_Aviso.makeText(ctx, ok ? "Renombrada" : "Ese nombre ya lo usa otra plantilla",
                             Toast.LENGTH_LONG).show();
                     avisarCambio();
                     administrar();
@@ -260,7 +260,7 @@ public final class A29_AdministrarPlantillasDialogo {
                     List<String> conceptos = new ArrayList<>();
                     for (EditText e : campos) conceptos.add(e.getText().toString());
                     A27_Plantillas.actualizarConceptos(ctx, p.id, conceptos);
-                    Toast.makeText(ctx, "Conceptos guardados", Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(ctx, "Conceptos guardados", Toast.LENGTH_SHORT).show();
                     avisarCambio();
                     administrar();
                 })
@@ -290,7 +290,7 @@ public final class A29_AdministrarPlantillasDialogo {
                         "(y el actual queda como anterior, por si quiere volver).")
                 .setPositiveButton("Deshacer", (d, w) -> {
                     boolean ok = A27_Plantillas.restaurarAnterior(ctx, p.id);
-                    Toast.makeText(ctx, ok ? "Modelo restaurado" : "No hay versión anterior",
+                    A1BASES.A47_Aviso.makeText(ctx, ok ? "Modelo restaurado" : "No hay versión anterior",
                             Toast.LENGTH_LONG).show();
                     avisarCambio();
                     administrar();

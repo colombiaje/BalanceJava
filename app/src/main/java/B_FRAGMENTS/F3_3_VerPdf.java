@@ -97,7 +97,7 @@ public class F3_3_VerPdf extends DialogFragment {
             loadPdf(pdfFile);
         } catch (IOException e) {
             e.printStackTrace();
-            Toast.makeText(getActivity(), "Error al cargar el archivo PDF", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "Error al cargar el archivo PDF", Toast.LENGTH_SHORT).show();
         }
 
         return rootView;
@@ -127,7 +127,7 @@ public class F3_3_VerPdf extends DialogFragment {
 
     private void compartirPDFConTablaCuenta() {
         if (pdfFile == null || !pdfFile.exists()) {
-            Toast.makeText(getActivity(), "No se encontró el archivo PDF", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "No se encontró el archivo PDF", Toast.LENGTH_SHORT).show();
             return;
         }
 

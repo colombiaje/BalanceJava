@@ -54,7 +54,7 @@ public final class A28_AsistentePlantillasDialogo {
     public void mostrar() {
         Map<String, List<Version>> familias = familias();
         if (familias.isEmpty()) {
-            Toast.makeText(ctx, "No hay plantillas antiguas para convertir", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(ctx, "No hay plantillas antiguas para convertir", Toast.LENGTH_LONG).show();
             return;
         }
         // ⭐ (15-nov, Jorge): la marca ✓ dice a qué plantilla se convirtió la familia.
@@ -166,7 +166,7 @@ public final class A28_AsistentePlantillasDialogo {
 
     private void crear(String nombre, String periodicidad, Version v, List<String[]> cuentas, String familia) {
         if (nombre.isEmpty()) {
-            Toast.makeText(ctx, "Falta el nombre", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(ctx, "Falta el nombre", Toast.LENGTH_SHORT).show();
             mostrarVersiones(familia, familias().get(familia));
             return;
         }
@@ -178,7 +178,7 @@ public final class A28_AsistentePlantillasDialogo {
                     A27_Plantillas.conceptoDeCuenta(c[0])));
         }
         if (items.isEmpty()) {
-            Toast.makeText(ctx, "Ese documento no tiene ítems utilizables", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(ctx, "Ese documento no tiene ítems utilizables", Toast.LENGTH_LONG).show();
             return;
         }
         A27_Plantillas.Plantilla existente = A27_Plantillas.buscarPorNombre(ctx, nombre);
@@ -195,7 +195,7 @@ public final class A28_AsistentePlantillasDialogo {
                         boolean ok = A27_Plantillas.reemplazarModelo(ctx, parecido.plantilla.id, null,
                                 v.descripcion, items);
                         A27_Plantillas.respaldar(ctx); // ⭐ (15-nov, P3)
-                        Toast.makeText(ctx, ok ? "Modelo de \"" + parecido.plantilla.nombre + "\" actualizado"
+                        A1BASES.A47_Aviso.makeText(ctx, ok ? "Modelo de \"" + parecido.plantilla.nombre + "\" actualizado"
                                 : "No se pudo actualizar", Toast.LENGTH_LONG).show();
                         mostrar();
                     })
@@ -213,7 +213,7 @@ public final class A28_AsistentePlantillasDialogo {
                         boolean ok = A27_Plantillas.reemplazarModelo(ctx, existente.id, periodicidad,
                                 v.descripcion, items);
                         A27_Plantillas.respaldar(ctx); // ⭐ (15-nov, P3)
-                        Toast.makeText(ctx, ok ? "Modelo de \"" + existente.nombre + "\" actualizado"
+                        A1BASES.A47_Aviso.makeText(ctx, ok ? "Modelo de \"" + existente.nombre + "\" actualizado"
                                 : "No se pudo actualizar", Toast.LENGTH_LONG).show();
                         mostrar();
                     })
@@ -228,7 +228,7 @@ public final class A28_AsistentePlantillasDialogo {
         long id = A27_Plantillas.crear(ctx, nombre, periodicidad, v.descripcion, items);
         if (id > 0) A27_Plantillas.respaldar(ctx); // ⭐ (15-nov, P3)
         int activas = A27_Plantillas.listarActivas(ctx).size();
-        Toast.makeText(ctx, id > 0 ? "Plantilla \"" + nombre + "\" creada (" + activas + " activas)"
+        A1BASES.A47_Aviso.makeText(ctx, id > 0 ? "Plantilla \"" + nombre + "\" creada (" + activas + " activas)"
                 : "No se pudo crear la plantilla", Toast.LENGTH_LONG).show();
         mostrar();
     }

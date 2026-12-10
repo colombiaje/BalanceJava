@@ -39,7 +39,7 @@ public class C1_EntradaABalance extends AppCompatActivity {
             public void onClick(View v) {
                 if (usuario_XEt.getText().toString().equals("7600") && password_XEt.getText().toString().equals("7600")) {
 
-                    Toast.makeText(C1_EntradaABalance.this, "Ok Entrada", Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(C1_EntradaABalance.this, "Ok Entrada", Toast.LENGTH_SHORT).show();
                     Intent intent= new Intent(getApplication(), C2_ActivityMenu.class);
                     startActivity(intent);
 
@@ -59,7 +59,7 @@ public class C1_EntradaABalance extends AppCompatActivity {
                         @Override
                         public void onClick(DialogInterface dialog, int which) {
                             dialog.cancel();
-                            Toast.makeText(C11_EntradaABalance.this, "Ok Entrada", Toast.LENGTH_SHORT).show();
+                            A1BASES.A47_Aviso.makeText(C11_EntradaABalance.this, "Ok Entrada", Toast.LENGTH_SHORT).show();
                             Intent intent= new Intent(getApplication(), C21_ActivityMenu.class);
                             startActivity(intent);
 
@@ -69,7 +69,7 @@ public class C1_EntradaABalance extends AppCompatActivity {
                     AlertDialog alertDialog = builder.create();
                     alertDialog.show();*/
                 } else {
-                    Toast.makeText(C1_EntradaABalance.this, "Nombre de usuario y contraseña inválidos", Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(C1_EntradaABalance.this, "Nombre de usuario y contraseña inválidos", Toast.LENGTH_SHORT).show();
                 }
             }
         });

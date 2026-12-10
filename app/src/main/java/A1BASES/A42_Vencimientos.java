@@ -294,7 +294,7 @@ public final class A42_Vencimientos {
         for (V v : leer(db)) {
             if (!v.esUnico() && "REGISTRADO".equals(estadoPaso(db, v.id, "PAGO", v.fecha))) {
                 int sig = avanzarTrasRegistro(db, v.id, v.fecha);
-                if (ctx != null && sig > 0) Toast.makeText(ctx, "✅ " + v.nombre + ": pago ya registrado; próximo vencimiento ≈ "
+                if (ctx != null && sig > 0) A1BASES.A47_Aviso.makeText(ctx, "✅ " + v.nombre + ": pago ya registrado; próximo vencimiento ≈ "
                         + fecha(sig), Toast.LENGTH_LONG).show();
             }
         }
@@ -308,7 +308,7 @@ public final class A42_Vencimientos {
                     && (Integer) cands.get(0)[1] > ultimoCumplido(db, v.id)) {
                 String doc = (String) cands.get(0)[0];
                 int sig = registrarLibre(db, v, doc);
-                if (ctx != null) Toast.makeText(ctx, "✅ " + v.nombre + ": pago detectado en el documento " + doc
+                if (ctx != null) A1BASES.A47_Aviso.makeText(ctx, "✅ " + v.nombre + ": pago detectado en el documento " + doc
                         + (sig > 0 ? ". Próximo vencimiento ≈ " + fecha(sig) : ""), Toast.LENGTH_LONG).show();
             } else if (!cands.isEmpty() || estP != null) {
                 porVerificar.add(new Object[]{v, cands});
@@ -333,13 +333,13 @@ public final class A42_Vencimientos {
                 .setItems(items, (dd, w) -> {
                     String doc = (String) cands.get(w)[0];
                     int sig = registrarLibre(abrir(ctx), v, doc);
-                    Toast.makeText(ctx, "✅ Pago asignado: documento " + doc
+                    A1BASES.A47_Aviso.makeText(ctx, "✅ Pago asignado: documento " + doc
                             + (sig > 0 ? ". Próximo vencimiento ≈ " + fecha(sig) : ""), Toast.LENGTH_LONG).show();
                     if (alAsignar != null) alAsignar.run();
                 })
                 .setPositiveButton("Ninguno: haré un registro nuevo", (dd, w) -> {
                     marcarPaso(abrir(ctx), v.id, PASO_LIBRE, v.fecha, LIBRE_NUEVOS);
-                    Toast.makeText(ctx, "📎 Desde hoy solo cuento tus registros nuevos.", Toast.LENGTH_LONG).show();
+                    A1BASES.A47_Aviso.makeText(ctx, "📎 Desde hoy solo cuento tus registros nuevos.", Toast.LENGTH_LONG).show();
                     if (alNinguno != null) alNinguno.run();
                 })
                 .setNegativeButton("Después", (dd, w) -> { if (alNinguno != null) alNinguno.run(); })
@@ -386,7 +386,7 @@ public final class A42_Vencimientos {
             // si era 📎 libre, vuelve al 📝 guiado para que aparezca en la lista
             db.execSQL("DELETE FROM " + TP + " WHERE vencimiento_id = ? AND paso = '" + PASO_LIBRE
                     + "' AND fecha_vencimiento = ?", new Object[]{r[0], r[2]});
-            if (ctx != null) Toast.makeText(ctx, "⚠ Se borró el registro de " + v.nombre + " (documento " + r[3]
+            if (ctx != null) A1BASES.A47_Aviso.makeText(ctx, "⚠ Se borró el registro de " + v.nombre + " (documento " + r[3]
                     + "): el " + (pago ? "pago" : "traslado") + " del " + fecha((Integer) r[2])
                     + " vuelve a quedar 📝 por registrar.", Toast.LENGTH_LONG).show();
         }
@@ -405,7 +405,7 @@ public final class A42_Vencimientos {
                 .setItems(items, (dd, w) -> {
                     String doc = (String) cands.get(w)[0];
                     int sig = registrarLibre(abrir(ctx), v, doc);
-                    Toast.makeText(ctx, "✅ Pago registrado con el documento " + doc
+                    A1BASES.A47_Aviso.makeText(ctx, "✅ Pago registrado con el documento " + doc
                             + (sig > 0 ? ". Próximo vencimiento ≈ " + fecha(sig) : ""), Toast.LENGTH_LONG).show();
                     if (alTerminar != null) alTerminar.run();
                 })
@@ -472,7 +472,7 @@ public final class A42_Vencimientos {
                 if (doc == null) return;
                 B_FRAGMENTS.F1_CrudDocumento f1 = A45_RegistroVencimientos.f1Visible(ctx);
                 if (f1 == null) {
-                    Toast.makeText(ctx, "Documento " + doc + ": ábrelo desde F1 (lista 📅).", Toast.LENGTH_LONG).show();
+                    A1BASES.A47_Aviso.makeText(ctx, "Documento " + doc + ": ábrelo desde F1 (lista 📅).", Toast.LENGTH_LONG).show();
                     return;
                 }
                 if (formulario != null) formulario.dismiss();
@@ -523,13 +523,13 @@ public final class A42_Vencimientos {
                         int[] h = A44_AvisosVencimientos.hora(ctx);
                         new android.app.TimePickerDialog(ctx, (tp, hh, mm) -> {
                             A44_AvisosVencimientos.guardarHora(ctx, hh, mm);
-                            Toast.makeText(ctx, "Aviso diario a las " + A44_AvisosVencimientos.horaTexto(ctx),
+                            A1BASES.A47_Aviso.makeText(ctx, "Aviso diario a las " + A44_AvisosVencimientos.horaTexto(ctx),
                                     Toast.LENGTH_LONG).show();
                             mostrar(ctx);
                         }, h[0], h[1], false).show();
                     } else {
                         if (!A44_AvisosVencimientos.notificar(ctx, true)) {
-                            Toast.makeText(ctx, "Sin permiso de notificaciones: actívalo en Ajustes › Apps › Balance.",
+                            A1BASES.A47_Aviso.makeText(ctx, "Sin permiso de notificaciones: actívalo en Ajustes › Apps › Balance.",
                                     Toast.LENGTH_LONG).show();
                         }
                         mostrar(ctx);
@@ -991,7 +991,7 @@ public final class A42_Vencimientos {
 
     static void mostrarSugerencia(Context ctx, Long cuentaId, String cuenta, int holgura, AlAplicar alAplicar) {
         if (cuentaId == null) {
-            Toast.makeText(ctx, "Primero escoge la cuenta del vencimiento.", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(ctx, "Primero escoge la cuenta del vencimiento.", Toast.LENGTH_LONG).show();
             return;
         }
         Sugerencia s = sugerir(abrir(ctx), cuentaId, holgura);
@@ -1194,7 +1194,7 @@ public final class A42_Vencimientos {
                     else if (w == 1) elegirFecha(ctx, v.fecha, f -> {
                         abrir(ctx).execSQL("UPDATE " + T + " SET fecha_proxima = ? WHERE vencimiento_id = ?",
                                 new Object[]{f, v.id});
-                        Toast.makeText(ctx, v.nombre + ": " + fecha(f), Toast.LENGTH_SHORT).show();
+                        A1BASES.A47_Aviso.makeText(ctx, v.nombre + ": " + fecha(f), Toast.LENGTH_SHORT).show();
                         mostrar(ctx);
                     }, () -> mostrar(ctx));
                     else if (w == 2) formulario(ctx, v);
@@ -1204,7 +1204,7 @@ public final class A42_Vencimientos {
                             abrir(ctx).execSQL("UPDATE " + T + " SET periodo_meses = ?, fecha_proxima = ?, dia_habitual = ?,"
                                     + " tipo = 'MENSUAL' WHERE vencimiento_id = ?",
                                     new Object[]{per, f, aFecha(f).getDayOfMonth(), v.id});
-                            Toast.makeText(ctx, v.nombre + ": " + periodoTx(per) + ", próximo " + fecha(f), Toast.LENGTH_LONG).show();
+                            A1BASES.A47_Aviso.makeText(ctx, v.nombre + ": " + periodoTx(per) + ", próximo " + fecha(f), Toast.LENGTH_LONG).show();
                             mostrar(ctx);
                         });
                     }
@@ -1237,7 +1237,7 @@ public final class A42_Vencimientos {
             int sig = estimarSiguiente(db, v.id, v.fecha, v.periodo);
             db.execSQL("UPDATE " + T + " SET fecha_proxima = ?, ultimo_cumplido = ?, fecha_confirmada = 0 WHERE vencimiento_id = ?",
                     new Object[]{sig, hoy(), v.id});
-            Toast.makeText(ctx, "✔ " + v.nombre + ": fecha vencida. Próximo: " + fecha(sig) + " (corrígelo con la factura).",
+            A1BASES.A47_Aviso.makeText(ctx, "✔ " + v.nombre + ": fecha vencida. Próximo: " + fecha(sig) + " (corrígelo con la factura).",
                     Toast.LENGTH_LONG).show();
             mostrar(ctx);
             return;
@@ -1249,7 +1249,7 @@ public final class A42_Vencimientos {
                 .setNeutralButton("✔ Se cerró", (dd, w) -> {
                     db.execSQL("UPDATE " + T + " SET activo = 0, ultimo_cumplido = ? WHERE vencimiento_id = ?",
                             new Object[]{hoy(), v.id});
-                    Toast.makeText(ctx, "✔ " + v.nombre + ": cerrada, sale de la lista.", Toast.LENGTH_LONG).show();
+                    A1BASES.A47_Aviso.makeText(ctx, "✔ " + v.nombre + ": cerrada, sale de la lista.", Toast.LENGTH_LONG).show();
                     mostrar(ctx);
                 })
                 .setNegativeButton("Cancelar", (dd, w) -> mostrar(ctx))
@@ -1283,7 +1283,7 @@ public final class A42_Vencimientos {
     private static void guardarRenovacion(Context ctx, V v, Long cuentaId, int f) {
         abrir(ctx).execSQL("UPDATE " + T + " SET fecha_proxima = ?, cuenta_id = ?, ultimo_cumplido = ? WHERE vencimiento_id = ?",
                 new Object[]{f, cuentaId, hoy(), v.id});
-        Toast.makeText(ctx, "🔁 " + v.nombre + ": nuevo vencimiento " + fecha(f), Toast.LENGTH_LONG).show();
+        A1BASES.A47_Aviso.makeText(ctx, "🔁 " + v.nombre + ": nuevo vencimiento " + fecha(f), Toast.LENGTH_LONG).show();
         mostrar(ctx);
     }
 
@@ -1706,16 +1706,16 @@ public final class A42_Vencimientos {
             libreBt.setOnClickListener(x -> {
                 SQLiteDatabase db = abrir(ctx);
                 if ("REGISTRADO".equals(estadoPaso(db, v.id, "PAGO", v.fecha))) {
-                    Toast.makeText(ctx, "El pago de este período ya está registrado.", Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(ctx, "El pago de este período ya está registrado.", Toast.LENGTH_SHORT).show();
                     return;
                 }
                 if (esLibre(db, v.id, v.fecha)) {
                     deshacerPaso(db, v.id, PASO_LIBRE, v.fecha);
-                    Toast.makeText(ctx, "Vuelve el registro con 📝 para este período.", Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(ctx, "Vuelve el registro con 📝 para este período.", Toast.LENGTH_SHORT).show();
                 } else {
                     if (A45_RegistroVencimientos.enBorrador(ctx, v.id, "PAGO", v.fecha)
                             || A45_RegistroVencimientos.enBorrador(ctx, v.id, "TRASLADO", v.fecha)) {
-                        Toast.makeText(ctx, "Hay un borrador de este vencimiento en F1 › Nuevo: guárdalo o descártalo primero.",
+                        A1BASES.A47_Aviso.makeText(ctx, "Hay un borrador de este vencimiento en F1 › Nuevo: guárdalo o descártalo primero.",
                                 Toast.LENGTH_LONG).show();
                         return;
                     }
@@ -1729,7 +1729,7 @@ public final class A42_Vencimientos {
                             && (Integer) cands.get(0)[1] > ultimoCumplido(db, v.id)) {
                         String doc = (String) cands.get(0)[0];
                         int sig = registrarLibre(db, v, doc);
-                        Toast.makeText(ctx, "✅ " + v.nombre + ": pago ya registrado en el documento " + doc
+                        A1BASES.A47_Aviso.makeText(ctx, "✅ " + v.nombre + ": pago ya registrado en el documento " + doc
                                 + (sig > 0 ? ". Próximo vencimiento ≈ " + fecha(sig) : ""), Toast.LENGTH_LONG).show();
                         if (dlg[0] != null) dlg[0].dismiss();
                         mostrar(ctx);
@@ -1740,7 +1740,7 @@ public final class A42_Vencimientos {
                             mostrar(ctx);
                         }, () -> pintarPasos[0].run());
                     } else {
-                        Toast.makeText(ctx, "📎 Registra donde quieras (documento del día o uno en Edición), con la fecha que"
+                        A1BASES.A47_Aviso.makeText(ctx, "📎 Registra donde quieras (documento del día o uno en Edición), con la fecha que"
                                 + " quieras. Al guardar lo detecto (mejor si el detalle dice \"pago\").", Toast.LENGTH_LONG).show();
                     }
                 }
@@ -1761,7 +1761,7 @@ public final class A42_Vencimientos {
                             });
                         } else if (est == null) {
                             marcarPaso(db, v.id, paso, v.fecha, "PENDIENTE");
-                            Toast.makeText(ctx, "📎 Pagado: haz tu registro en F1; al guardar lo detecto.",
+                            A1BASES.A47_Aviso.makeText(ctx, "📎 Pagado: haz tu registro en F1; al guardar lo detecto.",
                                     Toast.LENGTH_LONG).show();
                             pintarPasos[0].run();
                         } else {
@@ -1785,12 +1785,12 @@ public final class A42_Vencimientos {
                         // traslado con bolsillo interno del banco (o con 📎): solo recordatorio, sin registro
                         boolean soloRecordatorio = "TRASLADO".equals(paso) && (bolsilloId[0] == null || libre);
                         marcarPaso(db, v.id, paso, v.fecha, soloRecordatorio ? "HECHO" : "PENDIENTE");
-                        Toast.makeText(ctx, soloRecordatorio ? (libre ? "✅ Traslado hecho (recordatorio: el registro lo haces tú)"
+                        A1BASES.A47_Aviso.makeText(ctx, soloRecordatorio ? (libre ? "✅ Traslado hecho (recordatorio: el registro lo haces tú)"
                                 : "✅ Traslado hecho (bolsillo interno: sin registro)")
                                 : "📝 Queda pendiente el registro en F1", Toast.LENGTH_LONG).show();
                         pintarPasos[0].run();
                     } else if ("REGISTRADO".equals(est)) {
-                        Toast.makeText(ctx, "Ya está registrado en la contabilidad.", Toast.LENGTH_SHORT).show();
+                        A1BASES.A47_Aviso.makeText(ctx, "Ya está registrado en la contabilidad.", Toast.LENGTH_SHORT).show();
                     } else if ("PENDIENTE".equals(est)) {
                         // ⭐ (6-dic, fase 2) registrar ahora o deshacer
                         new AlertDialog.Builder(ctx)
@@ -2031,7 +2031,7 @@ public final class A42_Vencimientos {
      */
     private static void historialPagos(Context ctx, Long cuentaId, String titulo) {
         if (cuentaId == null) {
-            Toast.makeText(ctx, "El vencimiento no tiene cuenta.", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(ctx, "El vencimiento no tiene cuenta.", Toast.LENGTH_LONG).show();
             return;
         }
         String f = A12_InventarioHelper.SQL_FECHA_LINEA;
@@ -2202,7 +2202,7 @@ public final class A42_Vencimientos {
         b.setText(nada ? "⏰" : soloVerif ? "🔎" : soloPend ? "📝" : "⏰");
         b.setContentDescription(detalle);
         b.setOnLongClickListener(x -> {
-            Toast.makeText(act, detalle, Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(act, detalle, Toast.LENGTH_LONG).show();
             return true;
         });
         b.setTextSize(24);

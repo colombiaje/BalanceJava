@@ -81,7 +81,7 @@ public class ExecuteButtonsUnit {
 
             } catch (Exception e) {
                 Log.e("ExecuteButtonsUnit", "Error saving document", e);
-                Toast.makeText(f1.getActivity(),
+                A1BASES.A47_Aviso.makeText(f1.getActivity(),
                         "Error al guardar: " + e.getMessage(),
                         Toast.LENGTH_LONG).show();
             }
@@ -156,7 +156,7 @@ public class ExecuteButtonsUnit {
                         }
                         break;
                     default:
-                        Toast.makeText(f1.getActivity(),
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                 "Opción no reconocida: " + radioName,
                                 Toast.LENGTH_SHORT).show();
                         return;
@@ -169,7 +169,7 @@ public class ExecuteButtonsUnit {
 
             } catch (Exception e) {
                 Log.e("ExecuteButtonsUnit", "Error saving document", e);
-                Toast.makeText(f1.getActivity(),
+                A1BASES.A47_Aviso.makeText(f1.getActivity(),
                         "Error al guardar: " + e.getMessage(),
                         Toast.LENGTH_LONG).show();
             }
@@ -186,7 +186,7 @@ public class ExecuteButtonsUnit {
                 anchorId,
                 null,
                 Color.YELLOW,
-                v -> Toast.makeText(f1.getActivity(),
+                v -> A1BASES.A47_Aviso.makeText(f1.getActivity(),
                         "Acción realizada", Toast.LENGTH_SHORT).show()
         );
     }
@@ -210,14 +210,14 @@ public class ExecuteButtonsUnit {
                             f1.deleteCsvBackupsCRUD(R.id.updateDelete_XRb);
                             f1.setInvisibleUpdateAndDeleteAntesDeEditar();
                         } else {
-                            Toast.makeText(f1.getActivity(),
+                            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                     "No se seleccionó una opción válida",
                                     Toast.LENGTH_SHORT).show();
                             return;
                         }
                         f1.clearViewsValuesForInitializeCRUD();
                         f1.clearArrayListsCRUD();
-                        Toast.makeText(f1.getActivity(),
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                 "Se limpió el documento", Toast.LENGTH_LONG).show();
                     })
                     .setNegativeButton("No", null)

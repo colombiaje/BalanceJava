@@ -174,12 +174,12 @@ public final class A38_InventarioPendienteDialogo {
                         try {
                             n = helper.omitir(dbw, cuentaId, linea, w == 0);
                         } catch (Exception e) {
-                            Toast.makeText(ctx, "No se omitió: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                            A1BASES.A47_Aviso.makeText(ctx, "No se omitió: " + e.getMessage(), Toast.LENGTH_LONG).show();
                             return;
                         } finally {
                             dbw.close();
                         }
-                        Toast.makeText(ctx, "✓ " + n + " línea(s) omitida(s): quedan sin inventario. "
+                        A1BASES.A47_Aviso.makeText(ctx, "✓ " + n + " línea(s) omitida(s): quedan sin inventario. "
                                 + "Mantén presionado 📦 para restaurarlas.", Toast.LENGTH_LONG).show();
                         dialogo.dismiss();
                         if (alGuardar != null) alGuardar.run();
@@ -198,11 +198,11 @@ public final class A38_InventarioPendienteDialogo {
                 try {
                     u = A12_InventarioHelper.aInterno(unidades.getText().toString(), it.decimales);
                 } catch (Exception e) {
-                    Toast.makeText(ctx, e.getMessage(), Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(ctx, e.getMessage(), Toast.LENGTH_SHORT).show();
                     return;
                 }
                 if (u <= 0) {
-                    Toast.makeText(ctx, "Escribe las unidades (mayor que 0).", Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(ctx, "Escribe las unidades (mayor que 0).", Toast.LENGTH_SHORT).show();
                     return;
                 }
                 SQLiteDatabase dbw = abrir(ctx);
@@ -222,12 +222,12 @@ public final class A38_InventarioPendienteDialogo {
                         dbw.endTransaction();
                     }
                 } catch (Exception e) {
-                    Toast.makeText(ctx, "No se guardó: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    A1BASES.A47_Aviso.makeText(ctx, "No se guardó: " + e.getMessage(), Toast.LENGTH_LONG).show();
                     return;
                 } finally {
                     dbw.close();
                 }
-                Toast.makeText(ctx, "✓ Inventario asignado: " + it.nombre + ", "
+                A1BASES.A47_Aviso.makeText(ctx, "✓ Inventario asignado: " + it.nombre + ", "
                         + A12_InventarioHelper.formatear(salida ? -u : u, it.decimales) + " unidades",
                         Toast.LENGTH_LONG).show();
                 dialogo.dismiss();
@@ -259,7 +259,7 @@ public final class A38_InventarioPendienteDialogo {
                 .setPositiveButton("Crear", (dd, w) -> {
                     String n = nombre.getText().toString().trim();
                     if (n.isEmpty()) {
-                        Toast.makeText(ctx, "Falta el nombre del artículo.", Toast.LENGTH_SHORT).show();
+                        A1BASES.A47_Aviso.makeText(ctx, "Falta el nombre del artículo.", Toast.LENGTH_SHORT).show();
                         return;
                     }
                     SQLiteDatabase db = abrir(ctx);
@@ -267,7 +267,7 @@ public final class A38_InventarioPendienteDialogo {
                         new A12_InventarioHelper().insertarItemInventario(db, cuentaId, n, unidad.getText().toString().trim(),
                                 decimales.getSelectedItemPosition());
                     } catch (Exception e) {
-                        Toast.makeText(ctx, "No se creó: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        A1BASES.A47_Aviso.makeText(ctx, "No se creó: " + e.getMessage(), Toast.LENGTH_LONG).show();
                         return;
                     } finally {
                         db.close();

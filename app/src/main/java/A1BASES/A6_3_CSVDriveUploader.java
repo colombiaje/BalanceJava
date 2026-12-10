@@ -67,11 +67,11 @@ public class A6_3_CSVDriveUploader {
             } else {
                 String mensaje = "✗ El archivo no existe: " + nombreArchivo;
                 Log.e("CSVDriveUploader", mensaje);
-                Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show();
+                A1BASES.A47_Aviso.makeText(context, mensaje, Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
             Log.e("CSVDriveUploader", "✗✗✗ ERROR en guardarYSubirTransacciones: " + e.getMessage(), e);
-            Toast.makeText(context, "Error al procesar backup: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(context, "Error al procesar backup: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
 
         Log.d("CSVDriveUploader", "═══════════════════════════════════════");
@@ -119,11 +119,11 @@ public class A6_3_CSVDriveUploader {
             } else {
                 String mensaje = "El archivo no existe: " + nombreArchivo;
                 Log.e(TAG, mensaje);
-                Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show();
+                A1BASES.A47_Aviso.makeText(context, mensaje, Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
             Log.e(TAG, "Error en guardarYSubirCuentas: " + e.getMessage(), e);
-            Toast.makeText(context, "Error al procesar backup de cuentas: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(context, "Error al procesar backup de cuentas: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -177,11 +177,11 @@ public class A6_3_CSVDriveUploader {
             } else {
                 String mensaje = "El archivo no existe: " + nombreArchivo;
                 Log.e(TAG, mensaje);
-                Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show();
+                A1BASES.A47_Aviso.makeText(context, mensaje, Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
             Log.e(TAG, "Error en subirArchivoCuentasExistenteADrive: " + e.getMessage(), e);
-            Toast.makeText(context, "Error al subir backup de cuentas: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(context, "Error al subir backup de cuentas: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 }

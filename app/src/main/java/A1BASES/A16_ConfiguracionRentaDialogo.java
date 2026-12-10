@@ -165,14 +165,14 @@ public class A16_ConfiguracionRentaDialogo {
         moneda = moneda.trim().toUpperCase(java.util.Locale.ROOT);
         int dia = entero(diaTexto, -1);
         if (pais.isEmpty() || moneda.isEmpty()) {
-            Toast.makeText(context, "Falta el país o la moneda; no se guardó", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Falta el país o la moneda; no se guardó", Toast.LENGTH_LONG).show();
             return;
         }
         // ⭐ NUEVO (12-nov, Jorge): nunca se guarda un país con una moneda que no es la suya.
         String obligatoria = A20_Informacion.monedaDePais(pais);
         if (obligatoria != null) moneda = obligatoria;
         if (dia < 1 || dia > DIAS_MES[mes - 1]) {
-            Toast.makeText(context, "Día de inicio no válido para " + MESES[mes - 1] + "; no se guardó",
+            A1BASES.A47_Aviso.makeText(context, "Día de inicio no válido para " + MESES[mes - 1] + "; no se guardó",
                     Toast.LENGTH_LONG).show();
             return;
         }
@@ -185,12 +185,12 @@ public class A16_ConfiguracionRentaDialogo {
             cv.put("inicio_anio_fiscal_dia", dia);
             db.update(A1_1_AyudanteBD.TABLE_CONFIGURACION_APP, cv, "config_id = 1", null);
             int asignadas = A1_1_AyudanteBD.asignarRenglonYSoportePendientes(db);
-            Toast.makeText(context, "Configuración guardada" +
+            A1BASES.A47_Aviso.makeText(context, "Configuración guardada" +
                     (asignadas > 0 ? "; " + asignadas + " cuentas recibieron renglón por defecto" : ""),
                     Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Log.e(TAG, "No se pudo guardar la configuración: " + e.getMessage(), e);
-            Toast.makeText(context, "Error al guardar: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Error al guardar: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
             db.close();
         }
@@ -304,7 +304,7 @@ public class A16_ConfiguracionRentaDialogo {
                     .show();
         } catch (Exception e) {
             Log.e(TAG, "No se pudo importar la plantilla: " + e.getMessage(), e);
-            Toast.makeText(context, "Error al importar: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Error al importar: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
             db.close();
         }
@@ -324,10 +324,10 @@ public class A16_ConfiguracionRentaDialogo {
             } finally {
                 db.endTransaction();
             }
-            Toast.makeText(context, "Fotos restauradas: " + filas + " filas", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Fotos restauradas: " + filas + " filas", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Log.e(TAG, "No se pudieron restaurar las fotos: " + e.getMessage(), e);
-            Toast.makeText(context, "Error al restaurar: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Error al restaurar: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
             db.close();
         }
@@ -346,10 +346,10 @@ public class A16_ConfiguracionRentaDialogo {
             } finally {
                 db.endTransaction();
             }
-            Toast.makeText(context, "Soportes restaurados: " + filas + " filas", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Soportes restaurados: " + filas + " filas", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Log.e(TAG, "No se pudieron restaurar los soportes: " + e.getMessage(), e);
-            Toast.makeText(context, "Error al restaurar: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Error al restaurar: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
             db.close();
         }
@@ -368,10 +368,10 @@ public class A16_ConfiguracionRentaDialogo {
             } finally {
                 db.endTransaction();
             }
-            Toast.makeText(context, "Ajustes restaurados: " + filas + " partidas", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Ajustes restaurados: " + filas + " partidas", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Log.e(TAG, "No se pudieron restaurar los ajustes: " + e.getMessage(), e);
-            Toast.makeText(context, "Error al restaurar: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Error al restaurar: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
             db.close();
         }

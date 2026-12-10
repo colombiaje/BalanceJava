@@ -101,7 +101,7 @@ public class C2_ActivityMenu extends AppCompatActivity {
                 }
                 return manejado;
             } catch (IllegalStateException e) {
-                Toast.makeText(this,
+                A1BASES.A47_Aviso.makeText(this,
                         "Cierra la pantalla actual antes de usar el menú",
                         Toast.LENGTH_SHORT).show();
                 Log.d(TAG, "onNavigationItemSelected: NavController no disponible", e);
@@ -123,7 +123,7 @@ public class C2_ActivityMenu extends AppCompatActivity {
                     _113_activarRedMovilSiNoHayRedWifi();
                 }
                 catch (Exception e) {
-                    //Toast.makeText(getApplication(), "Error de codigo (Excepcion)", Toast.LENGTH_SHORT).show();
+                    //A1BASES.A47_Aviso.makeText(getApplication(), "Error de codigo (Excepcion)", Toast.LENGTH_SHORT).show();
                     Log.d(TAG, "_112_comprobarSeñalDeRedesWifiOMovil: "+" Error de codigo (Excepcion)");
                     e.printStackTrace();
                 }
@@ -143,7 +143,7 @@ public class C2_ActivityMenu extends AppCompatActivity {
         }
 
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            //Toast.makeText(getApplicationContext(), "Autorizar el uso de la App en Drive", Toast.LENGTH_SHORT).show();
+            //A1BASES.A47_Aviso.makeText(getApplicationContext(), "Autorizar el uso de la App en Drive", Toast.LENGTH_SHORT).show();
             _123_solicitudIniciarSesiónEnDrive();
         }, 4000); // 5 segundos
 
@@ -176,26 +176,26 @@ public class C2_ActivityMenu extends AppCompatActivity {
                 NetworkInfo networkInfo = connMgr.getNetworkInfo(network);
                 if (networkInfo.getType() == ConnectivityManager.TYPE_WIFI) {
                     isWifiConn = networkInfo.isConnected();
-                    //Toast.makeText(getApplicationContext(), " Si hay red wifi disponible", Toast.LENGTH_SHORT).show();
+                    //A1BASES.A47_Aviso.makeText(getApplicationContext(), " Si hay red wifi disponible", Toast.LENGTH_SHORT).show();
                 }
                 if (networkInfo.getType() == ConnectivityManager.TYPE_MOBILE) {
                     isMobileConn = networkInfo.isConnected();
-                    //Toast.makeText(getApplicationContext(), " Si hay Red movil", Toast.LENGTH_SHORT).show();
+                    //A1BASES.A47_Aviso.makeText(getApplicationContext(), " Si hay Red movil", Toast.LENGTH_SHORT).show();
                 }
             }
 
             if(isWifiConn == false) {
-                //Toast.makeText(getApplicationContext(),"No hay red wifi disponible", Toast.LENGTH_SHORT).show();
+                //A1BASES.A47_Aviso.makeText(getApplicationContext(),"No hay red wifi disponible", Toast.LENGTH_SHORT).show();
             }
 
             if(isWifiConn == false & isMobileConn == false) {
-                //Toast.makeText(getApplicationContext(),"No hay red wifi disponible ni red Movil", Toast.LENGTH_SHORT).show();
+                //A1BASES.A47_Aviso.makeText(getApplicationContext(),"No hay red wifi disponible ni red Movil", Toast.LENGTH_SHORT).show();
             }
         }
 
         catch (Exception e) {
 
-            //Toast.makeText(getApplication(), "Error de codigo (Excepcion)", Toast.LENGTH_SHORT).show();
+            //A1BASES.A47_Aviso.makeText(getApplication(), "Error de codigo (Excepcion)", Toast.LENGTH_SHORT).show();
             Log.d(TAG, "_112_comprobarSeñalDeRedesWifiOMovil: "+" Error de codigo (Excepcion)");
             e.printStackTrace();
         }
@@ -222,7 +222,7 @@ public class C2_ActivityMenu extends AppCompatActivity {
                                     public void onClick(DialogInterface dialog, int id) {
                                         Intent i = new Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS);
 
-                                        Toast.makeText(getApplicationContext(), "Esperando la activacion de datos: " + isWifiConn, Toast.LENGTH_SHORT).show();
+                                        A1BASES.A47_Aviso.makeText(getApplicationContext(), "Esperando la activacion de datos: " + isWifiConn, Toast.LENGTH_SHORT).show();
                                         //22
                                         //si activa los datos empezara a ejecutarse a los 10 segundos la subida del archivo
                                         //puede suceder que aunque hay la opcion de activar los datos no haga la activacion
@@ -233,10 +233,10 @@ public class C2_ActivityMenu extends AppCompatActivity {
                                                 _112_comprobarSeñalDeRedesWifiOMovil();
                                                 if (isMobileConn == true) {
                                                     //...
-                                                    Toast.makeText(getApplicationContext(), "Ya Hay red movil", Toast.LENGTH_SHORT).show();
+                                                    A1BASES.A47_Aviso.makeText(getApplicationContext(), "Ya Hay red movil", Toast.LENGTH_SHORT).show();
                                                 }
                                                 if (isMobileConn == false) {
-                                                    Toast.makeText(getApplicationContext(), "No hay red movil", Toast.LENGTH_SHORT).show();
+                                                    A1BASES.A47_Aviso.makeText(getApplicationContext(), "No hay red movil", Toast.LENGTH_SHORT).show();
                                                 }
                                             }
                                         },5000);//empezara a ejecutarse
@@ -247,7 +247,7 @@ public class C2_ActivityMenu extends AppCompatActivity {
                         .setNegativeButton("No",
                                 new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface dialog, int id) {
-                                        Toast.makeText(getApplicationContext(), "No se activo la Red de Datos.", Toast.LENGTH_SHORT).show();
+                                        A1BASES.A47_Aviso.makeText(getApplicationContext(), "No se activo la Red de Datos.", Toast.LENGTH_SHORT).show();
                                     }
                                 }
                         );
@@ -270,14 +270,14 @@ public class C2_ActivityMenu extends AppCompatActivity {
                                 new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface dialog, int id) {
                                         //...
-                                        Toast.makeText(getApplicationContext(), "Subir Archivo a Drive", Toast.LENGTH_SHORT).show();
+                                        A1BASES.A47_Aviso.makeText(getApplicationContext(), "Subir Archivo a Drive", Toast.LENGTH_SHORT).show();
                                     }
                                 }
                         )
                         .setNegativeButton("No",
                                 new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface dialog, int id) {
-                                        Toast.makeText(getApplicationContext(), "El archivo no subio porque no se asume costo de datos", Toast.LENGTH_SHORT).show();
+                                        A1BASES.A47_Aviso.makeText(getApplicationContext(), "El archivo no subio porque no se asume costo de datos", Toast.LENGTH_SHORT).show();
                                     }
                                 }
                         );
@@ -317,7 +317,7 @@ public class C2_ActivityMenu extends AppCompatActivity {
     @Override
     public void onBackPressed() {
         if(!isUserClickedBackButton) {
-            Toast.makeText(this, "Esta presionando el boton atras", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(this, "Esta presionando el boton atras", Toast.LENGTH_SHORT).show();
             isUserClickedBackButton = true;
 
             new AlertDialog.Builder(C2_ActivityMenu.this)
@@ -404,7 +404,7 @@ public class C2_ActivityMenu extends AppCompatActivity {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 if (!Environment.isExternalStorageManager()) {
 
-                    //Toast.makeText(getApplicationContext(), "Autorizar el uso de la App en Drive", Toast.LENGTH_SHORT).show();
+                    //A1BASES.A47_Aviso.makeText(getApplicationContext(), "Autorizar el uso de la App en Drive", Toast.LENGTH_SHORT).show();
                     Intent intent = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
                     // Usamos getActivity() para acceder al contexto de la actividad
                     startActivityForResult(intent, 1); // 1 es un código arbitrario para el request

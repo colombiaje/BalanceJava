@@ -45,7 +45,7 @@ public class SeeDocumentUnit {
                                     new String[]{"Modificar", "Eliminar"},
                                     (dialog, which) -> handleItemAction(which, position))
                             .setNegativeButton("Ninguna accion", (dialog, id) ->
-                                    Toast.makeText(f1.getActivity(),
+                                    A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                             "Accion cancelada", Toast.LENGTH_LONG).show())
                             .show();
                     return false;
@@ -66,6 +66,14 @@ public class SeeDocumentUnit {
         String d = it.tipoTget_6DescripcionMetodoEnA5();
         Long tid = it.tipoTget_15TransaccionIdMetodoEnA5();
         if (d == null || !d.startsWith(A1BASES.A12_InventarioHelper.AJUSTE_COSTO) || tid == null) return false;
+        if (action == 0) { // ⭐ (10-dic, Jorge) un ajuste no se modifica: mensaje breve
+            new AlertDialog.Builder(f1.getContext())
+                    .setTitle("⚖ Es un ajuste automático")
+                    .setMessage("No se puede modificar. Solo se modifica el último movimiento de inventario "
+                            + "guardado (artículo y unidades).")
+                    .setPositiveButton("Entendido", null).show();
+            return true;
+        }
         String doc = it.tipoTget_1DocumentoMetodoEnA5();
         if (!f1.persistence.ajusteCostoEsUltimo(doc == null ? "" : doc.trim(), tid)) {
             new AlertDialog.Builder(f1.getContext())
@@ -77,10 +85,9 @@ public class SeeDocumentUnit {
         }
         new AlertDialog.Builder(f1.getContext())
                 .setTitle("⚖ Ajuste automático de costo")
-                .setMessage("Esta línea la calculó la app (diferencia entre el saldo contable y el costo del inventario). "
-                        + "Si cambias el valor, la cuenta puede quedar sin cuadrar con el inventario; puedes rehacer "
-                        + "el ajuste desde ⚖.")
-                .setPositiveButton(action == 0 ? "Modificar de todos modos" : "Eliminar de todos modos",
+                .setMessage("Si lo eliminas, la cuenta vuelve a mostrar la diferencia con el inventario; "
+                        + "puedes crear el ajuste de nuevo desde ⚖.")
+                .setPositiveButton("Eliminar de todos modos",
                         (dd, w) -> ejecutarAccion(action, position))
                 .setNegativeButton("Cancelar", null).show();
         return true;
@@ -158,7 +165,7 @@ public class SeeDocumentUnit {
         if (obtenerAtributo == null
                 || obtenerAtributo.getAtributosCuenta() == null
                 || obtenerAtributo.getAtributosCuenta().length == 0) {
-            Toast.makeText(f1.getActivity(), "Cuenta no encontrada: " + cuenta, Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(f1.getActivity(), "Cuenta no encontrada: " + cuenta, Toast.LENGTH_SHORT).show();
             return;
         }
 

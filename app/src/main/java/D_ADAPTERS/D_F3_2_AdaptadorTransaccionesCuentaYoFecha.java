@@ -170,7 +170,7 @@ public class D_F3_2_AdaptadorTransaccionesCuentaYoFecha extends RecyclerView.Ada
         ClipData clip = ClipData.newPlainText("Datos Transacciones", datosCopiar.toString());
         clipboard.setPrimaryClip(clip);
 
-        Toast.makeText(contexto, "Se copiaron " + filasSeleccionadas.size() + " transacciones al portapapeles", Toast.LENGTH_SHORT).show();
+        A1BASES.A47_Aviso.makeText(contexto, "Se copiaron " + filasSeleccionadas.size() + " transacciones al portapapeles", Toast.LENGTH_SHORT).show();
     }
 
     @Override

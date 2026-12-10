@@ -189,7 +189,7 @@ public class RecordDocumentUnit {
                 if (!f1.cambiandoCuentaConciliacion) f1.programarRecalculoConciliacion();
                 if (count > 0 && count < 3) {
                     if (f1.cuentaConciliacion_XSp.getSelectedItem().toString().isEmpty()) {
-                        Toast.makeText(f1.getActivity(),
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                 "Antes de comenzar debe elegir una cuenta de conciliacion",
                                 Toast.LENGTH_SHORT).show();
                         return;
@@ -382,7 +382,7 @@ public class RecordDocumentUnit {
         f1.abrirSignoTrasCuenta = true;
         if (f1.descripcion_XAtv.getText().toString().isEmpty()) {
             f1.cuenta_XSp.setSelection(0);
-            Toast.makeText(f1.getActivity(), "Falta la descripcion", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta la descripcion", Toast.LENGTH_SHORT).show();
         } else {
             int idx = f1.accountAllAz_List.indexOf(f1.cuenta_XAtv.getText().toString());
             if (idx >= 0 && idx == f1.cuenta_XSp.getSelectedItemPosition()
@@ -414,7 +414,7 @@ public class RecordDocumentUnit {
                         f1.cuenta_XSp.setBackgroundColor(selected.isEmpty()
                                 ? Color.parseColor("#F4D7F5")
                                 : Color.parseColor("#1de9b6"));
-                        Toast.makeText(f1.getActivity(),
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                 "Modo modificacion", Toast.LENGTH_SHORT).show();
                     } catch (Exception e) {
                         Log.e("RecordDocumentUnit", "Error in modification mode", e);
@@ -603,7 +603,7 @@ public class RecordDocumentUnit {
 
     private void avisar(String texto) {
         if (f1.getActivity() != null) {
-            android.widget.Toast.makeText(f1.getActivity(), texto, android.widget.Toast.LENGTH_SHORT).show();
+            android.widget.A1BASES.A47_Aviso.makeText(f1.getActivity(), texto, android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 

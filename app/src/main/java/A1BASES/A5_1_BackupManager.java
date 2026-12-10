@@ -413,26 +413,26 @@ public class A5_1_BackupManager {
                     int esperadas = todasLasTransacciones_Result_ArrayLTT.size() + 1;
                     if (lineasEscritas != esperadas) {
                         temporal_File.delete();
-                        Toast.makeText(context, "Respaldo incompleto (" + lineasEscritas + " de " + esperadas
+                        A1BASES.A47_Aviso.makeText(context, "Respaldo incompleto (" + lineasEscritas + " de " + esperadas
                                 + " líneas): " + nombreArchivoBackupTransacciones_String, Toast.LENGTH_LONG).show();
                         return false;
                     }
                     if (archivo_File.exists() && !archivo_File.delete()) {
                         temporal_File.delete();
-                        Toast.makeText(context, "No se pudo reemplazar el respaldo: " + nombreArchivoBackupTransacciones_String, Toast.LENGTH_LONG).show();
+                        A1BASES.A47_Aviso.makeText(context, "No se pudo reemplazar el respaldo: " + nombreArchivoBackupTransacciones_String, Toast.LENGTH_LONG).show();
                         return false;
                     }
                     if (!temporal_File.renameTo(archivo_File)) {
-                        Toast.makeText(context, "No se pudo guardar el respaldo: " + nombreArchivoBackupTransacciones_String, Toast.LENGTH_LONG).show();
+                        A1BASES.A47_Aviso.makeText(context, "No se pudo guardar el respaldo: " + nombreArchivoBackupTransacciones_String, Toast.LENGTH_LONG).show();
                         return false;
                     }
                     return true;
                 } catch (Exception ex) {
-                    Toast.makeText(context, "Error al guardar el archivo: " + ex.getMessage(), Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(context, "Error al guardar el archivo: " + ex.getMessage(), Toast.LENGTH_SHORT).show();
                     return false;
                 }
             } else {
-                Toast.makeText(context, "No se encuentra la memoria externa", Toast.LENGTH_SHORT).show();
+                A1BASES.A47_Aviso.makeText(context, "No se encuentra la memoria externa", Toast.LENGTH_SHORT).show();
                 return false;
             }
         }
@@ -731,7 +731,7 @@ public class A5_1_BackupManager {
                     } while (transaccionesCursor.moveToNext());
 
                 } else {
-                    // Toast.makeText(context, "No hay transacciones", Toast.LENGTH_LONG).show();
+                    // A1BASES.A47_Aviso.makeText(context, "No hay transacciones", Toast.LENGTH_LONG).show();
                 }
 
                 sqliteDatabase.close();

@@ -636,7 +636,7 @@ public class F6_Calculadora extends DialogFragment {
      */
     private void mostrarToast(String mensaje) {
         if (getContext() != null) {
-            Toast.makeText(getContext(), mensaje, Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getContext(), mensaje, Toast.LENGTH_SHORT).show();
         }
     }
 }

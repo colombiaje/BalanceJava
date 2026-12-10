@@ -644,7 +644,7 @@ public final class A41_Conciliacion {
                 });
                 View.OnClickListener abrir = x -> {
                     if ("0".equals(li.documento.trim())) {
-                        Toast.makeText(ctx, "Saldo inicial (doc 0): no se modifica desde aquí.", Toast.LENGTH_LONG).show();
+                        A1BASES.A47_Aviso.makeText(ctx, "Saldo inicial (doc 0): no se modifica desde aquí.", Toast.LENGTH_LONG).show();
                         return;
                     }
                     marcarSalida(e);
@@ -735,7 +735,7 @@ public final class A41_Conciliacion {
                 // ⭐ (29-nov, Jorge) Terminado el paso, se va a la lista de cuentas con su estado.
                 ultimaCuentaId = e.cuentaId;
                 if (dialogo.isShowing()) dialogo.dismiss();
-                Toast.makeText(ctx, "✓ " + e.cuenta + ": conciliada al " + fecha(e.corte)
+                A1BASES.A47_Aviso.makeText(ctx, "✓ " + e.cuenta + ": conciliada al " + fecha(e.corte)
                         + (dif != 0 ? " (redondeo $ " + dif + ")" : ""), Toast.LENGTH_LONG).show();
                 mostrar(ctx, acciones);
             } catch (Exception ex) {
@@ -940,7 +940,7 @@ public final class A41_Conciliacion {
             saliendoAF1[0] = true;
             dialogo.dismiss();
             acciones.nuevoDocumento();
-            Toast.makeText(ctx, "Al guardar el documento vuelves a la conciliación (o con ⚖ Volver).",
+            A1BASES.A47_Aviso.makeText(ctx, "Al guardar el documento vuelves a la conciliación (o con ⚖ Volver).",
                     Toast.LENGTH_LONG).show();
         });
         // ⭐ (30-nov, Jorge) Si cuadra se guarda sola: con ✓ del teclado, o al salir de la ventana
@@ -1005,7 +1005,7 @@ public final class A41_Conciliacion {
                         // después y la lista quedaba resaltando la cuenta anterior.
                         ultimaCuentaId = e.cuentaId;
                         dialogo.dismiss();
-                        Toast.makeText(ctx, e.cuenta + ": conciliada al " + fecha(e.corte) + ".", Toast.LENGTH_LONG).show();
+                        A1BASES.A47_Aviso.makeText(ctx, e.cuenta + ": conciliada al " + fecha(e.corte) + ".", Toast.LENGTH_LONG).show();
                         mostrar(ctx, acciones);
                     } catch (Exception ex) {
                         e.cerrada = false;
@@ -1257,7 +1257,7 @@ public final class A41_Conciliacion {
                     androidx.navigation.Navigation.findNavController(act, com.jj.appbalancev31.R.id.contenedor_fragments_f0_Xf)
                             .navigate(com.jj.appbalancev31.R.id.navf1, bundle);
                 } catch (Exception ex) {
-                    Toast.makeText(ctx, "No se pudo abrir el documento", Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(ctx, "No se pudo abrir el documento", Toast.LENGTH_SHORT).show();
                 }
             }
 
@@ -1283,7 +1283,7 @@ public final class A41_Conciliacion {
                     androidx.navigation.Navigation.findNavController(act, com.jj.appbalancev31.R.id.contenedor_fragments_f0_Xf)
                             .navigate(com.jj.appbalancev31.R.id.navf1);
                 } catch (Exception ex) {
-                    Toast.makeText(ctx, "No se pudo abrir el área Crear", Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(ctx, "No se pudo abrir el área Crear", Toast.LENGTH_SHORT).show();
                 }
             }
         };

@@ -41,7 +41,7 @@ public final class A46_IndicadorConciliacion {
         b.setText("⚖");
         b.setContentDescription(tx);
         b.setOnLongClickListener(x -> {
-            android.widget.Toast.makeText(act, tx, android.widget.Toast.LENGTH_LONG).show();
+            android.widget.A1BASES.A47_Aviso.makeText(act, tx, android.widget.Toast.LENGTH_LONG).show();
             return true;
         });
         b.setTextSize(24);

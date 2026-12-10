@@ -241,7 +241,7 @@ public class B12_DocumentPersistence {
             // siendo Toast, no AlertDialog, porque este es un error inesperado de guardado (no
             // el aviso de bloqueo, que sí es AlertDialog desde la tanda 3).
             String detalle = e.getMessage();
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     (detalle != null && !detalle.isEmpty())
                             ? "Error al guardar: " + detalle
                             : "Error al guardar las transacciones",
@@ -454,7 +454,7 @@ public class B12_DocumentPersistence {
             return false;
         } catch (Exception e) {
             Log.e(TAG, "Error verificando cuentas con inventario antes de guardar", e);
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "No se pudo verificar si alguna cuenta maneja inventario — por seguridad, " +
                             "no se guardó nada. Detalle: " + e.getMessage(),
                     Toast.LENGTH_LONG).show();
@@ -789,7 +789,7 @@ public class B12_DocumentPersistence {
 
         f1.listaDocumento_ArrayLTT.add(item);
 
-        Toast.makeText(f1.getActivity(), "Primer registro", Toast.LENGTH_SHORT).show();
+        A1BASES.A47_Aviso.makeText(f1.getActivity(), "Primer registro", Toast.LENGTH_SHORT).show();
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -815,7 +815,7 @@ public class B12_DocumentPersistence {
         // Validaciones — solo descripción y cuenta están disponibles en este punto del orden
         // nuevo; valor y signo se validan en confirmarRegistroAlElegirSigno().
         if (f1.descripcion_XAtv.getText().toString().isEmpty()) {
-            Toast.makeText(f1.getActivity(), "Falta la descripcion", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta la descripcion", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -826,7 +826,7 @@ public class B12_DocumentPersistence {
                 : f1.cuenta_XAtv.getText().toString();
 
         if (cuentaAlItemList == null || cuentaAlItemList.isEmpty()) {
-            Toast.makeText(f1.getActivity(), "Falta la cuenta", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta la cuenta", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -836,7 +836,7 @@ public class B12_DocumentPersistence {
         if (obtenerAtributo == null
                 || obtenerAtributo.getAtributosCuenta() == null
                 || obtenerAtributo.getAtributosCuenta().length == 0) {
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Cuenta no encontrada: " + cuentaAlItemList, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -882,15 +882,15 @@ public class B12_DocumentPersistence {
         f1.DateOfDocument_Integer = f1.dateCurrent_ArrayInteger[5];
 
         if (f1.valor_XEt.getText().toString().isEmpty()) {
-            Toast.makeText(f1.getActivity(), "Falta el valor", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta el valor", Toast.LENGTH_SHORT).show();
             return;
         }
         if (f1.signo_XSp.getSelectedItem().toString().isEmpty()) {
-            Toast.makeText(f1.getActivity(), "Falta el signo", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta el signo", Toast.LENGTH_SHORT).show();
             return;
         }
         if (f1.descripcion_XAtv.getText().toString().isEmpty()) {
-            Toast.makeText(f1.getActivity(), "Falta la descripcion", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta la descripcion", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -899,7 +899,7 @@ public class B12_DocumentPersistence {
                 : f1.cuenta_XAtv.getText().toString();
 
         if (cuentaAlItemList == null || cuentaAlItemList.isEmpty()) {
-            Toast.makeText(f1.getActivity(), "Falta la cuenta", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta la cuenta", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -911,7 +911,7 @@ public class B12_DocumentPersistence {
         if (obtenerAtributo == null
                 || obtenerAtributo.getAtributosCuenta() == null
                 || obtenerAtributo.getAtributosCuenta().length == 0) {
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Cuenta no encontrada: " + cuentaAlItemList, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -934,7 +934,7 @@ public class B12_DocumentPersistence {
                 mostrarDialogoRegistroInventario(cuentaAlItemList, atributosCuenta);
                 return;
             }
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "\"" + cuentaAlItemList + "\" maneja inventario: agrégala como línea nueva para abrir "
                             + "el diálogo de artículo y unidades.",
                     Toast.LENGTH_LONG).show();
@@ -957,7 +957,7 @@ public class B12_DocumentPersistence {
                 f1.atributosCuenta_ArrayS);
 
         if (nuevoItem == null) {
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Error: Atributos de cuenta no disponibles",
                     Toast.LENGTH_SHORT).show();
             return;
@@ -1036,7 +1036,7 @@ public class B12_DocumentPersistence {
         f1.sumarItemListaDocumento();
         f1.clearViewValuesAreaRecords();
         recalcularLineaConciliacion(false); // ⭐ (8-dic)
-        Toast.makeText(f1.getActivity(), "✅ Registro de inventario modificado", Toast.LENGTH_SHORT).show();
+        A1BASES.A47_Aviso.makeText(f1.getActivity(), "✅ Registro de inventario modificado", Toast.LENGTH_SHORT).show();
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -1140,7 +1140,7 @@ public class B12_DocumentPersistence {
             String cuentaAlItemList, String[] atributosCuenta, Integer posicionAEditar) {
         Long cuentaId = parseLongSeguro(atributosCuenta.length > 5 ? atributosCuenta[5] : null);
         if (cuentaId == null) {
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "No se pudo determinar la cuenta para el inventario de \"" +
                             cuentaAlItemList + "\"", Toast.LENGTH_LONG).show();
             return;
@@ -1162,7 +1162,7 @@ public class B12_DocumentPersistence {
             items = new A12_InventarioHelper().listarItemsActivosPorCuenta(dbLectura, cuentaId);
         } catch (Exception e) {
             Log.e(TAG, "Error listando artículos de inventario", e);
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Error al consultar los artículos de \"" + cuentaAlItemList + "\": " +
                             e.getMessage(), Toast.LENGTH_LONG).show();
             return;
@@ -1618,7 +1618,7 @@ public class B12_DocumentPersistence {
                     // artículo…" en la lista (ahora es un botón aparte). Se deja solo una
                     // guarda defensiva por si no hubiera selección válida.
                     if (posicionSeleccionada < 0 || posicionSeleccionada >= items.size()) {
-                        Toast.makeText(f1.getActivity(), "Selecciona un artículo",
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(), "Selecciona un artículo",
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
@@ -1629,7 +1629,7 @@ public class B12_DocumentPersistence {
                     // cuenta+artículo en este documento.
                     long itemIdARevisar = items.get(posicionSeleccionada).itemId;
                     if (buscarPosicionDuplicado(cuentaAlItemList, itemIdARevisar, posicionAEditar) >= 0) {
-                        Toast.makeText(f1.getActivity(),
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                 "Ya existe un registro para este artículo en el documento — " +
                                         "no se puede guardar otro. Usa \"Editar el registro " +
                                         "existente\".",
@@ -1639,14 +1639,14 @@ public class B12_DocumentPersistence {
 
                     String descripcionDelDialogo = descripcionEt.getText().toString().trim();
                     if (descripcionDelDialogo.isEmpty()) {
-                        Toast.makeText(f1.getActivity(), "Falta la descripcion",
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta la descripcion",
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
 
                     String unidadesTexto = unidadesEt.getText().toString().trim();
                     if (unidadesTexto.isEmpty()) {
-                        Toast.makeText(f1.getActivity(), "Falta la cantidad de unidades",
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta la cantidad de unidades",
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
@@ -1656,12 +1656,12 @@ public class B12_DocumentPersistence {
                         unidadesMagnitud = A12_InventarioHelper.aInterno(unidadesTexto,
                                 items.get(posicionSeleccionada).decimales);
                     } catch (IllegalArgumentException e) {
-                        Toast.makeText(f1.getActivity(), e.getMessage(),
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(), e.getMessage(),
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
                     if (unidadesMagnitud <= 0) {
-                        Toast.makeText(f1.getActivity(), "Las unidades deben ser mayores que 0",
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(), "Las unidades deben ser mayores que 0",
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
@@ -1680,25 +1680,25 @@ public class B12_DocumentPersistence {
                             valorTotalMagnitud = inventarioHelper.calcularCostoSalida(
                                     dbParaCalculos, itemElegido.itemId, unidadesMagnitud);
                         } catch (IllegalStateException e) {
-                            Toast.makeText(f1.getActivity(), e.getMessage(), Toast.LENGTH_LONG).show();
+                            A1BASES.A47_Aviso.makeText(f1.getActivity(), e.getMessage(), Toast.LENGTH_LONG).show();
                             return;
                         }
                     } else {
                         String valorTexto = valorTotalEt.getText().toString().trim();
                         if (valorTexto.isEmpty()) {
-                            Toast.makeText(f1.getActivity(), "Falta el valor total de la entrada",
+                            A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta el valor total de la entrada",
                                     Toast.LENGTH_SHORT).show();
                             return;
                         }
                         try {
                             valorTotalMagnitud = Math.abs(Long.parseLong(valorTexto));
                         } catch (NumberFormatException e) {
-                            Toast.makeText(f1.getActivity(), "Valor total inválido",
+                            A1BASES.A47_Aviso.makeText(f1.getActivity(), "Valor total inválido",
                                     Toast.LENGTH_SHORT).show();
                             return;
                         }
                         if (valorTotalMagnitud <= 0) {
-                            Toast.makeText(f1.getActivity(),
+                            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                     "El valor total de la entrada debe ser mayor que 0",
                                     Toast.LENGTH_SHORT).show();
                             return;
@@ -1734,7 +1734,7 @@ public class B12_DocumentPersistence {
                             atributosCuenta);
 
                     if (nuevoItem == null) {
-                        Toast.makeText(f1.getActivity(),
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                 "Error: Atributos de cuenta no disponibles", Toast.LENGTH_SHORT).show();
                         return;
                     }
@@ -1866,7 +1866,7 @@ public class B12_DocumentPersistence {
         guardarYAgregarOtroBtn.setOnClickListener(v -> {
             String nombre = nombreArticuloEt.getText().toString().trim();
             if (nombre.isEmpty()) {
-                Toast.makeText(f1.getActivity(), "Falta el nombre del artículo",
+                A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta el nombre del artículo",
                         Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -1905,12 +1905,12 @@ public class B12_DocumentPersistence {
         try {
             new A12_InventarioHelper().insertarItemInventario(
                     db, cuentaId, nombre, unidad.isEmpty() ? null : unidad, decimales);
-            Toast.makeText(f1.getActivity(), "Artículo \"" + nombre + "\" guardado",
+            A1BASES.A47_Aviso.makeText(f1.getActivity(), "Artículo \"" + nombre + "\" guardado",
                     Toast.LENGTH_SHORT).show();
             return true;
         } catch (Exception e) {
             Log.e(TAG, "Error al guardar artículo nuevo de inventario", e);
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Error al guardar el artículo: " + e.getMessage(),
                     Toast.LENGTH_LONG).show();
             return false;
@@ -1934,19 +1934,19 @@ public class B12_DocumentPersistence {
     public void guardarModificacion() {
         if (f1.consecutivoRegistroAModificar_StringStatic == null
                 || f1.consecutivoRegistroAModificar_StringStatic.isEmpty()) {
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Error: No hay registro seleccionado", Toast.LENGTH_SHORT).show();
             return;
         }
         if (f1.valor_XEt.getText().toString().trim().isEmpty()) {
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Por favor ingresa un valor", Toast.LENGTH_SHORT).show();
             f1.valor_XEt.requestFocus();
             return;
         }
         if (f1.cuenta_XSp.getSelectedItem() == null
                 || f1.cuenta_XSp.getSelectedItem().toString().isEmpty()) {
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Por favor selecciona una cuenta", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -1961,7 +1961,7 @@ public class B12_DocumentPersistence {
             }
         }
         if (posicion == -1) {
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Error: Registro no encontrado", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -1973,7 +1973,7 @@ public class B12_DocumentPersistence {
         // mensaje claro en vez de arriesgar esa inconsistencia; para cambiar un ítem de
         // inventario, se elimina de la lista y se vuelve a agregar desde el diálogo.
         if (f1.listaDocumento_ArrayLTT.get(posicion).tipoTget_19ItemInventarioIdMetodoEnA5() != null) {
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Este ítem es de una cuenta con inventario — no se puede editar así. " +
                             "Elimínalo de la lista y agrégalo de nuevo desde el diálogo de " +
                             "inventario.", Toast.LENGTH_LONG).show();
@@ -2052,15 +2052,15 @@ public class B12_DocumentPersistence {
             // esperar a que el usuario salga y vuelva a entrar.
             f1.actualizarBadgeAuditoria();
 
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "✅ Registro modificado exitosamente", Toast.LENGTH_SHORT).show();
 
         } catch (NumberFormatException e) {
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Error: El valor debe ser un número válido", Toast.LENGTH_SHORT).show();
             f1.valor_XEt.requestFocus();
         } catch (Exception e) {
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Error al guardar: " + e.getMessage(), Toast.LENGTH_LONG).show();
             Log.e(TAG, "Error en guardarModificacion", e);
         }

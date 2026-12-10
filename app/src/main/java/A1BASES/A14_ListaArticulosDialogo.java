@@ -178,10 +178,10 @@ public class A14_ListaArticulosDialogo {
                             A1_1_AyudanteBD.version1BalanceSqlite_int_PSF).getWritableDatabase();
                     try {
                         A12_InventarioHelper.cambiarDecimales(db, itemId, sp.getSelectedItemPosition());
-                        android.widget.Toast.makeText(context, "✓ " + nombre + ": " + sp.getSelectedItemPosition()
+                        android.widget.A1BASES.A47_Aviso.makeText(context, "✓ " + nombre + ": " + sp.getSelectedItemPosition()
                                 + " decimales", android.widget.Toast.LENGTH_SHORT).show();
                     } catch (Exception e) {
-                        android.widget.Toast.makeText(context, e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+                        android.widget.A1BASES.A47_Aviso.makeText(context, e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
                     } finally {
                         db.close();
                     }
@@ -204,10 +204,10 @@ public class A14_ListaArticulosDialogo {
                             throw new IllegalStateException("El artículo ya tiene movimientos: no se puede eliminar.");
                         }
                         db.delete("items_inventario", "item_id = ?", new String[]{String.valueOf(itemId)});
-                        android.widget.Toast.makeText(context, "✓ \"" + nombre + "\" eliminado",
+                        android.widget.A1BASES.A47_Aviso.makeText(context, "✓ \"" + nombre + "\" eliminado",
                                 android.widget.Toast.LENGTH_SHORT).show();
                     } catch (Exception e) {
-                        android.widget.Toast.makeText(context, e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+                        android.widget.A1BASES.A47_Aviso.makeText(context, e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
                     } finally {
                         db.close();
                     }
@@ -240,10 +240,10 @@ public class A14_ListaArticulosDialogo {
                         android.content.ContentValues v = new android.content.ContentValues();
                         v.put("nombre", nuevo);
                         db.update("items_inventario", v, "item_id = ?", new String[]{String.valueOf(itemId)});
-                        android.widget.Toast.makeText(context, "✓ Ahora se llama \"" + nuevo + "\"",
+                        android.widget.A1BASES.A47_Aviso.makeText(context, "✓ Ahora se llama \"" + nuevo + "\"",
                                 android.widget.Toast.LENGTH_SHORT).show();
                     } catch (android.database.sqlite.SQLiteConstraintException e) {
-                        android.widget.Toast.makeText(context, "Ya hay un artículo \"" + nuevo + "\" en esta cuenta.",
+                        android.widget.A1BASES.A47_Aviso.makeText(context, "Ya hay un artículo \"" + nuevo + "\" en esta cuenta.",
                                 android.widget.Toast.LENGTH_LONG).show();
                     } finally {
                         db.close();

@@ -80,7 +80,7 @@ public class A45_RegistroVencimientos {
             if (("," + p.getString("pasos", "") + ",").contains(",PAGO,")) {
                 int sig = A42_Vencimientos.avanzarTrasRegistro(db, vid, fecha);
                 if (sig > 0) {
-                    Toast.makeText(ctx, "✅ Pago registrado (documento " + doc + "). Próximo vencimiento ≈ "
+                    A1BASES.A47_Aviso.makeText(ctx, "✅ Pago registrado (documento " + doc + "). Próximo vencimiento ≈ "
                             + A42_Vencimientos.fecha(sig) + ": confírmalo con la factura.", Toast.LENGTH_LONG).show();
                 }
             }
@@ -121,7 +121,7 @@ public class A45_RegistroVencimientos {
             if (x.id == vid) v = x;
         }
         if (v == null) {
-            Toast.makeText(ctx, "No encontré el vencimiento.", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(ctx, "No encontré el vencimiento.", Toast.LENGTH_LONG).show();
             return;
         }
         // ⭐ (fase 3) no repetir: ya en el borrador sin guardar
@@ -150,7 +150,7 @@ public class A45_RegistroVencimientos {
         boolean conTraslado = "PENDIENTE".equals(estT);
         boolean conPago = "PENDIENTE".equals(estP);
         if (!conTraslado && !conPago) {
-            Toast.makeText(ctx, "No hay nada pendiente de registrar.", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(ctx, "No hay nada pendiente de registrar.", Toast.LENGTH_SHORT).show();
             return;
         }
         // Cuentas necesarias
@@ -197,11 +197,11 @@ public class A45_RegistroVencimientos {
         dlg.setOnShowListener(x -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b -> {
             long vt = conTraslado ? valor(eT) : 0, v1 = conPago ? valor(e1) : 0, v2 = dos ? valor(e2) : 0;
             if ((conTraslado && vt <= 0) || (conPago && v1 <= 0) || v2 < 0) {
-                Toast.makeText(ctx, "Escribe valores mayores que cero.", Toast.LENGTH_SHORT).show();
+                A1BASES.A47_Aviso.makeText(ctx, "Escribe valores mayores que cero.", Toast.LENGTH_SHORT).show();
                 return;
             }
             if (vt > Integer.MAX_VALUE || v1 + v2 > Integer.MAX_VALUE) {
-                Toast.makeText(ctx, "Valor demasiado grande.", Toast.LENGTH_SHORT).show();
+                A1BASES.A47_Aviso.makeText(ctx, "Valor demasiado grande.", Toast.LENGTH_SHORT).show();
                 return;
             }
             dlg.dismiss();
@@ -248,7 +248,7 @@ public class A45_RegistroVencimientos {
         enc.campo_1_otraFechaTv = String.valueOf(hoy);
         if (!A5_CacheManager.guardarRegistros(ctx, A1_1_AyudanteBD.AREA_CREATE, items)
                 || !A5_CacheManager.guardarEncabezado(ctx, A1_1_AyudanteBD.AREA_CREATE, enc)) {
-            Toast.makeText(ctx, "No se pudo armar el borrador en F1.", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(ctx, "No se pudo armar el borrador en F1.", Toast.LENGTH_LONG).show();
             return false;
         }
         // qué pasos quedaron en el borrador (para cerrarlos al guardar)
@@ -256,7 +256,7 @@ public class A45_RegistroVencimientos {
         ctx.getApplicationContext().getSharedPreferences(PREFS_BORRADOR, Context.MODE_PRIVATE).edit()
                 .putLong("vid", v.id).putString("pasos", pasos).putInt("fecha", fechaVenc)
                 .putString("desc", desc).putInt("area", A1_1_AyudanteBD.AREA_CREATE).apply();
-        Toast.makeText(ctx, "📝 Borrador armado en F1 › Nuevo: revísalo y toca Guardar.", Toast.LENGTH_LONG).show();
+        A1BASES.A47_Aviso.makeText(ctx, "📝 Borrador armado en F1 › Nuevo: revísalo y toca Guardar.", Toast.LENGTH_LONG).show();
         return true;
     }
 
@@ -378,7 +378,7 @@ public class A45_RegistroVencimientos {
                                          int fechaVenc, long vt, long v1, long v2, String doc) {
         B_FRAGMENTS.F1_CrudDocumento f1 = f1Visible(ctx);
         if (f1 == null) {
-            Toast.makeText(ctx, "Abre F1 para agregar a un documento existente.", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(ctx, "Abre F1 para agregar a un documento existente.", Toast.LENGTH_LONG).show();
             return;
         }
         android.content.SharedPreferences.Editor ed = ctx.getApplicationContext()
@@ -386,7 +386,7 @@ public class A45_RegistroVencimientos {
         String esperaAntes = f1.navManager.obtenerNumeroDocDeSlot(A1_1_AyudanteBD.AREA_UPDATE_ESPERA);
         f1.abrirDocumentoEnEdicionYLuego(doc, () -> {
             if (!f1.isAdded() || !f1.enEdicionDocumento(doc)) {
-                Toast.makeText(ctx, "No se pudo abrir el documento " + doc + " en Edición.", Toast.LENGTH_LONG).show();
+                A1BASES.A47_Aviso.makeText(ctx, "No se pudo abrir el documento " + doc + " en Edición.", Toast.LENGTH_LONG).show();
                 return;
             }
             int fechaDoc = A42_Vencimientos.hoy();
@@ -404,7 +404,7 @@ public class A45_RegistroVencimientos {
             ed.putLong("vid", v.id).putString("pasos", pasos).putInt("fecha", fechaVenc).putString("desc", desc)
                     .putInt("area", A1_1_AyudanteBD.AREA_UPDATE).putString("doc", doc)
                     .putString("espera", esperaAntes == null ? "" : esperaAntes).apply();
-            Toast.makeText(ctx, "📝 Líneas agregadas al documento " + doc + " (fecha " + A42_Vencimientos.fecha(fechaDoc)
+            A1BASES.A47_Aviso.makeText(ctx, "📝 Líneas agregadas al documento " + doc + " (fecha " + A42_Vencimientos.fecha(fechaDoc)
                     + "): revísalo y toca Guardar.", Toast.LENGTH_LONG).show();
         });
     }
@@ -459,7 +459,7 @@ public class A45_RegistroVencimientos {
         if (ctx instanceof C_ACTIVITYS.C2_ActivityMenu) {
             ((C_ACTIVITYS.C2_ActivityMenu) ctx).cambiarElFragmentPredeterminado();
         } else {
-            Toast.makeText(ctx, "Abre F1 desde el menú: quedará en Nuevo con el borrador.", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(ctx, "Abre F1 desde el menú: quedará en Nuevo con el borrador.", Toast.LENGTH_LONG).show();
         }
     }
 

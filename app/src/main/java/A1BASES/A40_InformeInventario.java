@@ -445,7 +445,7 @@ public final class A40_InformeInventario {
             A35_Xlsx.escribir(f, hojas);
             compartir(ctx, f, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", t);
         } catch (Exception e) {
-            Toast.makeText(ctx, "No se generó el Excel: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(ctx, "No se generó el Excel: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -552,7 +552,7 @@ public final class A40_InformeInventario {
             A35_Xlsx.escribir(f, hojas);
             compartir(ctx, f, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", t);
         } catch (Exception e) {
-            Toast.makeText(ctx, "No se generó el Excel: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(ctx, "No se generó el Excel: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -620,7 +620,7 @@ public final class A40_InformeInventario {
             }
             compartir(ctx, f, "application/pdf", t);
         } catch (Exception e) {
-            Toast.makeText(ctx, "No se generó el PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(ctx, "No se generó el PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
             pdf.close();
         }

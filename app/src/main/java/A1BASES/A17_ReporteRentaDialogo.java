@@ -403,7 +403,7 @@ public class A17_ReporteRentaDialogo {
             }
         } catch (Exception e) {
             Log.e(TAG, "No se pudieron guardar las decisiones: " + e.getMessage(), e);
-            Toast.makeText(context, "Error al guardar las decisiones: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Error al guardar las decisiones: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
             db.close();
         }
@@ -470,7 +470,7 @@ public class A17_ReporteRentaDialogo {
         if (context instanceof C_ACTIVITYS.C2_ActivityMenu) {
             ((C_ACTIVITYS.C2_ActivityMenu) context).cambiarElFragmentPredeterminado();
         } else {
-            Toast.makeText(context, "Abra F1 desde el menú: quedará en Nuevo con el borrador.", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Abra F1 desde el menú: quedará en Nuevo con el borrador.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -1229,7 +1229,7 @@ public class A17_ReporteRentaDialogo {
                 }
             }
             if (error != null) {
-                Toast.makeText(context, error, Toast.LENGTH_LONG).show();
+                A1BASES.A47_Aviso.makeText(context, error, Toast.LENGTH_LONG).show();
                 return;
             }
             registros.add(new Object[]{a, correcto, diferenciaContable(a, correcto), desc, contras});
@@ -1290,7 +1290,7 @@ public class A17_ReporteRentaDialogo {
 
     private void confirmarTerminarSesion(List<Object[]> registros, AlertDialog pantalla, boolean irAF1) {
         if (registros.isEmpty()) {
-            Toast.makeText(context, "Agregue al menos un registro.", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Agregue al menos un registro.", Toast.LENGTH_LONG).show();
             return;
         }
         boolean f1Ocupado = A5_CacheManager.tieneTrabajoPendienteReal(context, A1_1_AyudanteBD.AREA_CREATE);
@@ -1331,7 +1331,7 @@ public class A17_ReporteRentaDialogo {
             sesion = A1_1_AyudanteBD.guardarSesionAjuste(db, anio, filas);
         } catch (Exception e) {
             Log.e(TAG, "No se pudo guardar la sesión de ajuste: " + e.getMessage(), e);
-            Toast.makeText(context, "Error al guardar la sesión: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(context, "Error al guardar la sesión: " + e.getMessage(), Toast.LENGTH_LONG).show();
             return;
         } finally {
             db.close();
@@ -1391,7 +1391,7 @@ public class A17_ReporteRentaDialogo {
             enc.campo_1_otraFechaTv = String.valueOf(fecha);
             if (!A5_CacheManager.guardarRegistros(context, A1_1_AyudanteBD.AREA_CREATE, items)
                     || !A5_CacheManager.guardarEncabezado(context, A1_1_AyudanteBD.AREA_CREATE, enc)) {
-                Toast.makeText(context, "No se pudo generar el borrador en F1.", Toast.LENGTH_LONG).show();
+                A1BASES.A47_Aviso.makeText(context, "No se pudo generar el borrador en F1.", Toast.LENGTH_LONG).show();
                 return 0;
             }
             A1_1_AyudanteBD.marcarBorradorAjusteGenerado(db, sesion);
@@ -2514,7 +2514,7 @@ public class A17_ReporteRentaDialogo {
         boolean pdfOk = escribirPdf(new File(carpeta, nombrePdf), titulo, secciones);
         if (csvOk) A6_3_CSVDriveUploader.subirArchivoCuentasExistenteADrive(context, nombreCsv, folderIdDrive);
         if (pdfOk) A6_3_CSVDriveUploader.subirArchivoCuentasExistenteADrive(context, nombrePdf, folderIdDrive);
-        Toast.makeText(context, (csvOk && pdfOk) ? "Exportado: " + base + " (PDF y CSV), en Balance y Drive"
+        A1BASES.A47_Aviso.makeText(context, (csvOk && pdfOk) ? "Exportado: " + base + " (PDF y CSV), en Balance y Drive"
                 : "Error al exportar " + (csvOk ? "el PDF" : pdfOk ? "el CSV" : "el reporte"), Toast.LENGTH_LONG).show();
     }
 

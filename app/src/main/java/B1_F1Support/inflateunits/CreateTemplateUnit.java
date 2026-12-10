@@ -126,7 +126,7 @@ public class CreateTemplateUnit {
                     }
                     A1BASES.A27_Plantillas.respaldar(f1.getContext());
                     f1.dynamicQueryByDescriptionPlantillaOnly(f1.descripcionABuscarEnPlantilla_XAtv);
-                    Toast.makeText(f1.getActivity(), viejas.size() + " plantillas archivadas (sin uso en 12 meses); " +
+                    A1BASES.A47_Aviso.makeText(f1.getActivity(), viejas.size() + " plantillas archivadas (sin uso en 12 meses); " +
                             "se reactivan en 🗂 › Administrar", Toast.LENGTH_LONG).show();
                 });
             }
@@ -138,7 +138,7 @@ public class CreateTemplateUnit {
         A2QueryBD.A23_QueryResult<String> r =
                 f1.a22QueryManager.queryTransactionsByDescriptionsWithPlantillaFilter();
         if (r == null || r.getDatos() == null || r.getDatos().isEmpty()) {
-            Toast.makeText(f1.getActivity(), "No hay plantillas antiguas", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(f1.getActivity(), "No hay plantillas antiguas", Toast.LENGTH_SHORT).show();
             return;
         }
         final String[] antiguas = r.getDatos().toArray(new String[0]);
@@ -198,7 +198,7 @@ public class CreateTemplateUnit {
 
                 if (count > 0) {
                     if (f1.descripcionABuscarEnPlantilla_XAtv.getText().toString().isEmpty()) {
-                        Toast.makeText(f1.getActivity(),
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                 "Falta el nombre de la plantilla", Toast.LENGTH_LONG).show();
                         return;
                     }

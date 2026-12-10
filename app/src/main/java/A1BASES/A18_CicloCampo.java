@@ -123,6 +123,6 @@ public class A18_CicloCampo {
     }
 
     private void avisar(String texto) {
-        Toast.makeText(contexto, texto, Toast.LENGTH_SHORT).show();
+        A1BASES.A47_Aviso.makeText(contexto, texto, Toast.LENGTH_SHORT).show();
     }
 }

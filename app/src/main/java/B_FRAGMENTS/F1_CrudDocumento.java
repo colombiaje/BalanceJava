@@ -557,7 +557,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
         } else {
             accountAllAz_List = new ArrayList<>();  // ← Lista vacía en lugar de null
             if (resultadoCuentasOrdenAZ != null) {
-                Toast.makeText(getActivity(), resultadoCuentasOrdenAZ.getMensaje(), Toast.LENGTH_LONG).show();
+                A1BASES.A47_Aviso.makeText(getActivity(), resultadoCuentasOrdenAZ.getMensaje(), Toast.LENGTH_LONG).show();
             }
         }
 
@@ -792,7 +792,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
         btCorregirYVolverARegistrar.setOnClickListener(v -> {
             int posicion = listaDocumento_ArrayLTT.indexOf(item);
             if (posicion < 0) {
-                Toast.makeText(getActivity(),
+                A1BASES.A47_Aviso.makeText(getActivity(),
                         "No se encontró el registro en la lista (¿ya se corrigió?)",
                         Toast.LENGTH_LONG).show();
                 dialog.dismiss();
@@ -801,7 +801,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
 
             entrarModoModificacionDesdeItem(posicion);
 
-            Toast.makeText(getActivity(),
+            A1BASES.A47_Aviso.makeText(getActivity(),
                     "Modo modificación — revisa los campos y confirma con el botón flotante",
                     Toast.LENGTH_LONG).show();
 
@@ -952,7 +952,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
 
     public void iniciarModoModificacion(int posicion) {
 
-        Toast.makeText(getActivity(), "Iniciando modo modificación al inicio", Toast.LENGTH_SHORT).show();
+        A1BASES.A47_Aviso.makeText(getActivity(), "Iniciando modo modificación al inicio", Toast.LENGTH_SHORT).show();
 
         enModoModificacion = true;
 
@@ -1200,7 +1200,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
         List<String> plantillas_List_Resultado = plantillas_Resultado_Consulta.getDatos();
 
         if (plantillas_List_Resultado == null || plantillas_List_Resultado.isEmpty()) {
-            Toast.makeText(getActivity(), "No hay plantillas disponibles", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "No hay plantillas disponibles", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -1519,7 +1519,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
                     replace(R.id.contenedor_fragments_f0_Xf,
                             fragment).commit();
         } catch (Exception e) {
-            Toast.makeText(getActivity(), "No se puede ver la vista", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "No se puede ver la vista", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1541,7 +1541,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
                 }
             }
         } catch (Exception e) {
-            Toast.makeText(getActivity(), "Error al mostrar vista", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "Error al mostrar vista", Toast.LENGTH_SHORT).show();
             e.printStackTrace();
         }
     }
@@ -1690,7 +1690,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
 
         numeroConsecutivoDocEnEdicion_XTv.setText(String.format("%04d", Integer.parseInt(documentoRecibido_Resultado_String)));
 
-        Toast.makeText(getActivity(), "Backup local, en Drive y documento actualizado", Toast.LENGTH_SHORT).show();
+        A1BASES.A47_Aviso.makeText(getActivity(), "Backup local, en Drive y documento actualizado", Toast.LENGTH_SHORT).show();
 
     }
 
@@ -1706,7 +1706,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
             ArrayList<A3_2_TipoTransaccionesGetsYSets> items =
                     A1BASES.A27_Plantillas.itemsComoDocumento(getContext(), plantilla.id);
             if (items.isEmpty()) {
-                Toast.makeText(getActivity(), "La plantilla no tiene ítems", Toast.LENGTH_SHORT).show();
+                A1BASES.A47_Aviso.makeText(getActivity(), "La plantilla no tiene ítems", Toast.LENGTH_SHORT).show();
                 return;
             }
             documentoCargadoParaEdicion = false;
@@ -1724,7 +1724,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
             aplicarPeriodoPlantillaEnLista(); // si la fecha ya estaba elegida
         } catch (Exception e) {
             Log.e("DocumentLoad", "Error al cargar la plantilla", e);
-            Toast.makeText(getActivity(), "Error al cargar la plantilla", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "Error al cargar la plantilla", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1816,7 +1816,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
 
         } catch (Exception e) {
             Log.e("DocumentLoad", "Error loading document into list", e);
-            Toast.makeText(getActivity(),
+            A1BASES.A47_Aviso.makeText(getActivity(),
                     "Error al cargar el documento", Toast.LENGTH_SHORT).show();
         }
     }
@@ -2036,7 +2036,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
             ultimoDocumentoEnLaTabla = documentoRecibido_Resultado_String;
         } else {
             ultimoDocumentoEnLaTabla = "0";
-            Toast.makeText(getActivity(), "No hay registros", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "No hay registros", Toast.LENGTH_LONG).show();
         }
 
         nuevoNumeroDocEnAdicionar_String =
@@ -2281,7 +2281,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
 
     private void deshacer() {
         if (deshacerLista == null || deshacerArea != currentRadioButtonId) {
-            Toast.makeText(getActivity(), "Ya no se puede deshacer: el documento cambió",
+            A1BASES.A47_Aviso.makeText(getActivity(), "Ya no se puede deshacer: el documento cambió",
                     Toast.LENGTH_SHORT).show();
             descartarDeshacer();
             return;
@@ -2290,7 +2290,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
         listaDocumento_ArrayLTT = deshacerLista;
         descartarDeshacer();
         procesarActualizacionCompleta();
-        Toast.makeText(getActivity(), "Cambio deshecho", Toast.LENGTH_SHORT).show();
+        A1BASES.A47_Aviso.makeText(getActivity(), "Cambio deshecho", Toast.LENGTH_SHORT).show();
     }
 
     public void descartarDeshacer() {
@@ -2717,7 +2717,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
                         if (getActivity() != null) {
                             getActivity().finishAffinity();
                         }
-                        Toast.makeText(getActivity(), "Aplicación cerrada", Toast.LENGTH_SHORT).show();
+                        A1BASES.A47_Aviso.makeText(getActivity(), "Aplicación cerrada", Toast.LENGTH_SHORT).show();
                     }
             );
         }
@@ -3040,7 +3040,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
 
         } catch (Exception e) {
             saliendoHaciaF2 = false;
-            Toast.makeText(getActivity(),
+            A1BASES.A47_Aviso.makeText(getActivity(),
                     "No se puede ver la vista", Toast.LENGTH_SHORT).show();
         }
     }

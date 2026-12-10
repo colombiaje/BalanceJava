@@ -261,14 +261,14 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
                 calcularIndicadores();
                 asignarValoresALosIndicadores();
 
-                Toast.makeText(getActivity(), "Presupuesto guardado: $" + presupuestoTotal,
+                A1BASES.A47_Aviso.makeText(getActivity(), "Presupuesto guardado: $" + presupuestoTotal,
                         Toast.LENGTH_SHORT).show();
             } else {
-                Toast.makeText(getActivity(), "Ingrese un valor válido",
+                A1BASES.A47_Aviso.makeText(getActivity(), "Ingrese un valor válido",
                         Toast.LENGTH_SHORT).show();
             }
         } catch (NumberFormatException e) {
-            Toast.makeText(getActivity(), "Error: Ingrese solo números",
+            A1BASES.A47_Aviso.makeText(getActivity(), "Error: Ingrese solo números",
                     Toast.LENGTH_SHORT).show();
             Log.e("F5_Indicadores", "Error al guardar presupuesto: " + e.getMessage());
         }
@@ -515,7 +515,7 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
 
     private void mostrarDetalleProrrateables() {
         if (a101CalculoDepuradoIndicadores == null || a101CalculoDepuradoIndicadores.getCantidadProrrateables() == 0) {
-            Toast.makeText(getActivity(),
+            A1BASES.A47_Aviso.makeText(getActivity(),
                     "No hay gastos prorrateables registrados este mes\n\n" +
                             "Para registrar use:\n[15 dias Nómina quincenal]",
                     Toast.LENGTH_LONG).show();
@@ -544,7 +544,7 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
                     ? cuentaSeguimiento_String
                     : a22QueryManager.queryNombreCuentaSeguimiento();
             if (accountToQuery == null) {
-                Toast.makeText(getActivity(),
+                A1BASES.A47_Aviso.makeText(getActivity(),
                         "No hay ninguna cuenta marcada como cuenta de seguimiento",
                         Toast.LENGTH_SHORT).show();
                 return;
@@ -568,7 +568,7 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
                     ", Mes=" + mesSeleccionado);
 
         } catch (Exception e) {
-            Toast.makeText(getActivity(), "No se puede ver la vista",
+            A1BASES.A47_Aviso.makeText(getActivity(), "No se puede ver la vista",
                     Toast.LENGTH_SHORT).show();
             Log.e("CxCE", "Error: " + e.getMessage());
         }

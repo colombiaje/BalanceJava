@@ -327,7 +327,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                 } else {
                     alternarPorFecha.setText("📋");
                     verTransaccionesPorCuentaYPorFecha();
-                    Toast.makeText(getActivity(), "Consulta por fechas: elige De y A. Toca 📋 para volver a toda la cuenta.",
+                    A1BASES.A47_Aviso.makeText(getActivity(), "Consulta por fechas: elige De y A. Toca 📋 para volver a toda la cuenta.",
                             Toast.LENGTH_LONG).show();
                 }
             });
@@ -456,7 +456,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
             F1_CrudDocumento.consultaAbiertaEnSesion = null;
             navController.navigate(R.id.navf1, bundle);
         } catch (Exception e) {
-            Toast.makeText(getActivity(), "No se puede ver la vista", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "No se puede ver la vista", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -542,7 +542,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                             }
                             // ⭐ (historial P3): las líneas de períodos cerrados son solo lectura.
                             if (documento != null && documentosCerrados.contains(documento)) {
-                                Toast.makeText(getActivity(), "Línea de un período cerrado: solo lectura. "
+                                A1BASES.A47_Aviso.makeText(getActivity(), "Línea de un período cerrado: solo lectura. "
                                         + "Si hay un error, corrígelo con un ajuste en el período abierto.", Toast.LENGTH_LONG).show();
                                 return;
                             }
@@ -570,7 +570,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                 // como los botones, para sugerir que se puede tocar.
                 c5_Valor_XTv.setText(textoGemela);
                 c5_Valor_XTv.setBackgroundResource(R.drawable.bg_opcion_accion);
-                if (avisoGemela != null) Toast.makeText(getActivity(), avisoGemela, Toast.LENGTH_LONG).show();
+                if (avisoGemela != null) A1BASES.A47_Aviso.makeText(getActivity(), avisoGemela, Toast.LENGTH_LONG).show();
                 c5_Valor_XTv.setOnClickListener(v -> {
                     soloPeriodoAbierto = !soloPeriodoAbierto;
                     verTransaccionesSoloCuenta();
@@ -585,7 +585,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
             }
 
         } else {
-            Toast.makeText(getActivity(), "La lista de transacciones está vacía o es nula.",
+            A1BASES.A47_Aviso.makeText(getActivity(), "La lista de transacciones está vacía o es nula.",
                     Toast.LENGTH_SHORT).show();
         }
     }
@@ -649,7 +649,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
             boton.setOnClickListener(v -> {
                 modoPendientes = !modoPendientes;
                 if (modoPendientes) {
-                    Toast.makeText(getActivity(), "📦 Líneas sin artículo, de la más antigua a la más reciente. "
+                    A1BASES.A47_Aviso.makeText(getActivity(), "📦 Líneas sin artículo, de la más antigua a la más reciente. "
                             + "Toca el documento de la primera para asignarle artículo y unidades. 📋 vuelve a la cuenta.",
                             Toast.LENGTH_LONG).show();
                 }
@@ -668,7 +668,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                     dbo.close();
                 }
                 if (n == 0) {
-                    Toast.makeText(getActivity(), "Esta cuenta no tiene líneas omitidas.", Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(getActivity(), "Esta cuenta no tiene líneas omitidas.", Toast.LENGTH_SHORT).show();
                     return true;
                 }
                 new androidx.appcompat.app.AlertDialog.Builder(getActivity())
@@ -819,7 +819,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                 listaFiltrada.add(transaccionReducida);
             }
         } else {
-            Toast.makeText(getActivity(), "La lista de transacciones está vacía o es nula. ", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "La lista de transacciones está vacía o es nula. ", Toast.LENGTH_SHORT).show();
         }
 
         Collections.sort(listaFiltrada, new Comparator<A3_2_TipoTransaccionesGetsYSets>() {
@@ -1113,7 +1113,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
             }
 
         } catch (Exception e) {
-            Toast.makeText(getActivity(), "Error al generar PDF: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "Error al generar PDF: " + e.getMessage(), Toast.LENGTH_SHORT).show();
             e.printStackTrace();
         }
     }
@@ -1295,7 +1295,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
 
     public void verConsultaSumaValorTransaccionesEntreDosFechasYPorCuenta() {
         if (receivedAccount == null || receivedAccount.trim().isEmpty()) {
-            Toast.makeText(getActivity(), "Selecciona una cuenta", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "Selecciona una cuenta", Toast.LENGTH_LONG).show();
             c5_0_Valor_XTv.setText("");
             c5_Valor_XTv.setText("");
             return;
@@ -1591,7 +1591,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
         File filePath = new File(directorio_String, nombreArchivo);
 
         if (!filePath.exists()) {
-            Toast.makeText(getActivity(), "El archivo PDF no existe en la ruta especificada", Toast.LENGTH_LONG).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "El archivo PDF no existe en la ruta especificada", Toast.LENGTH_LONG).show();
             return;
         }
 
@@ -1751,7 +1751,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                 filtroSinVerificar_XBt.setAlpha(1.0f);
                 adaptadorTransaccionesCuentaYoFecha.setFiltroCheck(0);
 
-                Toast.makeText(getActivity(), "Checks limpiados", Toast.LENGTH_SHORT).show();
+                A1BASES.A47_Aviso.makeText(getActivity(), "Checks limpiados", Toast.LENGTH_SHORT).show();
             }
         });
     }

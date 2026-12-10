@@ -503,7 +503,7 @@ public class F3_1_VerInformePrincipal extends Fragment {
                     .replace(R.id.contenedor_fragments_f0_Xf, fragment, "F32_TAG")
                     .commit();
         } catch (Exception e) {
-            Toast.makeText(getActivity(), "No se puede ver la vista", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "No se puede ver la vista", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -519,7 +519,7 @@ public class F3_1_VerInformePrincipal extends Fragment {
                     fragment).commit();
         }
         catch (Exception e) {
-            Toast.makeText(getActivity(), "Error no se puede ver la vista", Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), "Error no se puede ver la vista", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -557,7 +557,7 @@ public class F3_1_VerInformePrincipal extends Fragment {
 
                 } catch (Exception e) {
 
-                    Toast.makeText(getActivity(), "No se puede ver la vista", Toast.LENGTH_SHORT).show();
+                    A1BASES.A47_Aviso.makeText(getActivity(), "No se puede ver la vista", Toast.LENGTH_SHORT).show();
                 }
             }
         });

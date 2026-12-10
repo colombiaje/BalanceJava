@@ -109,7 +109,7 @@ public class UpdateDeleteUnit {
 
                 if (count > 0) {
                     if (f1.documentoABuscarParaEditar_XATv.getText().toString().isEmpty()) {
-                        Toast.makeText(f1.getActivity(),
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                 "Falta el número del documento", Toast.LENGTH_LONG).show();
                         return;
                     }
@@ -175,7 +175,7 @@ public class UpdateDeleteUnit {
         f1.eliminaDocumento_XBt.setOnClickListener(v -> {
             String docAEliminar = f1.documentoABuscarParaEditar_XATv.getText().toString();
             if (docAEliminar.isEmpty()) {
-                Toast.makeText(f1.getActivity(),
+                A1BASES.A47_Aviso.makeText(f1.getActivity(),
                         "No hay documento seleccionado", Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -198,7 +198,7 @@ public class UpdateDeleteUnit {
                         f1.clearViewsValuesForInitializeCRUD();
                         f1.clearArrayListsCRUD();
                         f1.dynamicQueryByDocumentinUpdate();
-                        Toast.makeText(f1.getActivity(),
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                 "Documento eliminado", Toast.LENGTH_SHORT).show();
                         // ⭐ (10-dic, Jorge) si era el registro de un vencimiento, su 📝 vuelve a pendiente
                         try {
@@ -226,7 +226,7 @@ public class UpdateDeleteUnit {
                         f1.areaCalendario_XGl.setVisibility(View.VISIBLE);
                     })
                     .setNegativeButton("No", (dialog, id) -> {
-                        Toast.makeText(f1.getActivity(),
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(),
                                 "No se realizo el proceso", Toast.LENGTH_LONG).show();
                         f1.assignedOtherDateInUpdate_XChB.setChecked(false);
                     })
@@ -261,7 +261,7 @@ public class UpdateDeleteUnit {
             f1.documentoABuscarParaEditar_XATv.dismissDropDown();
 
             f1.numeroConsecutivoDocEnEdicion_XTv.setFocusable(true);
-            Toast.makeText(f1.getActivity(),
+            A1BASES.A47_Aviso.makeText(f1.getActivity(),
                     "Se edito el Documento", Toast.LENGTH_SHORT).show();
         });
     }

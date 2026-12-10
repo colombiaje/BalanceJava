@@ -41,7 +41,7 @@ public class ControlAccountsUnit {
             int diferencia = f1.$netoT;
             f1.valor_XEt.setText(String.valueOf(Math.abs(diferencia)));
             f1.valor_XEt.setSelection(f1.valor_XEt.getText().length());
-            android.widget.Toast.makeText(f1.getActivity(), "Valor " + Math.abs(diferencia) +
+            android.widget.A1BASES.A47_Aviso.makeText(f1.getActivity(), "Valor " + Math.abs(diferencia) +
                     ": para cuadrar, al final elija el signo " + (diferencia > 0 ? "−" : "+"),
                     android.widget.Toast.LENGTH_LONG).show();
         });

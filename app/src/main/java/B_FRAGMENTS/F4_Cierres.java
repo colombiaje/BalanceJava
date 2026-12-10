@@ -205,7 +205,7 @@ public class F4_Cierres extends Fragment {
                 opcionActualCierre_XTv.setText(_2_opcionAutonomoTransacciones_XRb.getText().toString());
                 dialogoCierreTotal();
             } else {
-                Toast.makeText(getActivity(), "No hay transacciones para cerrar", Toast.LENGTH_LONG).show();
+                A1BASES.A47_Aviso.makeText(getActivity(), "No hay transacciones para cerrar", Toast.LENGTH_LONG).show();
             }
         });
     }
@@ -220,7 +220,7 @@ public class F4_Cierres extends Fragment {
                 opcionActualCierre_XTv.setText(_3_opcionTransaccionesAlgunasCuentas_XRb.getText().toString());
                 dialogoCierreAlgunas();
             } else {
-                Toast.makeText(getActivity(), "No hay transacciones para cerrar", Toast.LENGTH_LONG).show();
+                A1BASES.A47_Aviso.makeText(getActivity(), "No hay transacciones para cerrar", Toast.LENGTH_LONG).show();
             }
         });
     }
@@ -299,7 +299,7 @@ public class F4_Cierres extends Fragment {
                 cerrarOperacion("Cierre por período", det + "\n\n" + foto);
             } catch (Exception e) {
                 Log.e(TAG, "Error en cierre autónomo: " + e.getMessage(), e);
-                Toast.makeText(getActivity(), "Error en el proceso de cierre", Toast.LENGTH_SHORT).show();
+                A1BASES.A47_Aviso.makeText(getActivity(), "Error en el proceso de cierre", Toast.LENGTH_SHORT).show();
             }
 
         }
@@ -582,7 +582,7 @@ public class F4_Cierres extends Fragment {
                 );
                 // ⭐ E0 (17-nov): sin resumen de saldos no se borra nada.
                 if (!archivoConContenido(nombreArchivoResumen)) {
-                    Toast.makeText(getActivity(), "No se generó el resumen de saldos; no se borró nada.", Toast.LENGTH_LONG).show();
+                    A1BASES.A47_Aviso.makeText(getActivity(), "No se generó el resumen de saldos; no se borró nada.", Toast.LENGTH_LONG).show();
                     return;
                 }
 
@@ -610,7 +610,7 @@ public class F4_Cierres extends Fragment {
                                 + "\n" + cotejoDeSaldos(saldosAntes, saldosPorCuenta()));
             } catch (Exception e) {
                 Log.e(TAG, "Error en cierre algunas cuentas: " + e.getMessage(), e);
-                Toast.makeText(getActivity(), "Error en el proceso de cierre", Toast.LENGTH_SHORT).show();
+                A1BASES.A47_Aviso.makeText(getActivity(), "Error en el proceso de cierre", Toast.LENGTH_SHORT).show();
             }
 
         }
@@ -1136,7 +1136,7 @@ public class F4_Cierres extends Fragment {
      */
     private void mostrarToastConDelay(String mensaje, int delay) {
         new Handler(Looper.getMainLooper()).postDelayed(() ->
-                        Toast.makeText(getActivity(), mensaje, Toast.LENGTH_SHORT).show(),
+                        A1BASES.A47_Aviso.makeText(getActivity(), mensaje, Toast.LENGTH_SHORT).show(),
                 delay
         );
     }
@@ -1166,18 +1166,7 @@ public class F4_Cierres extends Fragment {
      * Muestra mensaje de éxito con fondo verde
      */
     private void mostrarMensajeExito(String mensaje) {
-        Toast toast = Toast.makeText(getActivity(), mensaje, Toast.LENGTH_LONG);
-        View view = toast.getView();
-        if (view != null) {
-            view.setBackgroundColor(Color.parseColor("#4CAF50")); // Verde material
-            TextView text = view.findViewById(android.R.id.message);
-            if (text != null) {
-                text.setTextColor(Color.WHITE);
-                text.setGravity(Gravity.CENTER);
-                text.setPadding(20, 20, 20, 20);
-            }
-        }
-        toast.show();
+        A1BASES.A47_Aviso.makeText(getActivity(), mensaje, Toast.LENGTH_LONG).show(); // ⭐ (10-dic) arriba
     }
 
     /**
