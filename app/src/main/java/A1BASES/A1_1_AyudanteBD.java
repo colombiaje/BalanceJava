@@ -1451,12 +1451,14 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
             "(CASE WHEN IFNULL(t.c8_FechaInicial, 0) BETWEEN 19000101 AND 21001231 THEN t.c8_FechaInicial"
                     + " WHEN IFNULL(" + FECHA_C7_RENTA + ", 0) BETWEEN 19000101 AND 21001231 THEN " + FECHA_C7_RENTA
                     + " ELSE 0 END)";
+    // ⭐ (10-dic, build 203) CAST de ?1..?3: llegan como texto (String[]) y FECHA_EFECTIVA_RENTA es un CASE
+    // sin afinidad; sin CAST un número nunca es <= ni BETWEEN textos (ingresos/gastos en 0, balance sin corte).
     private static final String SQL_SALDOS_RENTA_POR_CUENTA =
             "SELECT cu.cuenta_id, cu.Cuenta, cu.tipo_cuenta_id, tc.naturaleza_normal, cu.renglon_renta_id, " +
                     "COALESCE(SUM(CASE WHEN rr.naturaleza IN ('Ingreso', 'Gasto') " +
-                    "THEN (CASE WHEN " + FECHA_EFECTIVA_RENTA + " BETWEEN ?2 AND ?3 THEN t.c5_Valor END) " +
-                    "ELSE (CASE WHEN " + FECHA_EFECTIVA_RENTA + " <= ?1 THEN t.c5_Valor END) END), 0), " +
-                    "COALESCE(SUM(CASE WHEN " + FECHA_EFECTIVA_RENTA + " BETWEEN ?2 AND ?3 " +
+                    "THEN (CASE WHEN " + FECHA_EFECTIVA_RENTA + " BETWEEN CAST(?2 AS INTEGER) AND CAST(?3 AS INTEGER) THEN t.c5_Valor END) " +
+                    "ELSE (CASE WHEN " + FECHA_EFECTIVA_RENTA + " <= CAST(?1 AS INTEGER) THEN t.c5_Valor END) END), 0), " +
+                    "COALESCE(SUM(CASE WHEN " + FECHA_EFECTIVA_RENTA + " BETWEEN CAST(?2 AS INTEGER) AND CAST(?3 AS INTEGER) " +
                     "AND CAST(t.c1_Documento AS INTEGER) <> 0 THEN 1 END), 0) " +
                     "FROM cuentas cu " +
                     "LEFT JOIN " + TABLE_TIPO_CUENTA + " tc ON tc.tipo_cuenta_id = cu.tipo_cuenta_id " +

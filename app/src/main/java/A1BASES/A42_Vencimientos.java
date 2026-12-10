@@ -187,6 +187,13 @@ public final class A42_Vencimientos {
     // ─────────────────────────────────────────────
 
     static final String PASO_LIBRE = "LIBRE";
+    /** Estado del paso LIBRE tras "Ninguno: haré un registro nuevo" (los pagos anteriores no cuentan). */
+    static final String LIBRE_NUEVOS = "NUEVOS";
+
+    /** ⭐ (10-dic, Jorge) "✔ Ya pagué" marcado en el período actual (periódicos): ya no cuenta como vencido. */
+    static boolean pagado(SQLiteDatabase db, V v) {
+        return !v.esUnico() && estadoPaso(db, v.id, "PAGO", v.fecha) != null;
+    }
 
     static boolean esLibre(SQLiteDatabase db, long vid, int fechaVenc) {
         return estadoPaso(db, vid, PASO_LIBRE, fechaVenc) != null;
@@ -199,6 +206,12 @@ public final class A42_Vencimientos {
         // ⭐ (10-dic, build 201) la ventana arranca al día siguiente del vencimiento anterior; ya NO se
         // corta en ultimo_cumplido (ocultaba pagos reales: Agua, doc 2871). Lo dudoso lo elige el usuario.
         int inicio = inicioVentanaLibre(v);
+        // ⭐ (10-dic, build 203) "Ninguno: haré un registro nuevo" → solo cuentan los del día del 📎 en adelante
+        try (Cursor c = db.rawQuery("SELECT marcado FROM " + TP + " WHERE vencimiento_id = ? AND paso = '"
+                + PASO_LIBRE + "' AND fecha_vencimiento = ? AND estado = '" + LIBRE_NUEVOS + "'",
+                new String[]{String.valueOf(v.id), String.valueOf(v.fecha)})) {
+            if (c.moveToFirst()) inicio = Math.max(inicio, c.getInt(0));
+        }
         String f = A12_InventarioHelper.SQL_FECHA_LINEA;
         String cuentas = v.cuentaId + (v.cuenta2Id != null ? ", " + v.cuenta2Id : "");
         String sql = "SELECT CAST(t.c1_Documento AS TEXT) AS doc, MIN(" + f + ") AS fe, SUM(t.c5_Valor),"
@@ -290,6 +303,35 @@ public final class A42_Vencimientos {
             }
         }
         return porVerificar;
+    }
+
+    /**
+     * ⚠ Al activar 📎 ya hay pagos en la ventana: elegir el de este período o "Ninguno" (desde hoy
+     * solo cuentan los registros nuevos).
+     */
+    private static void advertirConflictoLibre(Context ctx, V v, List<Object[]> cands, Runnable alAsignar, Runnable alNinguno) {
+        String[] items = new String[cands.size()];
+        for (int i = 0; i < cands.size(); i++) {
+            Object[] c = cands.get(i);
+            items[i] = ((Integer) c[4] == 1 ? "💳 " : "") + fecha((Integer) c[1]) + " · Doc " + c[0] + " · $ " + c[2] + "\n      " + c[3];
+        }
+        new AlertDialog.Builder(ctx)
+                .setTitle("⚠ Ya hay " + cands.size() + " pago(s) desde el " + fecha(inicioVentanaLibre(v))
+                        + ". ¿Alguno es el de " + v.nombre + " (" + fecha(v.fecha) + ")?")
+                .setItems(items, (dd, w) -> {
+                    String doc = (String) cands.get(w)[0];
+                    int sig = registrarLibre(abrir(ctx), v, doc);
+                    Toast.makeText(ctx, "✅ Pago asignado: documento " + doc
+                            + (sig > 0 ? ". Próximo vencimiento ≈ " + fecha(sig) : ""), Toast.LENGTH_LONG).show();
+                    if (alAsignar != null) alAsignar.run();
+                })
+                .setPositiveButton("Ninguno: haré un registro nuevo", (dd, w) -> {
+                    marcarPaso(abrir(ctx), v.id, PASO_LIBRE, v.fecha, LIBRE_NUEVOS);
+                    Toast.makeText(ctx, "📎 Desde hoy solo cuento tus registros nuevos.", Toast.LENGTH_LONG).show();
+                    if (alNinguno != null) alNinguno.run();
+                })
+                .setNegativeButton("Después", (dd, w) -> { if (alNinguno != null) alNinguno.run(); })
+                .show();
     }
 
     /** 🔎 El usuario elige cuál documento es el registro del pago. */
@@ -941,8 +983,9 @@ public final class A42_Vencimientos {
                 .create();
         dialogo.setOnDismissListener(x -> refrescarIndicador(ctx));
 
-        int nVencidos = 0, nProximos = 0;
+        int nVencidos = 0, nProximos = 0, nPagados = 0;
         for (V v : lista) {
+            if (pagado(db, v)) { nPagados++; continue; } // ⭐ (10-dic, Jorge)
             int est = estado(v, hoy);
             if (est == 2) nVencidos++;
             if (est == 1) nProximos++;
@@ -954,7 +997,8 @@ public final class A42_Vencimientos {
                 ? "Aún no hay vencimientos. Agrega el primero con ＋."
                 // ⭐ (2-dic, Jorge) "pendientes" = los que aún no vencen; los vencidos aparte.
                 : (nVencidos > 0 ? "🔴 " + nVencidos + " vencido(s)" : "✓ Ninguno vencido por ahora")
-                + "  ·  " + (lista.size() - nVencidos) + " pendiente(s)"
+                + "  ·  " + (lista.size() - nVencidos - nPagados) + " pendiente(s)"
+                + (nPagados > 0 ? "  ·  " + nPagados + " pagado(s)" : "")
                 + "\nToca uno para abrirlo.");
         caja.addView(resumen);
         // ⭐ (4-dic, BD v42) 📝 pasos marcados que aún falta registrar en la contabilidad
@@ -982,31 +1026,9 @@ public final class A42_Vencimientos {
                 caja.addView(f);
             }
         }
-        // ⭐ (10-dic, Jorge) 🔎 📎 registros libres por verificar (varios posibles o aún sin registro)
-        List<Object[]> verif = detectarLibres(ctx, db);
-        if (!verif.isEmpty()) {
-            TextView pv = new TextView(ctx);
-            pv.setText("🔎 Por verificar (" + verif.size() + "): registros que haces tú (📎)");
-            pv.setTextColor(Color.parseColor("#E65100"));
-            pv.setTypeface(Typeface.DEFAULT_BOLD);
-            caja.addView(pv);
-            for (Object[] o : verif) {
-                V vv = (V) o[0];
-                int n = ((List<?>) o[1]).size();
-                TextView f = opcion(ctx, "🔎 " + vv.nombre + " · " + fecha(vv.fecha) + " · "
-                        + (n > 0 ? "elige tu registro (" + n + ")" : "pagado, falta tu registro"));
-                GradientDrawable gp = new GradientDrawable();
-                gp.setCornerRadius(10 * d);
-                gp.setColor(Color.parseColor("#FFE0B2"));
-                gp.setStroke((int) d, Color.parseColor("#E65100"));
-                f.setBackground(gp);
-                f.setOnClickListener(x -> {
-                    dialogo.dismiss();
-                    formulario(ctx, vv);
-                });
-                caja.addView(f);
-            }
-        }
+        // ⭐ (10-dic, build 203, Jorge) sin sección 🔎: el conflicto se resuelve al activar 📎; aquí solo
+        // se marcan solos los registros libres claros.
+        detectarLibres(ctx, db);
         // ⭐ (4-dic, Jorge) filtro arriba: buscar un vencimiento sin recorrer la lista
         if (!lista.isEmpty()) caja.addView(A43_FiltroLista.crear(ctx, caja, "Filtrar vencimientos"));
         // ⭐ (2-dic, Jorge) "＋ Nuevo vencimiento" al comienzo de la lista
@@ -1048,11 +1070,16 @@ public final class A42_Vencimientos {
                 subActual = v.subcategoria;
             }
             int est = estado(v, hoy);
+            // ⭐ (10-dic, Jorge) la fila refleja los pasos ya hechos del período
+            String estP = v.esUnico() ? null : estadoPaso(db, v.id, "PAGO", v.fecha);
+            String estT = v.esUnico() ? null : estadoPaso(db, v.id, "TRASLADO", v.fecha);
+            boolean pagadoV = estP != null;
+            if (pagadoV) est = 0;
             long dias = ChronoUnit.DAYS.between(aFecha(hoy), aFecha(v.fecha));
-            String cuando = dias == 0 ? "hoy" : dias == 1 ? "mañana" : dias > 1 ? "en " + dias + " días"
+            String cuando = pagadoV ? "pagado" : dias == 0 ? "hoy" : dias == 1 ? "mañana" : dias > 1 ? "en " + dias + " días"
                     : "vencido hace " + (-dias) + " día(s)";
             StringBuilder t = new StringBuilder();
-            t.append(est == 2 ? "🔴 " : dias == 0 ? "🟠 HOY · " : dias == 1 ? "🟠 MAÑANA · " : est == 1 ? "🟡 " : "")
+            t.append(pagadoV ? "✔ " : est == 2 ? "🔴 " : dias == 0 ? "🟠 HOY · " : dias == 1 ? "🟠 MAÑANA · " : est == 1 ? "🟡 " : "")
                     .append(v.nombre);
             if (!v.cuenta.isEmpty()) t.append("  ·  ").append(v.cuenta);
             if (!v.subcategoria.isEmpty()) t.append("  (").append(v.subcategoria).append(")");
@@ -1060,12 +1087,17 @@ public final class A42_Vencimientos {
                     .append(v.confirmada ? "" : " estimada").append(" (").append(cuando).append(")  ·  ")
                     .append(v.esUnico() ? "Inversión" : periodoTx(v.periodo) + ", día " + v.dia);
             // ⭐ (2-dic, BD v39) suspensión de la factura: el límite si se pasa el pago oportuno
-            if (v.suspension != null && v.suspension >= v.fecha) {
+            if (!pagadoV && v.suspension != null && v.suspension >= v.fecha) {
                 long ds = ChronoUnit.DAYS.between(aFecha(hoy), aFecha(v.suspension));
                 t.append("\n⛔ Suspensión ").append(fecha(v.suspension));
                 if (est == 2) t.append(ds > 0 ? " (en " + ds + " día(s))" : ds == 0 ? " (HOY)" : " (pasó)");
             }
-            if (v.aviso > 0 || !v.nota.isEmpty()) {
+            if (pagadoV) {
+                t.append("\n✔ Pagado · ").append("REGISTRADO".equals(estP) ? "registrado"
+                        : esLibre(db, v.id, v.fecha) ? "falta tu registro (📎)" : "📝 por registrar");
+            } else if (estT != null) {
+                t.append("\n✅ Trasladado · falta pagar");
+            } else if (v.aviso > 0 || !v.nota.isEmpty()) {
                 t.append("\n⏰ ");
                 if (v.aviso > 0) t.append("Desde el ").append(fecha(aEntero(aFecha(v.fecha).minusDays(v.aviso)))).append(": ");
                 t.append(v.nota.isEmpty() ? (v.esUnico() ? "analizar la renovación" : "preparar el pago") : v.nota);
@@ -1079,6 +1111,10 @@ public final class A42_Vencimientos {
             g.setColor(Color.parseColor(est == 2 ? "#EF9A9A" : cerca ? "#FFB74D" : est == 1 ? "#FFE082" : "#C5E1A5"));
             g.setStroke((int) ((cerca ? 2 : 1) * d), Color.parseColor(est == 2 ? "#C62828" : cerca ? "#E65100"
                     : est == 1 ? "#F9A825" : "#7CB342"));
+            if (pagadoV) { // ⭐ (10-dic, Jorge) pagado: color neutro, ya no es una alerta
+                g.setColor(Color.parseColor("#CFD8DC"));
+                g.setStroke((int) d, Color.parseColor("#607D8B"));
+            }
             fila.setBackground(g);
             fila.setOnClickListener(x -> {
                 dialogo.dismiss();
@@ -1618,8 +1654,26 @@ public final class A42_Vencimientos {
                     // el traslado queda solo como recordatorio
                     db.execSQL("UPDATE " + TP + " SET estado = 'HECHO' WHERE vencimiento_id = ? AND paso = 'TRASLADO'"
                             + " AND fecha_vencimiento = ? AND estado = 'PENDIENTE'", new Object[]{v.id, v.fecha});
-                    Toast.makeText(ctx, "📎 Registra donde quieras (documento del día o uno en Edición), con la fecha que"
-                            + " quieras. Al guardar lo detecto (mejor si el detalle dice \"pago\").", Toast.LENGTH_LONG).show();
+                    // ⭐ (10-dic, build 203, Jorge) el posible conflicto se resuelve ya, no queda en la lista
+                    List<Object[]> cands = candidatosLibre(db, v);
+                    if (cands.size() == 1 && (Integer) cands.get(0)[4] == 1
+                            && (Integer) cands.get(0)[1] > ultimoCumplido(db, v.id)) {
+                        String doc = (String) cands.get(0)[0];
+                        int sig = registrarLibre(db, v, doc);
+                        Toast.makeText(ctx, "✅ " + v.nombre + ": pago ya registrado en el documento " + doc
+                                + (sig > 0 ? ". Próximo vencimiento ≈ " + fecha(sig) : ""), Toast.LENGTH_LONG).show();
+                        if (dlg[0] != null) dlg[0].dismiss();
+                        mostrar(ctx);
+                        return;
+                    } else if (!cands.isEmpty()) {
+                        advertirConflictoLibre(ctx, v, cands, () -> {
+                            if (dlg[0] != null) dlg[0].dismiss();
+                            mostrar(ctx);
+                        }, () -> pintarPasos[0].run());
+                    } else {
+                        Toast.makeText(ctx, "📎 Registra donde quieras (documento del día o uno en Edición), con la fecha que"
+                                + " quieras. Al guardar lo detecto (mejor si el detalle dice \"pago\").", Toast.LENGTH_LONG).show();
+                    }
                 }
                 pintarPasos[0].run();
             });
@@ -2044,8 +2098,10 @@ public final class A42_Vencimientos {
         try {
             A45_RegistroVencimientos.sincronizar(act); // ⭐ (fase 3)
             porRegistrar = porRegistrar(abrir(act)).size();
-            porVerificar = detectarLibres(act, abrir(act)).size(); // ⭐ (10-dic) 🔎 📎
+            detectarLibres(act, abrir(act)); // ⭐ (10-dic, build 203) solo marca los claros; sin 🔎 en el indicador
+            porVerificar = 0;
             for (V v : leer(abrir(act))) {
+                if (pagado(abrir(act), v)) continue; // ⭐ (10-dic, Jorge) pagado: ya no avisa
                 int est = estado(v, hoy);
                 if (est == 2) vencidos++;
                 else if (v.fecha == hoy) hoyTx.append(hoyTx.length() == 0 ? "" : ", ").append(v.nombre);
