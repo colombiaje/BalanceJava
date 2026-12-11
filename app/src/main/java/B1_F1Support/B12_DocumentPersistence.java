@@ -378,6 +378,44 @@ public class B12_DocumentPersistence {
             for (A3_2_TipoTransaccionesGetsYSets p : f1.listaDocumento_ArrayLTT) {
                 if (p.tipoTget_19ItemInventarioIdMetodoEnA5() != null
                         && p.tipoTget_15TransaccionIdMetodoEnA5() != null) {
+                    // ⭐ (11-dic, Jorge) el movimiento puede pasar a OTRO artículo de la misma cuenta
+                    // (p. ej. 2794 de Dolar digital a Euro digital). La regla del "último" se mide
+                    // con el artículo ORIGINAL guardado en la BD; y el artículo nuevo no puede tener
+                    // movimientos con fecha posterior (su costo promedio dependería de este).
+                    long tid = p.tipoTget_15TransaccionIdMetodoEnA5();
+                    Long original = null;
+                    try (android.database.Cursor c = db.rawQuery(
+                            "SELECT item_id FROM transacciones_inventario WHERE transaccion_id = ?",
+                            new String[]{String.valueOf(tid)})) {
+                        if (c.moveToFirst() && !c.isNull(0)) original = c.getLong(0);
+                    }
+                    long nuevo = p.tipoTget_19ItemInventarioIdMetodoEnA5();
+                    if (original != null && original != nuevo) {
+                        String motivo = null;
+                        if (!inventarioHelper.esUltimoMovimiento(db, original, tid)) {
+                            motivo = "El movimiento ya no es el más reciente de su artículo original: no se puede "
+                                    + "pasar a otro artículo.";
+                        } else {
+                            try (android.database.Cursor c = db.rawQuery("SELECT MAX(" + A12_InventarioHelper.SQL_FECHA_LINEA
+                                    + ") FROM transacciones_inventario ti JOIN transacciones t ON t.transaccion_id = ti.transaccion_id"
+                                    + " WHERE ti.item_id = ? AND ti.transaccion_id <> ?",
+                                    new String[]{String.valueOf(nuevo), String.valueOf(tid)});
+                                 android.database.Cursor f = db.rawQuery("SELECT " + A12_InventarioHelper.SQL_FECHA_LINEA
+                                    + " FROM transacciones t WHERE t.transaccion_id = ?", new String[]{String.valueOf(tid)})) {
+                                int fechaLinea = f.moveToFirst() ? f.getInt(0) : 0;
+                                if (c.moveToFirst() && !c.isNull(0) && c.getInt(0) > fechaLinea) {
+                                    motivo = "El artículo elegido ya tiene movimientos con fecha posterior ("
+                                            + c.getInt(0) + "): su costo promedio dependería de este. Elige otro artículo.";
+                                }
+                            }
+                        }
+                        if (motivo == null) continue; // cambio de artículo permitido
+                        new AlertDialog.Builder(f1.getActivity())
+                                .setTitle("Cambio de artículo no permitido")
+                                .setMessage(motivo)
+                                .setPositiveButton("Entendido", null).show();
+                        return true;
+                    }
                     boolean esUltimo = inventarioHelper.esUltimoMovimiento(
                             db,
                             p.tipoTget_19ItemInventarioIdMetodoEnA5(),
