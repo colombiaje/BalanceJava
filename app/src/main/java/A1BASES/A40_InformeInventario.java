@@ -323,7 +323,7 @@ public final class A40_InformeInventario {
         pintar.run();
 
         new AlertDialog.Builder(ctx)
-                .setTitle("📊 Informe de inventario")
+                .setCustomTitle(A49_Calculadora.titulo(ctx, "📊 Informe de inventario")) // ⭐ (11-dic) 🧮
                 .setView(raiz)
                 .setPositiveButton("Cerrar", null)
                 .show();

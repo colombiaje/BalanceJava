@@ -1682,7 +1682,7 @@ public class B12_DocumentPersistence {
         });
 
         AlertDialog dialogo = new AlertDialog.Builder(f1.getActivity())
-                .setTitle(tituloDialogo)
+                .setCustomTitle(A1BASES.A49_Calculadora.titulo(f1.getActivity(), tituloDialogo)) // ⭐ (11-dic) 🧮
                 .setView(scroll)
                 .setCancelable(true)
                 .setOnDismissListener(d -> dbParaCalculos.close())

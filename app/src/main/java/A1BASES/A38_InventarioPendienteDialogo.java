@@ -149,7 +149,7 @@ public final class A38_InventarioPendienteDialogo {
         });
 
         AlertDialog dialogo = new AlertDialog.Builder(ctx)
-                .setTitle("📦 Inventario de " + nombreCuenta)
+                .setCustomTitle(A49_Calculadora.titulo(ctx, "📦 Inventario de " + nombreCuenta)) // ⭐ (11-dic) 🧮
                 .setView(caja)
                 .setPositiveButton("Guardar", null)
                 .setNeutralButton("Nuevo artículo", null)

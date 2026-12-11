@@ -134,7 +134,7 @@ public class A14_ListaArticulosDialogo {
         scrollVertical.addView(contenedor);
 
         listaAbierta = new AlertDialog.Builder(context)
-                .setTitle("Artículos de \"" + nombreCuenta + "\"")
+                .setCustomTitle(A49_Calculadora.titulo(context, "Artículos de \"" + nombreCuenta + "\"")) // ⭐ (11-dic) 🧮
                 .setView(scrollVertical)
                 .setPositiveButton("Cerrar", null)
                 // ⭐ (10-dic, BD v44) catálogo general: enlazar, crear y renombrar artículos

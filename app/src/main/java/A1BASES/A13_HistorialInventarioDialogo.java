@@ -126,8 +126,8 @@ public class A13_HistorialInventarioDialogo {
         scrollVertical.addView(contenido);
 
         AlertDialog.Builder b = new AlertDialog.Builder(context)
-                .setTitle("Historial de inventario — " + nombreCuenta
-                        + (nombreArticulo != null ? " / " + nombreArticulo : ""))
+                .setCustomTitle(A49_Calculadora.titulo(context, "Historial de inventario — " + nombreCuenta
+                        + (nombreArticulo != null ? " / " + nombreArticulo : ""))) // ⭐ (11-dic) 🧮
                 .setView(scrollVertical)
                 .setPositiveButton("Cerrar", null);
         if (diferencia != 0 && k[2] == 0) {

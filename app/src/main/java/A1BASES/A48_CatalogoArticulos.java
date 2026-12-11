@@ -87,7 +87,7 @@ public final class A48_CatalogoArticulos {
             filas[i + 2] = etiqueta((String) a[1], (String) a[2]) + "\n      " + a[3] + " decimales · "
                     + a[5] + " cuenta(s)" + ((Integer) a[4] == 1 ? "" : " · ⏸ inactivo");
         }
-        new AlertDialog.Builder(ctx).setTitle("📚 Artículos (catálogo general)")
+        new AlertDialog.Builder(ctx).setCustomTitle(A49_Calculadora.titulo(ctx, "📚 Artículos (catálogo general)"))
                 .setItems(filas, (d, w) -> {
                     if (w == 0) nuevo(ctx, id -> mostrarCatalogo(ctx));
                     else if (w == 1) reasignar(ctx);
