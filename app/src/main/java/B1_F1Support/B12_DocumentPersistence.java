@@ -1342,6 +1342,11 @@ public class B12_DocumentPersistence {
         // ⭐ NUEVO v16: matriz pedida por Jorge — ver el comentario de clase arriba.
         TableLayout tabla = new TableLayout(f1.getActivity());
         tabla.setStretchAllColumns(true);
+        // ⭐ (11-dic, Jorge, 13T) en el teléfono las 5 columnas no cabían: "Valor total" quedaba
+        // fuera de la pantalla y la entrada no se podía registrar. Las columnas se encogen y los
+        // textos parten en dos líneas; en pantallas angostas la letra baja un poco.
+        tabla.setShrinkAllColumns(true);
+        final boolean angosta = f1.getResources().getConfiguration().screenWidthDp < 600;
         contenedor.addView(tabla);
 
         TableRow filaCabecera = new TableRow(f1.getActivity());
@@ -1376,6 +1381,7 @@ public class B12_DocumentPersistence {
         unidadesEt.setPadding(padCeldaPx, padCeldaPx, padCeldaPx, padCeldaPx);
         unidadesEt.setBackgroundColor(Color.parseColor("#F4D7F5"));
         unidadesEt.setTextColor(Color.parseColor("#425DF6"));
+        if (angosta) unidadesEt.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
         filaMovimiento.addView(unidadesEt);
 
         // Entrada: el usuario la digita. Salida: queda deshabilitada — la calcula la app (ver
@@ -1386,6 +1392,7 @@ public class B12_DocumentPersistence {
         valorTotalEt.setPadding(padCeldaPx, padCeldaPx, padCeldaPx, padCeldaPx);
         valorTotalEt.setBackgroundColor(Color.parseColor("#F4D7F5"));
         valorTotalEt.setTextColor(Color.parseColor("#425DF6"));
+        if (angosta) valorTotalEt.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
         filaMovimiento.addView(valorTotalEt);
 
         TextView precioMovimientoTv = celdaTexto("—", padCeldaPx, false);
@@ -1413,6 +1420,17 @@ public class B12_DocumentPersistence {
         filaNuevoSaldo.addView(nuevoSaldoValorTv);
         filaNuevoSaldo.addView(nuevoSaldoPrecioTv);
         tabla.addView(filaNuevoSaldo);
+        if (angosta) { // letra un poco menor en las celdas de texto del teléfono
+            for (int r = 0; r < tabla.getChildCount(); r++) {
+                TableRow fila = (TableRow) tabla.getChildAt(r);
+                for (int k = 0; k < fila.getChildCount(); k++) {
+                    View v = fila.getChildAt(k);
+                    if (v instanceof TextView && !(v instanceof EditText)) {
+                        ((TextView) v).setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
+                    }
+                }
+            }
+        }
 
         // Mensaje de error en vivo (p.ej. sobregiro) — oculto mientras no haya ningún problema;
         // también se vuelve a validar todo al presionar "Agregar" (ver el positive button).
