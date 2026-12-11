@@ -22,16 +22,16 @@
             android:icon="@drawable/ic_add_menu"
             android:title="@string/menuf3" />
 
-        <item
-            android:id="@+id/navf5"
-            android:icon="@drawable/ic_cierre_cuentas"
-            android:title="@string/menuf5" />
-
-        <!-- ⭐ NUEVO E2 respaldos (17-nov, Jorge) -->
+        <!-- ⭐ NUEVO E2 respaldos (17-nov, Jorge); (11-dic, Jorge) antes de Cierres -->
         <item
             android:id="@+id/navf7"
             android:icon="@drawable/ic_cierre_cuentas"
             android:title="@string/menuRespaldos" />
+
+        <item
+            android:id="@+id/navf5"
+            android:icon="@drawable/ic_cierre_cuentas"
+            android:title="@string/menuf5" />
 
     </group>
 </menu>
