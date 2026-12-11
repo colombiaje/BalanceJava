@@ -109,7 +109,12 @@ public final class A47_Aviso {
         actual = new WeakReference<>(tv);
         wmActual = new WeakReference<>(wm);
         tv.setOnClickListener(v -> quitar(wm, tv));
-        long ms = duracion == Toast.LENGTH_LONG ? 3500 : 2000;
+        // ⭐ (11-dic, Jorge) el tiempo crece con el largo del texto, para alcanzar a leerlo:
+        // ~70 ms por letra; corto entre 2,5 y 6 s, largo entre 4 y 12 s. Tocarlo lo cierra antes.
+        int letras = texto.length();
+        long ms = duracion == Toast.LENGTH_LONG
+                ? Math.max(4000, Math.min(12000, letras * 70L))
+                : Math.max(2500, Math.min(6000, letras * 70L));
         MAIN.postDelayed(() -> quitar(wm, tv), ms);
     }
 
