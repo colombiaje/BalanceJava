@@ -1653,6 +1653,12 @@ public class B12_DocumentPersistence {
                 .setNegativeButton("Cancelar", (d, which) -> d.dismiss())
                 .create();
         dialogoHolder[0] = dialogo;
+        // ⭐ (11-dic, Jorge, 13T) con el teclado abierto el diálogo no cabía y los botones
+        // Agregar/Cancelar quedaban detrás del teclado: la ventana se encoge sobre el teclado y el
+        // contenido (ya dentro de un ScrollView) se desplaza.
+        if (dialogo.getWindow() != null) {
+            dialogo.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
 
         dialogo.setOnShowListener(dialogInterface -> dialogo
                 .getButton(AlertDialog.BUTTON_POSITIVE)
