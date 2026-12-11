@@ -2581,13 +2581,6 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         }
     }
 
-    static boolean tieneColumna(SQLiteDatabase db, String tabla, String columna) {
-        try (Cursor c = db.rawQuery("PRAGMA table_info(" + tabla + ")", null)) {
-            while (c.moveToNext()) if (columna.equalsIgnoreCase(c.getString(1))) return true;
-        }
-        return false;
-    }
-
     /** Nombre para comparar: sin mayúsculas, tildes ni espacios de más ("Dólar  Digital" = "dolar digital"). */
     public static String normalizarNombre(String s) {
         if (s == null) return "";

@@ -555,6 +555,12 @@ public class A33_Sheets {
                 + "nombre AS \"Renglón\", naturaleza AS \"Naturaleza\" FROM "
                 + A1_1_AyudanteBD.TABLE_RENGLON_RENTA + " WHERE vigente_hasta IS NULL"
                 + " ORDER BY pais, orden, codigo", "Renglones de renta", null));
+        // ⭐ (11-dic, BD v45) catálogo general de artículos y qué cuentas lo usan (consulta)
+        hojas.add(leer(db, "SELECT a.articulo_id, a.nombre AS \"Artículo\", a.unidad AS \"Unidad\","
+                + " a.decimales AS \"Decimales\", a.activo AS \"Activo\","
+                + " (SELECT GROUP_CONCAT(cu.Cuenta, ', ') FROM items_inventario i JOIN cuentas cu"
+                + " ON cu.cuenta_id = i.cuenta_id WHERE i.articulo_id = a.articulo_id) AS \"Cuentas\""
+                + " FROM articulos a ORDER BY a.nombre", "Artículos", null));
         return hojas;
     }
 
