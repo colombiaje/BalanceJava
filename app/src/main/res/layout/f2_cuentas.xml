@@ -144,6 +144,16 @@
                     android:text="⏰"
                     android:textAllCaps="false" />
 
+                <!-- ⭐ NUEVO (11-dic, Jorge, BD v45): catálogo general de artículos (A48). -->
+                <Button
+                    android:id="@+id/catalogoArticulos_XBt"
+                    style="@style/BotonBarraF2"
+                    android:tooltipText="Artículos (catálogo)"
+                    android:contentDescription="Artículos (catálogo)"
+                    android:minHeight="0dp"
+                    android:text="📚"
+                    android:textAllCaps="false" />
+
                 <Button
                     android:id="@+id/calculadoraLibre_XBt"
                     style="@style/BotonBarraF2"

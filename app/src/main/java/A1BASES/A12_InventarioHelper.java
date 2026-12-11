@@ -535,15 +535,22 @@ public class A12_InventarioHelper {
         if (nombre == null || nombre.trim().isEmpty()) {
             throw new IllegalArgumentException("El nombre del artículo no puede estar vacío.");
         }
+        // ⭐ (11-dic, Jorge, BD v45) la cuenta no crea artículos: usa uno del catálogo general. Si ya
+        // existe uno con ese nombre (sin importar mayúsculas, tildes ni espacios) se usa ese, con su
+        // unidad y sus decimales; si no, se crea en el catálogo.
+        long articuloId = A1_1_AyudanteBD.articuloDelCatalogo(db, nombre, unidad, decimales);
+        return agregarArticuloACuenta(db, cuentaId, articuloId);
+    }
+
+    /** ⭐ (11-dic, BD v45) La cuenta empieza a usar ese artículo del catálogo (una vez por cuenta). */
+    public long agregarArticuloACuenta(SQLiteDatabase db, long cuentaId, long articuloId) {
+        try (Cursor c = db.rawQuery("SELECT item_id FROM items_inventario WHERE cuenta_id = ? AND articulo_id = ?",
+                new String[]{String.valueOf(cuentaId), String.valueOf(articuloId)})) {
+            if (c.moveToFirst()) throw new IllegalArgumentException("Esta cuenta ya usa ese artículo.");
+        }
         ContentValues valores = new ContentValues();
         valores.put("cuenta_id", cuentaId);
-        valores.put("nombre", nombre.trim());
-        if (unidad != null && !unidad.trim().isEmpty()) {
-            valores.put("unidad", unidad.trim());
-        }
-        if (decimales > 0) valores.put("decimales", Math.min(decimales, MAX_DECIMALES));
-        // ⭐ (10-dic, BD v44) enlazado al catálogo general (mismo nombre y unidad, o uno nuevo)
-        valores.put("articulo_id", A1_1_AyudanteBD.articuloDelCatalogo(db, nombre, unidad, decimales));
+        valores.put("articulo_id", articuloId);
         return db.insertOrThrow("items_inventario", null, valores);
     }
 
@@ -613,7 +620,7 @@ public class A12_InventarioHelper {
     public List<ItemInventario> listarItemsActivosPorCuenta(SQLiteDatabase db, long cuentaId) {
         List<ItemInventario> items = new ArrayList<>();
         Cursor c = db.rawQuery(
-                "SELECT item_id, nombre, unidad, IFNULL(decimales, 0) FROM items_inventario " +
+                "SELECT item_id, nombre, unidad, IFNULL(decimales, 0) FROM v_items_inventario " + // ⭐ v45
                         "WHERE cuenta_id = ? AND activo = 1 ORDER BY nombre COLLATE NOCASE",
                 new String[]{String.valueOf(cuentaId)});
         try {
@@ -647,7 +654,7 @@ public class A12_InventarioHelper {
     }
 
     public static int decimalesDe(SQLiteDatabase db, long itemId) {
-        try (Cursor c = db.rawQuery("SELECT IFNULL(decimales, 0) FROM items_inventario WHERE item_id = ?",
+        try (Cursor c = db.rawQuery("SELECT IFNULL(decimales, 0) FROM v_items_inventario WHERE item_id = ?", // ⭐ v45
                 new String[]{String.valueOf(itemId)})) {
             return c.moveToFirst() ? c.getInt(0) : 0;
         } catch (Exception e) {
@@ -696,14 +703,34 @@ public class A12_InventarioHelper {
         }
     }
 
-    /** Cambia los decimales de un artículo SIN movimientos (con movimientos cambiaría su escala). */
+    /**
+     * Cambia los decimales de un artículo SIN movimientos (con movimientos cambiaría su escala).
+     * ⭐ (11-dic, BD v45) Los decimales son del artículo del catálogo, iguales en todas las cuentas:
+     * se exige que no tenga movimientos en NINGUNA cuenta.
+     */
     public static void cambiarDecimales(SQLiteDatabase db, long itemId, int decimales) {
-        if (tieneMovimientos(db, itemId)) {
+        long articuloId = 0;
+        try (Cursor c = db.rawQuery("SELECT articulo_id FROM items_inventario WHERE item_id = ?",
+                new String[]{String.valueOf(itemId)})) {
+            if (c.moveToFirst()) articuloId = c.getLong(0);
+        }
+        cambiarDecimalesArticulo(db, articuloId, decimales);
+    }
+
+    public static boolean articuloTieneMovimientos(SQLiteDatabase db, long articuloId) {
+        try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM transacciones_inventario ti JOIN items_inventario i"
+                + " ON i.item_id = ti.item_id WHERE i.articulo_id = ?", new String[]{String.valueOf(articuloId)})) {
+            return c.moveToFirst() && c.getLong(0) > 0;
+        }
+    }
+
+    public static void cambiarDecimalesArticulo(SQLiteDatabase db, long articuloId, int decimales) {
+        if (articuloTieneMovimientos(db, articuloId)) {
             throw new IllegalStateException("El artículo ya tiene movimientos: sus decimales no se pueden cambiar.");
         }
         ContentValues v = new ContentValues();
         v.put("decimales", Math.max(0, Math.min(decimales, MAX_DECIMALES)));
-        db.update("items_inventario", v, "item_id = ?", new String[]{String.valueOf(itemId)});
+        db.update("articulos", v, "articulo_id = ?", new String[]{String.valueOf(articuloId)});
     }
 
     // ─────────────────────────────────────────────

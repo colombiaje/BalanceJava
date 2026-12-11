@@ -197,7 +197,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // ⭐ CAMBIO: versión 14 → 15 para disparar onUpgrade en dispositivos existentes — agrega
     // transacciones_inventario.costo_total (ver comentario de clase arriba y la migración
     // "if (oldVersion < 15)" en onUpgrade()).
-    public static final int version1BalanceSqlite_int_PSF = 44; // v44 catálogo general de artículos (10-dic); v43 pasos: documento con que se registró (6-dic); v42 vencimientos: pasos trasladé/pagué y pendientes por registrar (4-dic); v41 vencimientos: cuenta de pago, bolsillo y segunda cuenta (4-dic); v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
+    public static final int version1BalanceSqlite_int_PSF = 45; // v45 artículos normalizados (11-dic); v44 catálogo general de artículos (10-dic); v43 pasos: documento con que se registró (6-dic); v42 vencimientos: pasos trasladé/pagué y pendientes por registrar (4-dic); v41 vencimientos: cuenta de pago, bolsillo y segunda cuenta (4-dic); v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
 
     // ─────────────────────────────────────────────
     //  CONSTANTES DE LOS CATÁLOGOS DE GRUPO1/GRUPO2  ⭐ NUEVO v4
@@ -2569,6 +2569,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE items_inventario ADD COLUMN articulo_id INTEGER REFERENCES articulos(articulo_id)");
         }
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_items_inventario_articulo ON items_inventario(articulo_id)");
+        if (!tieneColumna(db, "items_inventario", "nombre")) return; // ya normalizada (v45)
         java.util.List<Object[]> sinCatalogo = new java.util.ArrayList<>();
         try (Cursor c = db.rawQuery("SELECT item_id, TRIM(nombre), TRIM(IFNULL(unidad, '')), IFNULL(decimales, 0)"
                 + " FROM items_inventario WHERE articulo_id IS NULL", null)) {
@@ -2580,23 +2581,152 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         }
     }
 
-    /** Id del artículo del catálogo con ese nombre y unidad; lo crea si no existe. */
-    public static long articuloDelCatalogo(SQLiteDatabase db, String nombre, String unidad, int decimales) {
-        String n = nombre == null ? "" : nombre.trim();
-        String u = unidad == null ? "" : unidad.trim();
-        try (Cursor c = db.rawQuery("SELECT articulo_id FROM articulos WHERE nombre = ? AND unidad = ?",
-                new String[]{n, u})) {
-            if (c.moveToFirst()) return c.getLong(0);
+    static boolean tieneColumna(SQLiteDatabase db, String tabla, String columna) {
+        try (Cursor c = db.rawQuery("PRAGMA table_info(" + tabla + ")", null)) {
+            while (c.moveToNext()) if (columna.equalsIgnoreCase(c.getString(1))) return true;
         }
+        return false;
+    }
+
+    /** Nombre para comparar: sin mayúsculas, tildes ni espacios de más ("Dólar  Digital" = "dolar digital"). */
+    public static String normalizarNombre(String s) {
+        if (s == null) return "";
+        String n = java.text.Normalizer.normalize(s.trim(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+        return n.replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** Id del artículo del catálogo con ese nombre (comparación normalizada), o 0 si no existe. */
+    public static long buscarArticulo(SQLiteDatabase db, String nombre) {
+        String clave = normalizarNombre(nombre);
+        try (Cursor c = db.rawQuery("SELECT articulo_id, nombre FROM articulos", null)) {
+            while (c.moveToNext()) if (normalizarNombre(c.getString(1)).equals(clave)) return c.getLong(0);
+        }
+        return 0;
+    }
+
+    /**
+     * Id del artículo del catálogo con ese nombre (sin importar mayúsculas, tildes ni espacios);
+     * lo crea si no existe, con la unidad y los decimales dados. Nunca duplica.
+     */
+    public static long articuloDelCatalogo(SQLiteDatabase db, String nombre, String unidad, int decimales) {
+        long id = buscarArticulo(db, nombre);
+        if (id > 0) return id;
         android.content.ContentValues v = new android.content.ContentValues();
-        v.put("nombre", n);
-        v.put("unidad", u);
+        v.put("nombre", nombre == null ? "" : nombre.trim().replaceAll("\\s+", " "));
+        v.put("unidad", unidad == null ? "" : unidad.trim());
         v.put("decimales", Math.max(0, Math.min(3, decimales)));
         return db.insertOrThrow("articulos", null, v);
     }
 
+    /**
+     * Sugerencia para monedas: {nombre del catálogo} = divisa + forma (efectivo si la cuenta es de
+     * efectivo o caja; si no, digital), sin unidad. null si no se reconoce una divisa.
+     */
+    public static String sugerirArticuloMoneda(String cuenta, String nombre, String unidad) {
+        String t = ((nombre == null ? "" : nombre) + " " + (unidad == null ? "" : unidad)).toLowerCase(java.util.Locale.ROOT);
+        String divisa;
+        if (t.contains("usd") || t.contains("dolar") || t.contains("dólar")) divisa = "Dolar"; // sin tilde, como las cuentas
+        else if (t.contains("eur")) divisa = "Euro";
+        else return null;
+        String cu = cuenta == null ? "" : cuenta.toLowerCase(java.util.Locale.ROOT);
+        return divisa + " " + (cu.contains("efectivo") || cu.contains("caja") ? "efectivo" : "digital");
+    }
+
+    /** Vista de lectura: cada artículo de cuenta con los datos del catálogo (nombre, unidad, decimales). */
+    private static void crearVistaItems(SQLiteDatabase db) {
+        db.execSQL("DROP VIEW IF EXISTS v_items_inventario");
+        db.execSQL("CREATE VIEW v_items_inventario AS SELECT i.item_id, i.cuenta_id, i.articulo_id,"
+                + " a.nombre, a.unidad, a.decimales, i.activo"
+                + " FROM items_inventario i JOIN articulos a ON a.articulo_id = i.articulo_id");
+    }
+
+    /**
+     * ⭐ (11-dic, Jorge, BD v45) Artículos normalizados, como las cuentas: el catálogo "articulos"
+     * es el único dueño de nombre, unidad y decimales (iguales para todas las cuentas);
+     * items_inventario queda como la relación cuenta + artículo (cada cuenta es una bodega: de ahí
+     * cuelgan su kárdex y su costo promedio). Pasos: (1) enlazar al catálogo (v44); (2) monedas →
+     * Dolar/Euro digital/efectivo, si no choca con otro artículo de la misma cuenta ni con otros
+     * decimales; (3) el catálogo toma los decimales de sus cuentas (si dos cuentas difieren, la
+     * de otros decimales queda con un artículo propio); (4) items_inventario se rehace sin
+     * nombre/unidad/decimales conservando item_id (kárdex y cierres intactos); (5) vista de lectura
+     * v_items_inventario; (6) se borran los artículos del catálogo sin uso. Idempotente.
+     * Requiere llaves foráneas apagadas, como en onUpgrade (se activan en onOpen).
+     */
+    static void normalizarArticulos(SQLiteDatabase db) {
+        asegurarCatalogoArticulos(db);
+        if (tieneColumna(db, "items_inventario", "nombre")) {
+            // (2) monedas
+            java.util.List<Object[]> items = new java.util.ArrayList<>();
+            try (Cursor c = db.rawQuery("SELECT i.item_id, i.cuenta_id, cu.Cuenta, i.nombre, IFNULL(i.unidad, ''),"
+                    + " IFNULL(i.decimales, 0) FROM items_inventario i JOIN cuentas cu ON cu.cuenta_id = i.cuenta_id"
+                    + " ORDER BY i.item_id", null)) {
+                while (c.moveToNext()) items.add(new Object[]{c.getLong(0), c.getLong(1), c.getString(2),
+                        c.getString(3), c.getString(4), c.getInt(5)});
+            }
+            for (Object[] it : items) {
+                String sug = sugerirArticuloMoneda((String) it[2], (String) it[3], (String) it[4]);
+                if (sug == null) continue;
+                long art = articuloDelCatalogo(db, sug, "", (Integer) it[5]);
+                boolean choca;
+                try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM items_inventario WHERE cuenta_id = ? AND articulo_id = ?"
+                        + " AND item_id <> ?", new String[]{String.valueOf(it[1]), String.valueOf(art), String.valueOf(it[0])})) {
+                    choca = c.moveToFirst() && c.getInt(0) > 0;
+                }
+                int decArt = 0;
+                try (Cursor c = db.rawQuery("SELECT decimales FROM articulos WHERE articulo_id = ?",
+                        new String[]{String.valueOf(art)})) {
+                    if (c.moveToFirst()) decArt = c.getInt(0);
+                }
+                if (!choca && decArt == (Integer) it[5]) {
+                    db.execSQL("UPDATE items_inventario SET articulo_id = ? WHERE item_id = ?", new Object[]{art, it[0]});
+                }
+            }
+            // (3) decimales: una sola escala por artículo
+            java.util.List<long[]> difieren = new java.util.ArrayList<>(); // {item_id, decimales, articulo_id}
+            try (Cursor c = db.rawQuery("SELECT i.item_id, IFNULL(i.decimales, 0), i.articulo_id FROM items_inventario i"
+                    + " JOIN articulos a ON a.articulo_id = i.articulo_id WHERE IFNULL(i.decimales, 0) <> a.decimales", null)) {
+                while (c.moveToNext()) difieren.add(new long[]{c.getLong(0), c.getLong(1), c.getLong(2)});
+            }
+            for (long[] d : difieren) {
+                String nombre = "";
+                try (Cursor c = db.rawQuery("SELECT nombre FROM articulos WHERE articulo_id = ?",
+                        new String[]{String.valueOf(d[2])})) {
+                    if (c.moveToFirst()) nombre = c.getString(0);
+                }
+                long art = articuloDelCatalogo(db, nombre + " (" + d[1] + " dec)", "", (int) d[1]);
+                db.execSQL("UPDATE items_inventario SET articulo_id = ? WHERE item_id = ?", new Object[]{art, d[0]});
+            }
+            // (4) rehacer la tabla
+            int antes = (int) android.database.DatabaseUtils.queryNumEntries(db, "items_inventario");
+            db.execSQL("CREATE TABLE items_inventario_temp_v45 ("
+                    + "item_id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                    + "cuenta_id INTEGER NOT NULL, "
+                    + "articulo_id INTEGER NOT NULL, "
+                    + "activo INTEGER NOT NULL DEFAULT 1, "
+                    + "FOREIGN KEY (cuenta_id) REFERENCES cuentas(cuenta_id) ON DELETE RESTRICT ON UPDATE CASCADE, "
+                    + "FOREIGN KEY (articulo_id) REFERENCES articulos(articulo_id) ON DELETE RESTRICT, "
+                    + "UNIQUE (cuenta_id, articulo_id))");
+            db.execSQL("INSERT INTO items_inventario_temp_v45 (item_id, cuenta_id, articulo_id, activo)"
+                    + " SELECT item_id, cuenta_id, articulo_id, activo FROM items_inventario");
+            db.execSQL("DROP TABLE items_inventario");
+            db.execSQL("ALTER TABLE items_inventario_temp_v45 RENAME TO items_inventario");
+            int despues = (int) android.database.DatabaseUtils.queryNumEntries(db, "items_inventario");
+            if (antes != despues) {
+                throw new IllegalStateException("Migración v45 abortada: items_inventario antes=" + antes
+                        + ", después=" + despues);
+            }
+        }
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_items_inventario_cuenta ON items_inventario(cuenta_id)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_items_inventario_articulo ON items_inventario(articulo_id)");
+        crearVistaItems(db);
+        db.execSQL("DELETE FROM articulos WHERE articulo_id NOT IN (SELECT articulo_id FROM items_inventario)");
+    }
+
     /** ⭐ (26-nov, BD v33) Idempotente: items_inventario.decimales (0 = enteros, hasta 3). */
     static void asegurarDecimalesInventario(SQLiteDatabase db) {
+        // ⭐ (11-dic, BD v45) normalizada: los decimales viven en el catálogo "articulos"
+        if (tieneColumna(db, "items_inventario", "articulo_id") && !tieneColumna(db, "items_inventario", "nombre")) return;
         boolean tiene = false;
         try (Cursor c = db.rawQuery("PRAGMA table_info(items_inventario)", null)) {
             while (c.moveToNext()) if ("decimales".equals(c.getString(1))) tiene = true;
@@ -3185,6 +3315,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         asegurarConciliacion(db); // ⭐ NUEVO (29-nov, BD v35)
         asegurarVencimientos(db); // ⭐ NUEVO (30-nov, BD v36)
         asegurarCatalogoArticulos(db); // ⭐ NUEVO (10-dic, BD v44)
+        normalizarArticulos(db); // ⭐ NUEVO (11-dic, BD v45)
         asegurarRegistroCambios(db); // ⭐ NUEVO (3-dic, BD v40)
     }
 
@@ -4186,6 +4317,12 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         // ⭐ NUEVO (10-dic, Jorge): versión 44 — catálogo general de artículos (aditivo).
         if (oldVersion < 44) {
             asegurarCatalogoArticulos(db);
+        }
+
+        // ⭐ NUEVO (11-dic, Jorge): versión 45 — artículos normalizados (el catálogo es el único dueño
+        // de nombre, unidad y decimales; items_inventario queda como relación cuenta + artículo).
+        if (oldVersion < 45) {
+            normalizarArticulos(db);
         }
 
         // ⭐ NUEVO (3-dic, BD v40): SIEMPRE al final de cualquier actualización, para que las

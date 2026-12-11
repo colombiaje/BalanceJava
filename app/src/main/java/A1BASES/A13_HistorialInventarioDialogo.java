@@ -258,7 +258,7 @@ public class A13_HistorialInventarioDialogo {
                         "       i.item_id, i.nombre, ti.unidades, ti.costo_total, ti.precio_unitario, IFNULL(i.decimales, 0) " +
                         "FROM transacciones_inventario ti " +
                         "JOIN transacciones t ON t.transaccion_id = ti.transaccion_id " +
-                        "JOIN items_inventario i ON i.item_id = ti.item_id " +
+                        "JOIN v_items_inventario i ON i.item_id = ti.item_id " + // ⭐ v45 catálogo
                         "WHERE i.cuenta_id = ? " +
                         "ORDER BY t.transaccion_id ASC",
                 new String[]{String.valueOf(cuentaId)});

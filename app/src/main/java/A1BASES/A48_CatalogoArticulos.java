@@ -8,21 +8,22 @@ import android.database.sqlite.SQLiteDatabase;
 import android.text.InputType;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.Spinner;
 import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
- * ⭐ (10-dic, Jorge, BD v44) Catálogo general de artículos: asistente "🔗 Enlazar artículos".
+ * ⭐ (11-dic, Jorge, BD v45) 📚 Catálogo general de artículos.
  *
- * Cada artículo del catálogo (p. ej. "Dolar digital") existe una vez; cada cuenta lo usa con
- * su propio nombre (el sufijo de la plataforma: "Dolares USDc" en ARQ) y su propio costo promedio.
- * Aquí se enlaza cada artículo de cada cuenta a su artículo del catálogo, se crean o renombran
- * artículos del catálogo, y se aplica la sugerencia: divisa (USD/EUR) + forma (efectivo si la
- * cuenta es de efectivo o caja; si no, digital). Los artículos del catálogo que quedan sin uso se
- * borran solos. Se ofrece una única vez tras la migración y queda en "Ver artículos".
+ * Como las cuentas: el artículo es un objeto con identidad propia (nombre, unidad, decimales,
+ * activo) y vive solo en la tabla "articulos". Las cuentas no crean artículos: los toman del
+ * catálogo (items_inventario = relación cuenta + artículo; de ella cuelgan el kárdex y el costo
+ * promedio de cada cuenta, que es una bodega). Aquí se crea, renombra, cambian decimales (solo
+ * sin movimientos en ninguna cuenta), activa/desactiva y elimina (solo si ninguna cuenta lo usa);
+ * y se reasigna el artículo de una cuenta a otro del catálogo. Nunca hay dos artículos con el
+ * mismo nombre (sin importar mayúsculas, tildes ni espacios).
  */
 public final class A48_CatalogoArticulos {
 
@@ -35,206 +36,260 @@ public final class A48_CatalogoArticulos {
                 A1_1_AyudanteBD.version1BalanceSqlite_int_PSF).getWritableDatabase();
     }
 
-    /** Artículo de una cuenta: {item_id, cuenta, nombre en la cuenta, unidad, decimales, articulo_id, catálogo}. */
-    private static List<Object[]> itemsDeCuentas(SQLiteDatabase db) {
-        List<Object[]> l = new ArrayList<>();
-        try (Cursor c = db.rawQuery("SELECT i.item_id, cu.Cuenta, TRIM(i.nombre), IFNULL(i.unidad, ''), IFNULL(i.decimales, 0),"
-                + " IFNULL(a.articulo_id, 0), IFNULL(a.nombre || CASE WHEN a.unidad = '' THEN '' ELSE ' (' || a.unidad || ')' END, '')"
-                + " FROM items_inventario i JOIN cuentas cu ON cu.cuenta_id = i.cuenta_id"
-                + " LEFT JOIN articulos a ON a.articulo_id = i.articulo_id"
-                + " ORDER BY cu.Cuenta COLLATE NOCASE, i.nombre COLLATE NOCASE", null)) {
-            while (c.moveToNext()) {
-                l.add(new Object[]{c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getInt(4),
-                        c.getLong(5), c.getString(6)});
-            }
-        }
-        return l;
-    }
-
-    /** Catálogo: {articulo_id, nombre, unidad, cuentas que lo usan}. */
-    private static List<Object[]> catalogo(SQLiteDatabase db) {
-        List<Object[]> l = new ArrayList<>();
-        try (Cursor c = db.rawQuery("SELECT a.articulo_id, a.nombre, a.unidad,"
-                + " (SELECT COUNT(*) FROM items_inventario i WHERE i.articulo_id = a.articulo_id)"
-                + " FROM articulos a ORDER BY a.nombre COLLATE NOCASE, a.unidad COLLATE NOCASE", null)) {
-            while (c.moveToNext()) l.add(new Object[]{c.getLong(0), c.getString(1), c.getString(2), c.getInt(3)});
-        }
-        return l;
-    }
-
     private static String etiqueta(String nombre, String unidad) {
         return nombre + (unidad == null || unidad.isEmpty() ? "" : " (" + unidad + ")");
     }
 
-    /** Borra los artículos del catálogo que ya no usa ninguna cuenta. */
-    private static void limpiarSinUso(SQLiteDatabase db) {
-        db.execSQL("DELETE FROM articulos WHERE articulo_id NOT IN"
-                + " (SELECT articulo_id FROM items_inventario WHERE articulo_id IS NOT NULL)");
+    public static long articuloDeItem(SQLiteDatabase db, long itemId) {
+        try (Cursor c = db.rawQuery("SELECT articulo_id FROM items_inventario WHERE item_id = ?",
+                new String[]{String.valueOf(itemId)})) {
+            return c.moveToFirst() ? c.getLong(0) : 0;
+        }
     }
 
-    private static void enlazar(SQLiteDatabase db, long itemId, long articuloId) {
-        db.execSQL("UPDATE items_inventario SET articulo_id = ? WHERE item_id = ?", new Object[]{articuloId, itemId});
-        limpiarSinUso(db);
+    /** Renombra un artículo del catálogo (unidad null = no cambia). Devuelve un error para el usuario, o null. */
+    public static String renombrar(SQLiteDatabase db, long articuloId, String nombre, String unidad) {
+        String n = nombre == null ? "" : nombre.trim().replaceAll("\\s+", " ");
+        if (n.isEmpty()) return "Falta el nombre.";
+        long otro = A1_1_AyudanteBD.buscarArticulo(db, n);
+        if (otro > 0 && otro != articuloId) return "Ya existe el artículo \"" + n + "\" en el catálogo.";
+        android.content.ContentValues v = new android.content.ContentValues();
+        v.put("nombre", n);
+        if (unidad != null) v.put("unidad", unidad.trim());
+        db.update("articulos", v, "articulo_id = ?", new String[]{String.valueOf(articuloId)});
+        return null;
     }
 
-    // ─────────────────────────────────────────────
-    //  Sugerencia: divisa + forma
-    // ─────────────────────────────────────────────
-
-    /** {nombre, unidad} sugeridos para el catálogo, o null si no se reconoce la divisa. */
-    static String[] sugerir(String cuenta, String nombre, String unidad) {
-        String t = (nombre + " " + unidad).toLowerCase(Locale.ROOT);
-        String divisa;
-        if (t.contains("usd") || t.contains("dolar") || t.contains("dólar")) divisa = "Dolar"; // sin tilde, como las cuentas
-        else if (t.contains("eur")) divisa = "Euro";
-        else return null;
-        String cu = cuenta.toLowerCase(Locale.ROOT);
-        String forma = cu.contains("efectivo") || cu.contains("caja") ? "efectivo" : "digital";
-        // ⭐ (10-dic, Jorge) monedas sin unidad en el catálogo: el nombre ya dice la divisa y la forma
-        return new String[]{divisa + " " + forma, ""};
-    }
-
-    private static int aplicarSugerencia(SQLiteDatabase db) {
-        int n = 0;
-        db.beginTransaction();
-        try {
-            for (Object[] it : itemsDeCuentas(db)) {
-                String[] s = sugerir((String) it[1], (String) it[2], (String) it[3]);
-                if (s == null) continue;
-                long art = A1_1_AyudanteBD.articuloDelCatalogo(db, s[0], s[1], (Integer) it[4]);
-                db.execSQL("UPDATE items_inventario SET articulo_id = ? WHERE item_id = ?", new Object[]{art, it[0]});
-                n++;
+    /** Catálogo: {id, nombre, unidad, decimales, activo, cuentas que lo usan}. */
+    private static List<Object[]> catalogo(SQLiteDatabase db) {
+        List<Object[]> l = new ArrayList<>();
+        try (Cursor c = db.rawQuery("SELECT a.articulo_id, a.nombre, a.unidad, a.decimales, a.activo,"
+                + " (SELECT COUNT(*) FROM items_inventario i WHERE i.articulo_id = a.articulo_id)"
+                + " FROM articulos a ORDER BY a.nombre COLLATE NOCASE", null)) {
+            while (c.moveToNext()) {
+                l.add(new Object[]{c.getLong(0), c.getString(1), c.getString(2), c.getInt(3), c.getInt(4), c.getInt(5)});
             }
-            limpiarSinUso(db);
-            db.setTransactionSuccessful();
-        } finally {
-            db.endTransaction();
         }
-        return n;
+        return l;
     }
 
     // ─────────────────────────────────────────────
-    //  Una única vez tras la migración
+    //  📚 Pantalla del catálogo
     // ─────────────────────────────────────────────
 
-    public static void ofrecerSiPendiente(Context ctx) {
-        if (ctx == null) return;
-        SharedPreferences p = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        if (p.getBoolean("asistente_visto", false)) return;
-        List<Object[]> items;
-        try {
-            items = itemsDeCuentas(abrir(ctx));
-        } catch (Exception e) {
-            return; // tabla aún no lista: se ofrece en otra ocasión
+    public static void mostrarCatalogo(Context ctx) {
+        List<Object[]> cat = catalogo(abrir(ctx));
+        String[] filas = new String[cat.size() + 2];
+        filas[0] = "➕ Nuevo artículo";
+        filas[1] = "🔗 Reasignar el artículo de una cuenta";
+        for (int i = 0; i < cat.size(); i++) {
+            Object[] a = cat.get(i);
+            filas[i + 2] = etiqueta((String) a[1], (String) a[2]) + "\n      " + a[3] + " decimales · "
+                    + a[5] + " cuenta(s)" + ((Integer) a[4] == 1 ? "" : " · ⏸ inactivo");
         }
-        if (items.isEmpty()) { p.edit().putBoolean("asistente_visto", true).apply(); return; }
-        p.edit().putBoolean("asistente_visto", true).apply();
-        StringBuilder sb = new StringBuilder("Ahora cada artículo existe una sola vez en un catálogo general, y cada "
-                + "cuenta lo usa con su propio nombre y su propio costo promedio.\n\nSugerencia:\n");
-        for (Object[] it : items) {
-            String[] s = sugerir((String) it[1], (String) it[2], (String) it[3]);
-            sb.append("• ").append(it[1]).append(" · ").append(it[2]).append(" → ")
-                    .append(s == null ? "(sin sugerencia)" : etiqueta(s[0], s[1])).append('\n');
-        }
-        new AlertDialog.Builder(ctx).setTitle("📚 Catálogo general de artículos")
-                .setMessage(sb.toString())
-                .setPositiveButton("Aplicar sugerencia", (d, w) -> {
-                    int n = aplicarSugerencia(abrir(ctx));
-                    A47_Aviso.makeText(ctx, "📚 " + n + " artículo(s) enlazados al catálogo", Toast.LENGTH_LONG).show();
-                    mostrarAsistente(ctx);
-                })
-                .setNeutralButton("Lo hago yo", (d, w) -> mostrarAsistente(ctx))
-                .setNegativeButton("Después", (d, w) -> A47_Aviso.makeText(ctx,
-                        "Lo encuentras en Cuentas › Ver artículos › 🔗 Catálogo", Toast.LENGTH_LONG).show())
-                .show();
-    }
-
-    // ─────────────────────────────────────────────
-    //  Asistente
-    // ─────────────────────────────────────────────
-
-    public static void mostrarAsistente(Context ctx) {
-        SQLiteDatabase db = abrir(ctx);
-        List<Object[]> items = itemsDeCuentas(db);
-        String[] filas = new String[items.size() + 2];
-        filas[0] = "💡 Aplicar sugerencia (divisa + digital/efectivo)";
-        filas[1] = "✏ Renombrar un artículo del catálogo";
-        for (int i = 0; i < items.size(); i++) {
-            Object[] it = items.get(i);
-            filas[i + 2] = it[1] + " · " + etiqueta((String) it[2], (String) it[3]) + "\n      → 📚 "
-                    + (((String) it[6]).isEmpty() ? "(sin catálogo)" : it[6]);
-        }
-        new AlertDialog.Builder(ctx).setTitle("🔗 Enlazar artículos")
+        new AlertDialog.Builder(ctx).setTitle("📚 Artículos (catálogo general)")
                 .setItems(filas, (d, w) -> {
-                    if (w == 0) {
-                        int n = aplicarSugerencia(abrir(ctx));
-                        A47_Aviso.makeText(ctx, "📚 " + n + " artículo(s) enlazados", Toast.LENGTH_SHORT).show();
-                        mostrarAsistente(ctx);
-                    } else if (w == 1) {
-                        elegirParaRenombrar(ctx);
-                    } else {
-                        elegirArticulo(ctx, items.get(w - 2));
-                    }
+                    if (w == 0) nuevo(ctx, id -> mostrarCatalogo(ctx));
+                    else if (w == 1) reasignar(ctx);
+                    else opciones(ctx, cat.get(w - 2));
                 })
                 .setPositiveButton("Cerrar", null)
                 .show();
     }
 
-    private static void elegirArticulo(Context ctx, Object[] item) {
-        List<Object[]> cat = catalogo(abrir(ctx));
-        String[] op = new String[cat.size() + 1];
-        for (int i = 0; i < cat.size(); i++) {
-            Object[] a = cat.get(i);
-            op[i] = (((Long) a[0]).longValue() == ((Long) item[5]).longValue() ? "✔ " : "") + etiqueta((String) a[1], (String) a[2])
-                    + "  · " + a[3] + " cuenta(s)";
-        }
-        op[cat.size()] = "➕ Nuevo artículo del catálogo";
-        new AlertDialog.Builder(ctx).setTitle(item[1] + " · " + item[2])
+    private static void opciones(Context ctx, Object[] a) {
+        long id = (Long) a[0];
+        boolean activo = (Integer) a[4] == 1;
+        String[] op = {"✏ Renombrar", "🔢 Decimales", activo ? "⏸ Desactivar" : "▶ Activar",
+                "🏦 Cuentas que lo usan", "🗑 Eliminar del catálogo"};
+        new AlertDialog.Builder(ctx).setTitle(etiqueta((String) a[1], (String) a[2]))
                 .setItems(op, (d, w) -> {
-                    if (w < cat.size()) {
-                        enlazar(abrir(ctx), (Long) item[0], (Long) cat.get(w)[0]);
-                        mostrarAsistente(ctx);
-                    } else {
-                        String[] s = sugerir((String) item[1], (String) item[2], (String) item[3]);
-                        pedirNombre(ctx, "➕ Nuevo artículo del catálogo", s == null ? (String) item[2] : s[0],
-                                s == null ? (String) item[3] : s[1], (n, u) -> {
-                                    SQLiteDatabase db = abrir(ctx);
-                                    long art = A1_1_AyudanteBD.articuloDelCatalogo(db, n, u, (Integer) item[4]);
-                                    enlazar(db, (Long) item[0], art);
-                                    mostrarAsistente(ctx);
-                                });
+                    SQLiteDatabase db = abrir(ctx);
+                    switch (w) {
+                        case 0:
+                            pedirNombre(ctx, "✏ Renombrar (cambia en todas las cuentas)", (String) a[1], (String) a[2],
+                                    false, (n, u, dec) -> {
+                                        String e = renombrar(abrir(ctx), id, n, u);
+                                        if (e != null) A47_Aviso.makeText(ctx, e, Toast.LENGTH_LONG).show();
+                                        mostrarCatalogo(ctx);
+                                    });
+                            break;
+                        case 1:
+                            if (A12_InventarioHelper.articuloTieneMovimientos(db, id)) {
+                                aviso(ctx, "Ya tiene movimientos: sus decimales no se pueden cambiar.");
+                                return;
+                            }
+                            Spinner sp = A38_InventarioPendienteDialogo.spinnerDecimales(ctx);
+                            sp.setSelection((Integer) a[3]);
+                            new AlertDialog.Builder(ctx).setTitle("🔢 Decimales (todas las cuentas)").setView(sp)
+                                    .setPositiveButton("Guardar", (dd, ww) -> {
+                                        A12_InventarioHelper.cambiarDecimalesArticulo(abrir(ctx), id, sp.getSelectedItemPosition());
+                                        mostrarCatalogo(ctx);
+                                    })
+                                    .setNegativeButton("Cancelar", (dd, ww) -> mostrarCatalogo(ctx)).show();
+                            break;
+                        case 2:
+                            db.execSQL("UPDATE articulos SET activo = ? WHERE articulo_id = ?", new Object[]{activo ? 0 : 1, id});
+                            mostrarCatalogo(ctx);
+                            break;
+                        case 3:
+                            StringBuilder sb = new StringBuilder();
+                            try (Cursor c = db.rawQuery("SELECT cu.Cuenta FROM items_inventario i JOIN cuentas cu"
+                                    + " ON cu.cuenta_id = i.cuenta_id WHERE i.articulo_id = ? ORDER BY cu.Cuenta",
+                                    new String[]{String.valueOf(id)})) {
+                                while (c.moveToNext()) sb.append("• ").append(c.getString(0)).append('\n');
+                            }
+                            aviso(ctx, sb.length() == 0 ? "Ninguna cuenta lo usa todavía." : sb.toString());
+                            break;
+                        default:
+                            if ((Integer) a[5] > 0) {
+                                aviso(ctx, "Lo usan " + a[5] + " cuenta(s): primero quítalo de ellas (Ver artículos).");
+                                return;
+                            }
+                            db.delete("articulos", "articulo_id = ?", new String[]{String.valueOf(id)});
+                            mostrarCatalogo(ctx);
                     }
                 })
-                .setNegativeButton("Volver", (d, w) -> mostrarAsistente(ctx))
+                .setNegativeButton("Volver", (d, w) -> mostrarCatalogo(ctx))
                 .show();
     }
 
-    private static void elegirParaRenombrar(Context ctx) {
-        List<Object[]> cat = catalogo(abrir(ctx));
-        if (cat.isEmpty()) { mostrarAsistente(ctx); return; }
-        String[] op = new String[cat.size()];
-        for (int i = 0; i < cat.size(); i++) op[i] = etiqueta((String) cat.get(i)[1], (String) cat.get(i)[2]);
-        new AlertDialog.Builder(ctx).setTitle("✏ ¿Cuál renombrar?")
+    private static void aviso(Context ctx, String msg) {
+        new AlertDialog.Builder(ctx).setMessage(msg)
+                .setPositiveButton("Volver", (d, w) -> mostrarCatalogo(ctx)).show();
+    }
+
+    public interface AlCrear { void creado(long articuloId); }
+
+    /** ➕ Artículo nuevo del catálogo: abre vacío y nunca duplica (ofrece el existente). */
+    public static void nuevo(Context ctx, AlCrear al) {
+        pedirNombre(ctx, "➕ Nuevo artículo del catálogo", "", "", true, (n, u, dec) -> {
+            SQLiteDatabase db = abrir(ctx);
+            long existe = A1_1_AyudanteBD.buscarArticulo(db, n);
+            if (existe > 0) {
+                new AlertDialog.Builder(ctx).setTitle("Ya existe")
+                        .setMessage("El catálogo ya tiene ese artículo. ¿Usar el existente?")
+                        .setPositiveButton("Usar el existente", (d, w) -> al.creado(existe))
+                        .setNegativeButton("Cancelar", null).show();
+                return;
+            }
+            al.creado(A1_1_AyudanteBD.articuloDelCatalogo(db, n, u, dec));
+        });
+    }
+
+    /** Elegir del catálogo un artículo para la cuenta (o crearlo ahí mismo). */
+    public static void elegirParaCuenta(Context ctx, long cuentaId, String nombreCuenta, Runnable despues) {
+        List<Object[]> cat = new ArrayList<>();
+        try (Cursor c = abrir(ctx).rawQuery("SELECT a.articulo_id, a.nombre, a.unidad FROM articulos a WHERE a.activo = 1"
+                + " AND a.articulo_id NOT IN (SELECT articulo_id FROM items_inventario WHERE cuenta_id = ?)"
+                + " ORDER BY a.nombre COLLATE NOCASE", new String[]{String.valueOf(cuentaId)})) {
+            while (c.moveToNext()) cat.add(new Object[]{c.getLong(0), c.getString(1), c.getString(2)});
+        }
+        String[] op = new String[cat.size() + 1];
+        op[0] = "➕ Nuevo artículo del catálogo";
+        for (int i = 0; i < cat.size(); i++) op[i + 1] = etiqueta((String) cat.get(i)[1], (String) cat.get(i)[2]);
+        AlCrear agregar = id -> {
+            try {
+                new A12_InventarioHelper().agregarArticuloACuenta(abrir(ctx), cuentaId, id);
+                A47_Aviso.makeText(ctx, "✓ Agregado a " + nombreCuenta, Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                A47_Aviso.makeText(ctx, e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+            if (despues != null) despues.run();
+        };
+        new AlertDialog.Builder(ctx).setTitle("📚 Agregar a \"" + nombreCuenta + "\"")
                 .setItems(op, (d, w) -> {
-                    Object[] a = cat.get(w);
-                    pedirNombre(ctx, "✏ Renombrar", (String) a[1], (String) a[2], (n, u) -> {
-                        try {
-                            abrir(ctx).execSQL("UPDATE articulos SET nombre = ?, unidad = ? WHERE articulo_id = ?",
-                                    new Object[]{n, u, a[0]});
-                        } catch (Exception e) {
-                            A47_Aviso.makeText(ctx, "Ya existe un artículo con ese nombre y unidad: enlaza las cuentas a ese.",
-                                    Toast.LENGTH_LONG).show();
-                        }
-                        mostrarAsistente(ctx);
-                    });
+                    if (w == 0) nuevo(ctx, agregar);
+                    else agregar.creado((Long) cat.get(w - 1)[0]);
                 })
-                .setNegativeButton("Volver", (d, w) -> mostrarAsistente(ctx))
+                .setNegativeButton("Cancelar", null).show();
+    }
+
+    // ─────────────────────────────────────────────
+    //  🔗 Reasignar el artículo de una cuenta
+    // ─────────────────────────────────────────────
+
+    private static void reasignar(Context ctx) {
+        List<Object[]> items = new ArrayList<>(); // {item_id, cuenta_id, cuenta, articulo, decimales, articulo_id}
+        try (Cursor c = abrir(ctx).rawQuery("SELECT i.item_id, i.cuenta_id, cu.Cuenta, i.nombre, i.decimales, i.articulo_id"
+                + " FROM v_items_inventario i JOIN cuentas cu ON cu.cuenta_id = i.cuenta_id"
+                + " ORDER BY cu.Cuenta COLLATE NOCASE, i.nombre COLLATE NOCASE", null)) {
+            while (c.moveToNext()) items.add(new Object[]{c.getLong(0), c.getLong(1), c.getString(2), c.getString(3),
+                    c.getInt(4), c.getLong(5)});
+        }
+        String[] op = new String[items.size()];
+        for (int i = 0; i < items.size(); i++) op[i] = items.get(i)[2] + " · " + items.get(i)[3];
+        new AlertDialog.Builder(ctx).setTitle("🔗 ¿Qué artículo de qué cuenta?")
+                .setItems(op, (d, w) -> {
+                    Object[] it = items.get(w);
+                    List<Object[]> cat = catalogo(abrir(ctx));
+                    List<Object[]> validos = new ArrayList<>();
+                    for (Object[] a : cat) {
+                        // misma escala (los movimientos guardan unidades con esos decimales)
+                        if (((Long) a[0]).longValue() != ((Long) it[5]).longValue()
+                                && ((Integer) a[3]).intValue() == ((Integer) it[4]).intValue()) validos.add(a);
+                    }
+                    if (validos.isEmpty()) {
+                        aviso(ctx, "No hay otro artículo con " + it[4] + " decimales en el catálogo.");
+                        return;
+                    }
+                    String[] destinos = new String[validos.size()];
+                    for (int i = 0; i < validos.size(); i++) destinos[i] = etiqueta((String) validos.get(i)[1], (String) validos.get(i)[2]);
+                    new AlertDialog.Builder(ctx).setTitle(it[2] + " · " + it[3] + " →")
+                            .setItems(destinos, (dd, ww) -> {
+                                SQLiteDatabase db = abrir(ctx);
+                                long destino = (Long) validos.get(ww)[0];
+                                try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM items_inventario WHERE cuenta_id = ? AND articulo_id = ?",
+                                        new String[]{String.valueOf(it[1]), String.valueOf(destino)})) {
+                                    if (c.moveToFirst() && c.getInt(0) > 0) {
+                                        aviso(ctx, it[2] + " ya usa ese artículo.");
+                                        return;
+                                    }
+                                }
+                                db.execSQL("UPDATE items_inventario SET articulo_id = ? WHERE item_id = ?", new Object[]{destino, it[0]});
+                                mostrarCatalogo(ctx);
+                            })
+                            .setNegativeButton("Volver", (dd, ww) -> mostrarCatalogo(ctx)).show();
+                })
+                .setNegativeButton("Volver", (d, w) -> mostrarCatalogo(ctx))
                 .show();
     }
 
-    private interface AlNombre { void listo(String nombre, String unidad); }
+    // ─────────────────────────────────────────────
+    //  Una sola vez tras la migración: cómo quedó
+    // ─────────────────────────────────────────────
 
-    private static void pedirNombre(Context ctx, String titulo, String nombre, String unidad, AlNombre al) {
+    public static void ofrecerSiPendiente(Context ctx) {
+        if (ctx == null) return;
+        SharedPreferences p = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (p.getBoolean("resumen_v45_visto", false)) return;
+        StringBuilder sb = new StringBuilder();
+        try (Cursor c = abrir(ctx).rawQuery("SELECT a.nombre, a.unidad, GROUP_CONCAT(cu.Cuenta, ', ')"
+                + " FROM articulos a JOIN items_inventario i ON i.articulo_id = a.articulo_id"
+                + " JOIN cuentas cu ON cu.cuenta_id = i.cuenta_id GROUP BY a.articulo_id ORDER BY a.nombre", null)) {
+            while (c.moveToNext()) {
+                sb.append("• ").append(etiqueta(c.getString(0), c.getString(1))).append(": ").append(c.getString(2)).append('\n');
+            }
+        } catch (Exception e) {
+            return; // base aún sin catálogo: se intenta otra vez
+        }
+        p.edit().putBoolean("resumen_v45_visto", true).apply();
+        if (sb.length() == 0) return;
+        new AlertDialog.Builder(ctx).setTitle("📚 Catálogo general de artículos")
+                .setMessage("Cada artículo existe una sola vez y las cuentas lo usan:\n\n" + sb
+                        + "\nSe administra en Cuentas › 📚.")
+                .setPositiveButton("Ver catálogo", (d, w) -> mostrarCatalogo(ctx))
+                .setNegativeButton("Cerrar", null).show();
+    }
+
+    // ─────────────────────────────────────────────
+    //  Formulario
+    // ─────────────────────────────────────────────
+
+    private interface AlNombre { void listo(String nombre, String unidad, int decimales); }
+
+    private static void pedirNombre(Context ctx, String titulo, String nombre, String unidad, boolean conDecimales,
+                                    AlNombre al) {
         LinearLayout caja = new LinearLayout(ctx);
         caja.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (16 * ctx.getResources().getDisplayMetrics().density);
@@ -246,20 +301,25 @@ public final class A48_CatalogoArticulos {
         EditText u = new EditText(ctx);
         u.setHint("Unidad (opcional; p. ej. acciones)");
         u.setText(unidad);
-        u.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        u.setInputType(InputType.TYPE_CLASS_TEXT);
         caja.addView(n);
         caja.addView(u);
+        Spinner sp = null;
+        if (conDecimales) {
+            sp = A38_InventarioPendienteDialogo.spinnerDecimales(ctx);
+            caja.addView(sp);
+        }
+        final Spinner dec = sp;
         new AlertDialog.Builder(ctx).setTitle(titulo).setView(caja)
                 .setPositiveButton("Guardar", (d, w) -> {
                     String nn = n.getText().toString().trim();
                     if (nn.isEmpty()) {
                         A47_Aviso.makeText(ctx, "Falta el nombre", Toast.LENGTH_SHORT).show();
-                        mostrarAsistente(ctx);
                         return;
                     }
-                    al.listo(nn, u.getText().toString().trim());
+                    al.listo(nn, u.getText().toString().trim(), dec == null ? 0 : dec.getSelectedItemPosition());
                 })
-                .setNegativeButton("Cancelar", (d, w) -> mostrarAsistente(ctx))
+                .setNegativeButton("Cancelar", null)
                 .show();
     }
 }

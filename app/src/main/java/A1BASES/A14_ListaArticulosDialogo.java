@@ -138,7 +138,7 @@ public class A14_ListaArticulosDialogo {
                 .setView(scrollVertical)
                 .setPositiveButton("Cerrar", null)
                 // ⭐ (10-dic, BD v44) catálogo general: enlazar, crear y renombrar artículos
-                .setNeutralButton("🔗 Catálogo", (d, w) -> A48_CatalogoArticulos.mostrarAsistente(context))
+                .setNeutralButton("📚 Catálogo", (d, w) -> A48_CatalogoArticulos.mostrarCatalogo(context))
                 .show();
     }
 
@@ -172,7 +172,7 @@ public class A14_ListaArticulosDialogo {
         caja.setPadding(p, p / 2, p, 0);
         caja.addView(sp);
         new AlertDialog.Builder(context)
-                .setTitle("Decimales de \"" + nombre + "\"")
+                .setTitle("Decimales de \"" + nombre + "\" (en todas las cuentas)") // ⭐ v45 catálogo
                 .setView(caja)
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Guardar", (d, w) -> {
@@ -195,10 +195,11 @@ public class A14_ListaArticulosDialogo {
     /** ⭐ (27-nov, Jorge): elimina un artículo SIN movimientos (p. ej. creado por error). */
     private void eliminarArticulo(Context context, long itemId, String nombre, Runnable despues) {
         new AlertDialog.Builder(context)
-                .setTitle("Eliminar \"" + nombre + "\"")
-                .setMessage("No tiene movimientos de inventario. ¿Eliminarlo?")
+                .setTitle("Quitar \"" + nombre + "\" de esta cuenta")
+                // ⭐ (11-dic, BD v45) solo deja de usarse en esta cuenta; sigue en el catálogo 📚
+                .setMessage("No tiene movimientos en esta cuenta. ¿Quitarlo? Sigue en el catálogo 📚 Artículos.")
                 .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Eliminar", (d, w) -> {
+                .setPositiveButton("Quitar", (d, w) -> {
                     SQLiteDatabase db = new A1_1_AyudanteBD(context, A1_1_AyudanteBD.balanceSqlite_String_PSF, null,
                             A1_1_AyudanteBD.version1BalanceSqlite_int_PSF).getWritableDatabase();
                     try {
@@ -206,7 +207,7 @@ public class A14_ListaArticulosDialogo {
                             throw new IllegalStateException("El artículo ya tiene movimientos: no se puede eliminar.");
                         }
                         db.delete("items_inventario", "item_id = ?", new String[]{String.valueOf(itemId)});
-                        A1BASES.A47_Aviso.makeText(context, "✓ \"" + nombre + "\" eliminado",
+                        A1BASES.A47_Aviso.makeText(context, "✓ \"" + nombre + "\" quitado de esta cuenta",
                                 android.widget.Toast.LENGTH_SHORT).show();
                     } catch (Exception e) {
                         A1BASES.A47_Aviso.makeText(context, e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
@@ -230,7 +231,8 @@ public class A14_ListaArticulosDialogo {
                 LinearLayout.LayoutParams.WRAP_CONTENT));
         new AlertDialog.Builder(context)
                 .setTitle("Renombrar \"" + actual + "\"")
-                .setMessage("En 📊 Informe \"por artículo\" se agrupan los artículos con el mismo nombre.")
+                // ⭐ (11-dic, BD v45) se renombra el artículo del catálogo: cambia en todas las cuentas
+                .setMessage("Es el artículo del catálogo: el nombre cambia en todas las cuentas que lo usan.")
                 .setView(caja)
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Guardar", (d, w) -> {
@@ -239,13 +241,9 @@ public class A14_ListaArticulosDialogo {
                     SQLiteDatabase db = new A1_1_AyudanteBD(context, A1_1_AyudanteBD.balanceSqlite_String_PSF, null,
                             A1_1_AyudanteBD.version1BalanceSqlite_int_PSF).getWritableDatabase();
                     try {
-                        android.content.ContentValues v = new android.content.ContentValues();
-                        v.put("nombre", nuevo);
-                        db.update("items_inventario", v, "item_id = ?", new String[]{String.valueOf(itemId)});
-                        A1BASES.A47_Aviso.makeText(context, "✓ Ahora se llama \"" + nuevo + "\"",
-                                android.widget.Toast.LENGTH_SHORT).show();
-                    } catch (android.database.sqlite.SQLiteConstraintException e) {
-                        A1BASES.A47_Aviso.makeText(context, "Ya hay un artículo \"" + nuevo + "\" en esta cuenta.",
+                        String error = A48_CatalogoArticulos.renombrar(db, A48_CatalogoArticulos.articuloDeItem(db, itemId),
+                                nuevo, null);
+                        A1BASES.A47_Aviso.makeText(context, error != null ? error : "✓ Ahora se llama \"" + nuevo + "\"",
                                 android.widget.Toast.LENGTH_LONG).show();
                     } finally {
                         db.close();

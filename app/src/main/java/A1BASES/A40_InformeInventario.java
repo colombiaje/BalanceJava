@@ -92,7 +92,7 @@ public final class A40_InformeInventario {
                 + " IFNULL(i.decimales, 0), IFNULL(SUM(ti.unidades), 0), IFNULL(SUM(ti.costo_total), 0),"
                 + " COUNT(ti.transaccion_id), IFNULL(MAX(" + A12_InventarioHelper.SQL_FECHA_LINEA + "), 0),"
                 + " IFNULL(a.articulo_id, 0), IFNULL(a.nombre, ''), IFNULL(a.unidad, '')"
-                + " FROM items_inventario i JOIN cuentas cu ON cu.cuenta_id = i.cuenta_id"
+                + " FROM v_items_inventario i JOIN cuentas cu ON cu.cuenta_id = i.cuenta_id" // ⭐ v45
                 + " LEFT JOIN articulos a ON a.articulo_id = i.articulo_id"
                 + " LEFT JOIN transacciones_inventario ti ON ti.item_id = i.item_id" + filtroCorte()
                 + " LEFT JOIN transacciones t ON t.transaccion_id = ti.transaccion_id"
@@ -532,7 +532,7 @@ public final class A40_InformeInventario {
                         + " cu.Cuenta, i.nombre, IFNULL(i.unidad, ''), IFNULL(i.decimales, 0), ti.unidades, ti.costo_total,"
                         + " IFNULL(t.c6_Descripcion, ''),"
                         + " IFNULL(a.nombre || CASE WHEN IFNULL(a.unidad, '') = '' THEN '' ELSE ' (' || a.unidad || ')' END, TRIM(i.nombre))"
-                        + " FROM transacciones_inventario ti JOIN items_inventario i ON i.item_id = ti.item_id"
+                        + " FROM transacciones_inventario ti JOIN v_items_inventario i ON i.item_id = ti.item_id" // ⭐ v45
                         + " LEFT JOIN articulos a ON a.articulo_id = i.articulo_id"
                         + " JOIN cuentas cu ON cu.cuenta_id = i.cuenta_id"
                         + " JOIN transacciones t ON t.transaccion_id = ti.transaccion_id"

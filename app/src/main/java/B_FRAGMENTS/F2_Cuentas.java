@@ -957,6 +957,10 @@ public class F2_Cuentas extends DialogFragment {
         if (consultarCuentaF2_XTv != null) consultarCuentaF2_XTv.setOnClickListener(v -> abrirConsultaF2());
         View fusionar_XBt = inflarViews_View.findViewById(R.id.fusionarCuentas_XBt);
         if (fusionar_XBt != null) fusionar_XBt.setOnClickListener(v -> mostrarFusionCuentas());
+        View catalogo_XBt = inflarViews_View.findViewById(R.id.catalogoArticulos_XBt); // ⭐ (11-dic, BD v45)
+        if (catalogo_XBt != null) catalogo_XBt.setOnClickListener(v -> {
+            if (getActivity() != null) A1BASES.A48_CatalogoArticulos.mostrarCatalogo(getActivity());
+        });
         View vencimientos_XBt = inflarViews_View.findViewById(R.id.vencimientos_XBt); // ⭐ (30-nov)
         if (vencimientos_XBt != null) vencimientos_XBt.setOnClickListener(v -> {
             if (getActivity() != null) A1BASES.A42_Vencimientos.mostrar(getActivity());
@@ -1405,6 +1409,12 @@ public class F2_Cuentas extends DialogFragment {
         A1BASES.A31_EstiloBoton.accion(verArticulos_XBt); // ⭐ (16-nov) estilo único de botones
         contenedor.addView(verArticulos_XBt);
 
+        // ⭐ NUEVO (11-dic, Jorge, BD v45): la cuenta toma sus artículos del catálogo general.
+        Button delCatalogo_XBt = new Button(getActivity());
+        delCatalogo_XBt.setText("📚 Elegir del catálogo");
+        A1BASES.A31_EstiloBoton.accion(delCatalogo_XBt);
+        contenedor.addView(delCatalogo_XBt, 0);
+
         // ⭐ NUEVO — Tanda 6 (31-oct, pedido de Jorge): si la cuenta YA tiene artículos (p.ej.
         // desde "Agregar artículos" en Modificar cuenta), el título y el texto ya no hablan de
         // "primer artículo".
@@ -1434,6 +1444,12 @@ public class F2_Cuentas extends DialogFragment {
                 .setCancelable(false)
                 .setNegativeButton("Ahora no", (dialog, which) -> dialog.dismiss())
                 .create();
+
+        delCatalogo_XBt.setOnClickListener(v -> A1BASES.A48_CatalogoArticulos.elegirParaCuenta(
+                getActivity(), cuentaId, nombreCuenta, () -> {
+                    yaAgregados_XTv.setText("Agregado desde el catálogo.");
+                    yaAgregados_XTv.setVisibility(View.VISIBLE);
+                }));
 
         guardarYAgregarOtro_XBt.setOnClickListener(v -> {
             String nombre = nombreArticulo_XEt.getText().toString().trim();
@@ -1477,10 +1493,15 @@ public class F2_Cuentas extends DialogFragment {
                 getActivity(), "balance.db", null, version1BalanceSqlite_int_PSF);
         SQLiteDatabase db = ayudanteBD.getWritableDatabase();
         try {
+            // ⭐ (11-dic, BD v45) si el catálogo ya lo tiene (mismo nombre sin importar mayúsculas,
+            // tildes ni espacios) se usa ese, con su unidad y decimales: nunca se duplica.
+            boolean yaEnCatalogo = A1BASES.A1_1_AyudanteBD.buscarArticulo(db, nombre) > 0;
             new A12_InventarioHelper().insertarItemInventario(
                     db, cuentaId, nombre, unidad.isEmpty() ? null : unidad, decimales);
-            A1BASES.A47_Aviso.makeText(getActivity(), "Artículo \"" + nombre + "\" guardado",
-                    Toast.LENGTH_SHORT).show();
+            A1BASES.A47_Aviso.makeText(getActivity(), yaEnCatalogo
+                            ? "\"" + nombre + "\" ya estaba en el catálogo: se usó ese (con su unidad y decimales)"
+                            : "Artículo \"" + nombre + "\" guardado en el catálogo y en la cuenta",
+                    Toast.LENGTH_LONG).show();
             return true;
         } catch (Exception e) {
             Log.e("F2_DEBUG", "Error al guardar artículo de inventario", e);
