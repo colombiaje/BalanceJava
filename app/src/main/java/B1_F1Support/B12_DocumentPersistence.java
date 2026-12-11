@@ -1432,6 +1432,16 @@ public class B12_DocumentPersistence {
             }
         }
 
+        // ⭐ (11-dic, Jorge) en una salida el valor contable lo pone el inventario, no el formulario
+        TextView notaSalidaTv = new TextView(f1.getActivity());
+        notaSalidaTv.setText("📦 En una salida, el valor contable de la línea será el que calcula el inventario "
+                + "(costo promedio), aunque en el formulario hayas escrito otro.");
+        notaSalidaTv.setTextColor(Color.parseColor("#425DF6"));
+        notaSalidaTv.setTypeface(notaSalidaTv.getTypeface(), Typeface.ITALIC);
+        notaSalidaTv.setPadding(0, padCeldaPx * 2, 0, 0);
+        notaSalidaTv.setVisibility(View.GONE);
+        contenedor.addView(notaSalidaTv);
+
         // Mensaje de error en vivo (p.ej. sobregiro) — oculto mientras no haya ningún problema;
         // también se vuelve a validar todo al presionar "Agregar" (ver el positive button).
         TextView errorTv = new TextView(f1.getActivity());
@@ -1486,6 +1496,7 @@ public class B12_DocumentPersistence {
 
                 boolean esSalida = tipoMovimientoSpinner.getSelectedItemPosition() == 1;
                 valorTotalEt.setEnabled(!esSalida);
+                notaSalidaTv.setVisibility(esSalida ? View.VISIBLE : View.GONE);
 
                 String unidadesTexto = unidadesEt.getText().toString().trim();
                 long unidades;
@@ -1586,6 +1597,14 @@ public class B12_DocumentPersistence {
                 // hace falta (ni conviene) prellenarla a mano.
                 valorTotalEt.setText(String.valueOf(Math.abs(itemExistente.tipoTget_5ValorMetodoEnA5())));
             }
+        }
+        // ⭐ (11-dic, Jorge) el valor se escribe en F1 ANTES de elegir la cuenta: en una entrada nueva
+        // se trae a "Valor total" (normalmente es lo pagado), para no escribirlo dos veces.
+        final String valorDelFormulario = f1.valor_XEt.getText().toString().replace("-", "").trim();
+        if (posicionAEditar == null && valorTotalEt.getText().toString().trim().isEmpty()) {
+            try {
+                if (Long.parseLong(valorDelFormulario) > 0) valorTotalEt.setText(valorDelFormulario);
+            } catch (NumberFormatException ignorada) { /* vacío o no numérico: se deja en blanco */ }
         }
 
         actualizarMatriz.run();
@@ -1819,6 +1838,13 @@ public class B12_DocumentPersistence {
                         agregarItemAListaYRefrescarUI(nuevoItem);
                     }
                     dialogo.dismiss();
+                    if (esSalida) { // ⭐ (11-dic, Jorge) mensaje final: el valor contable es el del inventario
+                        String escrito = valorDelFormulario.isEmpty() ? "" : " (en el formulario habías escrito "
+                                + valorDelFormulario + ")";
+                        A1BASES.A47_Aviso.makeText(f1.getActivity(), "📦 Salida registrada: el valor contable es "
+                                + valorTotalMagnitud + ", calculado por el inventario" + escrito + ".",
+                                Toast.LENGTH_LONG).show();
+                    }
                 }));
 
         dialogo.show();
