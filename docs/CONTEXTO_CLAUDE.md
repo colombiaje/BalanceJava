@@ -45,7 +45,7 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
 ## 3. Estado actual
 
 - **Último build:** 199 (commit 6d7af20), **probado OK** (8-dic). Pendiente de probar: build 196 (renta y Fecha inicial 0).
-- **Versión de BD:** **v44** (v44 catálogo general de artículos: tabla `articulos` + `items_inventario.articulo_id`, 10-dic, build 215; v41 vencimientos: cuenta de pago, bolsillo, segunda cuenta; v42 `vencimientos_pasos`; v43 `vencimientos_pasos.documento`).
+- **Versión de BD:** **v45** (v45 artículos normalizados: `articulos` es el único dueño de nombre/unidad/decimales; `items_inventario` = relación cuenta+artículo (item_id, cuenta_id, articulo_id, activo); lecturas por la vista `v_items_inventario`; 📚 en Cuentas; 11-dic, build 218. v44 catálogo general, 10-dic; v41 vencimientos: cuenta de pago, bolsillo, segunda cuenta; v42 `vencimientos_pasos`; v43 `vencimientos_pasos.documento`).
 - Hechos 8-dic: indicadores ⏰ y ⚖ (A46) a los lados de la fila de sumas de F1; A conciliar = una sola línea automática (B12.recalcularLineaConciliacion); renta con fecha efectiva (c8 o c7); F2 lista A-Z completa (alto medido con el recorte real de la lista).
   - v35: `conciliacion` y `conciliacion_marcas`.
   - v36–v37: `vencimientos` (+ `periodo_meses`, `holgura`).
