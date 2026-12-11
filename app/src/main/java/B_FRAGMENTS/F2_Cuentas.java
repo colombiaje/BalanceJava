@@ -970,7 +970,52 @@ public class F2_Cuentas extends DialogFragment {
             if (getActivity() != null) A1BASES.A41_Conciliacion.mostrar(getActivity(), null); // null: A41 navega por sí misma (desde F1 o F2)
         });
 
+        barraEnDosLineas(inflarViews_View); // ⭐ (11-dic, Jorge)
         return inflarViews_View;
+    }
+
+    /**
+     * ⭐ (11-dic, Jorge) La barra de íconos de Cuentas en dos líneas, para que en el 13T se vean
+     * todos sin deslizar. Línea 1, la cuenta: ＋ ✎ ☰ 🔍 ⚙ ⇄. Línea 2, control y herramientas:
+     * ⚖ ⏰ 📚 🔢 ⏻ (y los ocultos). Solo se reacomodan los mismos botones (mismos ids y acciones).
+     */
+    private void barraEnDosLineas(View raiz) {
+        LinearLayout barra = raiz.findViewById(R.id.area1BotonesVerAreas);
+        if (barra == null || getActivity() == null) return;
+        View consultar = raiz.findViewById(R.id.consultarCuentaF2_XTv);
+        View consultarMarco = consultar != null ? (View) consultar.getParent() : null;
+        java.util.Set<View> primeraLinea = new java.util.HashSet<>();
+        for (int id : new int[]{R.id.seeNewXChB, R.id.seeModifyXChB, R.id.verCuentas_XChb,
+                R.id.verBackupsYCierres_XChb, R.id.fusionarCuentas_XBt}) {
+            View v = raiz.findViewById(id);
+            if (v != null) primeraLinea.add(v);
+        }
+        if (consultarMarco != null) primeraLinea.add(consultarMarco);
+
+        java.util.List<View> hijos = new java.util.ArrayList<>();
+        for (int i = 0; i < barra.getChildCount(); i++) hijos.add(barra.getChildAt(i));
+        barra.removeAllViews();
+        LinearLayout l1 = new LinearLayout(getActivity());
+        LinearLayout l2 = new LinearLayout(getActivity());
+        for (LinearLayout l : new LinearLayout[]{l1, l2}) {
+            l.setOrientation(LinearLayout.HORIZONTAL);
+            l.setGravity(android.view.Gravity.CENTER);
+        }
+        for (View h : hijos) (primeraLinea.contains(h) ? l1 : l2).addView(h);
+        barra.setOrientation(LinearLayout.VERTICAL);
+        barra.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        barra.addView(l1, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        barra.addView(l2, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        // la barra y su contenedor crecen al alto de dos líneas
+        android.view.ViewGroup.LayoutParams lpB = barra.getLayoutParams();
+        if (lpB != null) { lpB.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT; barra.setLayoutParams(lpB); }
+        if (barra.getParent() instanceof View) {
+            View hsv = (View) barra.getParent();
+            android.view.ViewGroup.LayoutParams lpH = hsv.getLayoutParams();
+            if (lpH != null) { lpH.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT; hsv.setLayoutParams(lpH); }
+        }
     }
 
     //Life cycle methods

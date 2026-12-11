@@ -5,7 +5,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="870dp"
+    android:layout_height="920dp"
     android:background="#EFA9A4"
     tools:context="B_FRAGMENTS.F2_Cuentas"
     app:rowCount="13"
@@ -13,6 +13,7 @@
     android:layout_marginLeft="0dp"
     android:layout_marginTop="2dp"
     >
+    <!-- ⭐ (11-dic, Jorge): alto 870 → 920dp por la barra de íconos en dos líneas. -->
     <!-- ⭐ (25-nov, Jorge): margen superior 60dp → 2dp; la barra sube al espacio blanco bajo el
          título (en modo diálogo el margen no aplica, así que no cambia). -->
     <!-- ⭐ (24-nov, Jorge): alto 800 → 870dp por la fila nueva "Historial" (los botones quedaban
