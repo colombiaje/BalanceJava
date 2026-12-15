@@ -691,10 +691,16 @@ public final class A41_Conciliacion {
         raiz.addView(lista, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, altoMax));
 
         LinearLayout acciones1 = new LinearLayout(ctx);
-        Button registrar = boton(ctx, "＋ Registrar");
+        Button registrar = boton(ctx, "＋ Nuevo documento");
         Button conciliada = boton(ctx, "✔ Conciliada");
         // ⭐ (15-dic, Jorge) Agregar líneas a un documento ya existente de cualquier fecha.
-        Button aExistente = boton(ctx, "📝 A existente");
+        Button aExistente = boton(ctx, "📝 Editar documento según fecha");
+        // ⭐ (15-dic) textos más largos: alto según el texto (hasta dos líneas en el 13T).
+        for (Button bt : new Button[]{registrar, aExistente}) {
+            bt.setTextSize(13);
+            bt.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            bt.setMinHeight((int) (36 * ctx.getResources().getDisplayMetrics().density));
+        }
         acciones1.addView(registrar);
         acciones1.addView(aExistente);
         acciones1.addView(conciliada);
@@ -847,8 +853,8 @@ public final class A41_Conciliacion {
             if (listo && !cuadra) {
                 String t = nPistas > 0
                         ? "🔎 " + nPistas + " línea(s) sospechosa(s) resaltada(s) en amarillo."
-                        : "🔎 Ninguna línea sin ✓ explica la diferencia: puede faltar un registro (＋ Registrar)"
-                          + " o ser varias líneas.";
+                        : "🔎 Ninguna línea sin ✓ explica la diferencia: puede faltar un registro (＋ Nuevo documento"
+                          + " o 📝 Editar documento según fecha) o ser varias líneas.";
                 if (Math.abs(difActual) % 9 == 0 && nPistas == 0) {
                     t += "\n   La diferencia es divisible por 9: revisa cifras intercambiadas al digitar.";
                 }
