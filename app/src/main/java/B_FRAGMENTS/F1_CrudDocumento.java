@@ -2842,7 +2842,18 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
         A1BASES.A42_Vencimientos.actualizarIndicador(getActivity()); // ⭐ (30-nov) ⏰ vencimientos
         A1BASES.A48_CatalogoArticulos.ofrecerSiPendiente(getActivity()); // ⭐ (10-dic, BD v44) una sola vez
         A1BASES.A46_IndicadorConciliacion.actualizar(getActivity()); // ⭐ (8-dic) ⚖ conciliación
+        // ⭐ (15-dic) Documento pedido desde la conciliación (📝 A existente) estando en F2.
+        if (pendienteAbrirEnEdicion != null && getView() != null) {
+            final String doc = pendienteAbrirEnEdicion;
+            pendienteAbrirEnEdicion = null;
+            getView().postDelayed(() -> {
+                if (isAdded()) abrirDocumentoEnEdicionYLuego(doc, () -> { });
+            }, 400);
+        }
     }
+
+    /** ⭐ (15-dic) Documento a abrir en Edición al llegar a F1 (lo deja A41). */
+    public static String pendienteAbrirEnEdicion = null;
 
     // ⭐ NUEVO (11-nov, Jorge): si el usuario tenía abierta la consulta de una cuenta (F3_2) y se
     // fue a otro fragment del menú, al volver a F1 se reabre. Con el botón de inicio la consulta

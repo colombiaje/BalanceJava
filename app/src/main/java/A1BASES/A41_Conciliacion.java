@@ -693,7 +693,10 @@ public final class A41_Conciliacion {
         LinearLayout acciones1 = new LinearLayout(ctx);
         Button registrar = boton(ctx, "＋ Registrar");
         Button conciliada = boton(ctx, "✔ Conciliada");
+        // ⭐ (15-dic, Jorge) Agregar líneas a un documento ya existente de cualquier fecha.
+        Button aExistente = boton(ctx, "📝 A existente");
         acciones1.addView(registrar);
+        acciones1.addView(aExistente);
         acciones1.addView(conciliada);
         raiz.addView(acciones1);
         LinearLayout acciones2 = new LinearLayout(ctx);
@@ -877,6 +880,7 @@ public final class A41_Conciliacion {
             ventCuadreBt.setAlpha(enCuadre ? 1f : 0.55f);
             ventMesBt.setAlpha(enCuadre ? 0.55f : 1f);
             registrar.setVisibility(vis);
+            aExistente.setVisibility(vis);
             conDiferencia.setVisibility(listo && !cuadra ? View.VISIBLE : View.GONE);
             verLineasBt.setVisibility(cuadra ? View.VISIBLE : View.GONE);
             verLineasBt.setText(verLineas[0] ? "☰ Ocultar líneas" : "☰ Ver líneas");
@@ -933,6 +937,42 @@ public final class A41_Conciliacion {
         volver.setOnClickListener(x -> {
             irALista[0] = true;
             dialogo.dismiss();
+        });
+        aExistente.setOnClickListener(x -> {
+            int c0 = e.corte;
+            new android.app.DatePickerDialog(ctx, (dp, a, m, dd) -> {
+                int fecha = a * 10000 + (m + 1) * 100 + dd;
+                List<String[]> docs;
+                try {
+                    docs = A1BASES.A45_RegistroVencimientos.documentosDeFecha(ctx, fecha);
+                } catch (Exception ex) {
+                    docs = new ArrayList<>();
+                }
+                if (docs.isEmpty()) {
+                    A1BASES.A47_Aviso.makeText(ctx, "No hay documentos el " + fecha(fecha) + ".", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                final List<String[]> lista2 = docs;
+                String[] items = new String[docs.size()];
+                for (int k = 0; k < docs.size(); k++) {
+                    String[] r = docs.get(k);
+                    items[k] = "Doc " + r[0] + " · " + r[1] + (Integer.parseInt(r[1]) == 1 ? " línea" : " líneas")
+                            + (r[2] == null || r[2].isEmpty() ? "" : " · " + r[2]);
+                }
+                new AlertDialog.Builder(ctx)
+                        .setTitle("📝 Documentos del " + fecha(fecha))
+                        .setItems(items, (d2, w) -> {
+                            guardarEnCurso(db, e);
+                            marcarSalida(e);
+                            saliendoAF1[0] = true;
+                            dialogo.dismiss();
+                            abrirEnEdicion(ctx, lista2.get(w)[0]);
+                            A1BASES.A47_Aviso.makeText(ctx, "Agrega las líneas en Edición. Al guardar vuelves a la conciliación (o con ⚖ Volver).",
+                                    Toast.LENGTH_LONG).show();
+                        })
+                        .setNegativeButton("Cancelar", null)
+                        .show();
+            }, c0 / 10000, (c0 / 100) % 100 - 1, c0 % 100).show();
         });
         registrar.setOnClickListener(x -> {
             guardarEnCurso(db, e);
@@ -1310,6 +1350,31 @@ public final class A41_Conciliacion {
     }
 
     /** Alto de la lista = suma de sus filas, sin pasar de max. */
+    /**
+     * ⭐ (15-dic, Jorge) Abre un documento existente en Edición de F1. Si F1 está a la vista se
+     * abre ahí mismo; si no (conciliación desde F2), se navega a F1 y F1.onResume lo abre.
+     */
+    private static void abrirEnEdicion(Context ctx, String documento) {
+        if (!(ctx instanceof androidx.fragment.app.FragmentActivity)) return;
+        androidx.fragment.app.FragmentActivity act = (androidx.fragment.app.FragmentActivity) ctx;
+        try {
+            B_FRAGMENTS.F1_CrudDocumento f1 = f1Visible(act);
+            if (f1 != null) {
+                cerrarCuentasDialogo(f1);
+                f1.abrirDocumentoEnEdicionYLuego(documento, () -> { });
+                actualizarBotonVolver(act);
+                return;
+            }
+            B_FRAGMENTS.F1_CrudDocumento.pendienteAbrirEnEdicion = documento;
+            B_FRAGMENTS.F1_CrudDocumento.consultaAbiertaEnSesion = null;
+            androidx.navigation.Navigation.findNavController(act, com.jj.appbalancev31.R.id.contenedor_fragments_f0_Xf)
+                    .navigate(com.jj.appbalancev31.R.id.navf1);
+        } catch (Exception ex) {
+            B_FRAGMENTS.F1_CrudDocumento.pendienteAbrirEnEdicion = null;
+            A1BASES.A47_Aviso.makeText(ctx, "No se pudo abrir el documento " + documento, Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private static void ajustarAltoLista(ListView lv, BaseAdapter ad, int max) {
         int ancho = lv.getWidth();
         if (ancho <= 0) {

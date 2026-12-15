@@ -337,7 +337,8 @@ public class A45_RegistroVencimientos {
     }
 
     /** Documentos con esa fecha: {doc, líneas, una descripción}. */
-    private static List<String[]> documentosDeFecha(Context ctx, int fecha) {
+    // ⭐ (15-dic) público: también lo usa la conciliación (A41, 📝 Agregar a existente).
+    public static List<String[]> documentosDeFecha(Context ctx, int fecha) {
         List<String[]> l = new ArrayList<>();
         String f = A12_InventarioHelper.SQL_FECHA_LINEA;
         try (android.database.Cursor c = A42_Vencimientos.abrir(ctx).rawQuery("SELECT CAST(t.c1_Documento AS TEXT) AS doc,"
