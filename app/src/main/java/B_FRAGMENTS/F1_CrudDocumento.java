@@ -2842,6 +2842,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
         A1BASES.A42_Vencimientos.actualizarIndicador(getActivity()); // ⭐ (30-nov) ⏰ vencimientos
         A1BASES.A48_CatalogoArticulos.ofrecerSiPendiente(getActivity()); // ⭐ (10-dic, BD v44) una sola vez
         A1BASES.A46_IndicadorConciliacion.actualizar(getActivity()); // ⭐ (8-dic) ⚖ conciliación
+        prepararBotonMetaCompras(); // ⭐ (20-dic) 🛒
         // ⭐ (15-dic) Documento pedido desde la conciliación (📝 A existente) estando en F2.
         if (pendienteAbrirEnEdicion != null && getView() != null) {
             final String doc = pendienteAbrirEnEdicion;
@@ -2850,6 +2851,29 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
                 if (isAdded()) abrirDocumentoEnEdicionYLuego(doc, () -> { });
             }, 400);
         }
+    }
+
+    /** ⭐ (20-dic, Jorge) 🛒 acumulado de compras del mes (cuentas con meta, A50). */
+    private void prepararBotonMetaCompras() {
+        View v = getView();
+        if (v == null) return;
+        View bt = v.findViewById(R.id.metaCompras_XBt);
+        if (bt == null) return;
+        bt.setVisibility(A1BASES.A50_MetaCompras.hayMetas(getActivity()) ? View.VISIBLE : View.GONE);
+        bt.setOnClickListener(x -> {
+            String doc = "";
+            if (listaDocumento_ArrayLTT != null && !listaDocumento_ArrayLTT.isEmpty()) {
+                doc = listaDocumento_ArrayLTT.get(0).tipoTget_1DocumentoMetodoEnA5();
+            } else if (nuevoNumeroDocEnAdicionar_String != null) {
+                doc = nuevoNumeroDocEnAdicionar_String;
+            }
+            int fecha = DateOfDocument_Integer != null ? DateOfDocument_Integer : 0;
+            if (listaDocumento_ArrayLTT != null && !listaDocumento_ArrayLTT.isEmpty()) {
+                Integer fd = listaDocumento_ArrayLTT.get(0).tipoTget_8FechaInicialMetodoEnA5();
+                if (fd != null && fd >= 19000101) fecha = fd;
+            }
+            A1BASES.A50_MetaCompras.mostrarResumen(getActivity(), doc, fecha, listaDocumento_ArrayLTT);
+        });
     }
 
     /** ⭐ (15-dic) Documento a abrir en Edición al llegar a F1 (lo deja A41). */

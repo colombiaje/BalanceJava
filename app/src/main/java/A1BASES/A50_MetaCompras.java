@@ -144,44 +144,12 @@ public final class A50_MetaCompras {
         if (prefs(ctx).getAll().isEmpty()) return; // sin metas: nada que hacer
         try {
             SQLiteDatabase db = A42_Vencimientos.abrir(ctx);
-            // ¿El documento tiene contrapartida de compra (línea positiva en cuenta no excluida)?
-            boolean hayCompra = false;
-            Map<Long, Boolean> cache = new HashMap<>();
-            for (A3_2_TipoTransaccionesGetsYSets t : lineas) {
-                Integer v = t.tipoTget_5ValorMetodoEnA5();
-                if (v == null || v <= 0) continue;
-                Long id = t.tipoTget_14CuentaIdMetodoEnA5();
-                Boolean ex = cache.get(id);
-                if (ex == null) {
-                    ex = excluida(db, id);
-                    cache.put(id, ex);
-                }
-                if (!ex) {
-                    hayCompra = true;
-                    break;
-                }
-            }
-            // Líneas de compra en pantalla por cuenta con meta.
-            Map<Long, Integer> enPantalla = new HashMap<>();
             Map<Long, String> nombres = new HashMap<>();
-            for (A3_2_TipoTransaccionesGetsYSets t : lineas) {
-                Long id = t.tipoTget_14CuentaIdMetodoEnA5();
-                if (id == null || meta(ctx, id) <= 0) continue;
-                nombres.put(id, t.tipoTget_3CuentaMetodoEnA5());
-                Integer v = t.tipoTget_5ValorMetodoEnA5();
-                int suma = enPantalla.containsKey(id) ? enPantalla.get(id) : 0;
-                if (hayCompra && v != null && v < 0 && !noEsCompra(t.tipoTget_6DescripcionMetodoEnA5())) suma++;
-                enPantalla.put(id, suma);
-            }
+            Map<Long, Integer> enPantalla = comprasEnPantalla(ctx, db, lineas, nombres);
             if (enPantalla.isEmpty()) return;
             int desde = (fecha / 100) * 100 + 1;
             int hasta = (fecha / 100) * 100 + 31;
-            long numDoc;
-            try {
-                numDoc = Long.parseLong(doc == null ? "" : doc.trim());
-            } catch (Exception ex) {
-                numDoc = -1;
-            }
+            long numDoc = numero(doc);
             StringBuilder msg = new StringBuilder();
             for (Map.Entry<Long, Integer> en : enPantalla.entrySet()) {
                 long id = en.getKey();
@@ -202,5 +170,112 @@ public final class A50_MetaCompras {
         } catch (Exception ignorada) {
             // aviso informativo: nunca debe estorbar el registro
         }
+    }
+
+    private static long numero(String doc) {
+        try {
+            return Long.parseLong(doc == null ? "" : doc.trim());
+        } catch (Exception ex) {
+            return -1;
+        }
+    }
+
+    /** Compras del documento en pantalla por cuenta con meta (0 si la cuenta está sin compras). */
+    private static Map<Long, Integer> comprasEnPantalla(Context ctx, SQLiteDatabase db,
+                                                       List<A3_2_TipoTransaccionesGetsYSets> lineas,
+                                                       Map<Long, String> nombres) {
+        Map<Long, Integer> enPantalla = new HashMap<>();
+        if (lineas == null) return enPantalla;
+        // ¿El documento tiene contrapartida de compra (línea positiva en cuenta no excluida)?
+        boolean hayCompra = false;
+        Map<Long, Boolean> cache = new HashMap<>();
+        for (A3_2_TipoTransaccionesGetsYSets t : lineas) {
+            Integer v = t.tipoTget_5ValorMetodoEnA5();
+            if (v == null || v <= 0) continue;
+            Long id = t.tipoTget_14CuentaIdMetodoEnA5();
+            Boolean ex = cache.get(id);
+            if (ex == null) {
+                ex = excluida(db, id);
+                cache.put(id, ex);
+            }
+            if (!ex) {
+                hayCompra = true;
+                break;
+            }
+        }
+        for (A3_2_TipoTransaccionesGetsYSets t : lineas) {
+            Long id = t.tipoTget_14CuentaIdMetodoEnA5();
+            if (id == null || meta(ctx, id) <= 0) continue;
+            nombres.put(id, t.tipoTget_3CuentaMetodoEnA5());
+            Integer v = t.tipoTget_5ValorMetodoEnA5();
+            int suma = enPantalla.containsKey(id) ? enPantalla.get(id) : 0;
+            if (hayCompra && v != null && v < 0 && !noEsCompra(t.tipoTget_6DescripcionMetodoEnA5())) suma++;
+            enPantalla.put(id, suma);
+        }
+        return enPantalla;
+    }
+
+    /** ⭐ (20-dic, Jorge) ¿Hay metas? (F1 muestra el botón 🛒 solo si hay alguna). */
+    public static boolean hayMetas(Context ctx) {
+        return ctx != null && !prefs(ctx).getAll().isEmpty();
+    }
+
+    private static final String[] MESES = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+            "agosto", "septiembre", "octubre", "noviembre", "diciembre"};
+
+    /**
+     * ⭐ (20-dic, Jorge) Botón 🛒 de F1: acumulado del mes de cada cuenta con meta =
+     * compras guardadas + las del documento en pantalla (aún sin guardar).
+     */
+    public static void mostrarResumen(Context ctx, String doc, int fecha,
+                                      List<A3_2_TipoTransaccionesGetsYSets> lineas) {
+        if (ctx == null) return;
+        if (fecha < 19000101) fecha = A42_Vencimientos.hoy();
+        StringBuilder sb = new StringBuilder();
+        try {
+            SQLiteDatabase db = A42_Vencimientos.abrir(ctx);
+            Map<Long, String> nombres = new HashMap<>();
+            Map<Long, Integer> enPantalla = comprasEnPantalla(ctx, db, lineas, nombres);
+            int desde = (fecha / 100) * 100 + 1;
+            int hasta = (fecha / 100) * 100 + 31;
+            long numDoc = numero(doc);
+            for (Map.Entry<String, ?> en : prefs(ctx).getAll().entrySet()) {
+                long id;
+                try {
+                    id = Long.parseLong(en.getKey());
+                } catch (Exception ex) {
+                    continue;
+                }
+                int n = meta(ctx, id);
+                if (n <= 0) continue;
+                String nombre = nombres.get(id);
+                if (nombre == null) {
+                    try (Cursor c = db.rawQuery("SELECT Cuenta FROM cuentas WHERE cuenta_id = " + id, null)) {
+                        nombre = c.moveToFirst() ? c.getString(0) : null;
+                    }
+                }
+                if (nombre == null) continue; // cuenta eliminada
+                int pantalla = enPantalla.containsKey(id) ? enPantalla.get(id) : 0;
+                int total = guardadas(db, id, desde, hasta, numDoc) + pantalla;
+                if (sb.length() > 0) sb.append("\n\n");
+                sb.append(total >= n ? "✔ " : "🛒 ").append(nombre).append(": ")
+                        .append(total).append(" de ").append(n)
+                        .append(total >= n ? "  (meta cumplida)" : "  (faltan " + (n - total) + ")");
+                if (pantalla > 0) {
+                    sb.append("\n   incluye ").append(pantalla).append(" del documento en pantalla");
+                }
+            }
+        } catch (Exception ex) {
+            sb.setLength(0);
+            sb.append("No se pudo calcular el acumulado.");
+        }
+        if (sb.length() == 0) {
+            sb.append("No hay metas de compras.\n\nSe ponen en Cuentas → ✎ Modificar → 🛒.");
+        }
+        new AlertDialog.Builder(ctx)
+                .setTitle("🛒 Compras de " + MESES[(fecha / 100) % 100 - 1] + " " + (fecha / 10000))
+                .setMessage(sb.toString())
+                .setPositiveButton("Entendido", null)
+                .show();
     }
 }
