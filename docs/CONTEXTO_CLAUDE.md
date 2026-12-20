@@ -44,7 +44,7 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
 
 ## 3. Estado actual
 
-- **Último build:** 199 (commit 6d7af20), **probado OK** (8-dic). Pendiente de probar: build 196 (renta y Fecha inicial 0).
+- **Último build:** 240 (20-dic), **probado OK**. Todo lo de builds 227–240 probado por Jorge (ver bitácora del checklist).
 - **Versión de BD:** **v46** (v46 vencimientos: `vencimientos.valor_estimado` y `vencimientos_facturas.valor` — valor a pagar opcional, 20-dic. 🛒 metas de compras al mes en SharedPreferences "meta_compras", sin BD (A50_MetaCompras). v45 artículos normalizados: `articulos` es el único dueño de nombre/unidad/decimales; `items_inventario` = relación cuenta+artículo (item_id, cuenta_id, articulo_id, activo); lecturas por la vista `v_items_inventario`; 📚 en Cuentas; 11-dic, build 218. v44 catálogo general, 10-dic; v41 vencimientos: cuenta de pago, bolsillo, segunda cuenta; v42 `vencimientos_pasos`; v43 `vencimientos_pasos.documento`).
 - Hechos 8-dic: indicadores ⏰ y ⚖ (A46) a los lados de la fila de sumas de F1; A conciliar = una sola línea automática (B12.recalcularLineaConciliacion); renta con fecha efectiva (c8 o c7); F2 lista A-Z completa (alto medido con el recorte real de la lista).
   - v35: `conciliacion` y `conciliacion_marcas`.
@@ -128,3 +128,43 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
 3. Cierre: al guardar se cierra el pendiente; avisar si se pasa al siguiente período con pendientes; la conciliación muestra "Falta registrar…" como primera pista.
 
 **Al empezar el chat nuevo:** clonar, leer este archivo, revisar `A42_Vencimientos.java` y el flujo de guardado de F1 (`B1_F1Support/inflateunits/ExecuteButtonsUnit.java`, `B12_DocumentPersistence`), y preguntar a Jorge la hora de notificaciones y lo del bolsillo antes de programar.
+
+
+## 6. Hechos 11–20 dic (builds 227–240, todos probados OK)
+
+- F2 Cuentas: barra de íconos en dos líneas (＋ ✎ ☰ 🔍 ⚙ ⇄ / ⚖ ⏰ 📚 🔢 ⏻); se descartó la prueba de dos vistas.
+- Conciliación (A41): botones "＋ Nuevo documento" y "📝 Editar documento según fecha" (fecha libre → documentos del día → Edición de F1 → vuelve a la conciliación; desde F2 vía `F1.pendienteAbrirEnEdicion`).
+- 🛒 Metas de compras al mes (`A1BASES/A50_MetaCompras.java`, sin BD: SharedPreferences "meta_compras", clave = cuenta_id):
+  - Meta en F2 › Modificar cuenta (botón carrito junto a ◀ ▶). CxP TC Davibank 9, Banco Davibank Flexicuenta 6.
+  - Conteo calculado siempre: guardadas del mes calendario (sin el documento abierto) + líneas en pantalla.
+  - Compra = negativo en la cuenta cuya descripción dice "compra" (Jorge la usará desde enero 2027), o: el documento tiene alguna positiva en cuenta no efectivo/bancos ni pasivo Y la línea no tiene pareja (mismo valor o misma descripción) positiva en efectivo/bancos o pasivo.
+  - Nunca cuentan descripciones con: seguro, manejo, interés, 4x1000, 4 x 1000, por mil, GMF, giro, traslado.
+  - Aviso A47 al agregar una línea que sube el conteo ("compra x de N", "meta cumplida"); botón carrito en F1 (fila de Cuentas, solo si hay metas) con el acumulado del mes.
+- Vencimientos (BD v46): `vencimientos.valor_estimado` (formulario, "💲 Valor estimado") y `vencimientos_facturas.valor` ("💲 Valor a pagar" en la ventana 🧾 Pago oportuno). Lista: "💲 A pagar $ X" o "≈ $ X (estimado)". Al registrar (A45) el valor viene escrito con nota "puedes corregirlo" (total si hay segunda cuenta). Un solo valor.
+- F1 Editar: la línea automática de "A conciliar" no se recalcula al modificar otras líneas; solo si el usuario escribe el Físico en esa edición (`F1.fisicoTocadoEnEdicion`, B12.recalcularLineaConciliacion). Causa raíz: recálculo con el Físico en pantalla y el saldo de hoy.
+
+## 7. PRÓXIMO PROYECTO: pesos exactos (tamaño de las cifras) — EN DISEÑO, nada programado
+
+### Problema (planteado por Jorge, 11-dic)
+1. Hoy las cifras en pesos se escriben y guardan **en miles** (350 = $350.000); Jorge divide mentalmente entre 1000.
+2. Para un usuario universal es una barrera.
+3. Efecto fiscal: redondear cada movimiento al mil distorsiona en el año los totales frente a la exógena y a los certificados bancarios. (El formulario 210 sí va en múltiplos de mil: el problema es redondear cada movimiento, no el total.)
+4. Por inflación/devaluación las cifras colombianas son grandes. Jorge pide una solución ingeniosa/disruptiva.
+
+### Opciones presentadas (sin decidir)
+- **A (conservadora):** seguir en miles + "ajuste por redondeo" al cuadrar con certificado/exógena (en ⚖ Conciliar). Sin cambio de BD.
+- **B (de fondo):** guardar pesos exactos (enteros de 64 bits) + unidad de visualización por usuario (pesos / miles "k" / millones "M") + entrada inteligente (escribir en la unidad elegida con vista previa "350 → $350.000", sufijos `350k`, `1,2m`, tecla `000`; pesos exactos cuando se necesiten). Migración BD v47: ×1000 todos los valores en pesos; el pasado queda redondeado.
+- **C (recomendada):** B + ajuste de A para el año en curso.
+
+### Preguntas pendientes a Jorge (hacerlas antes de programar)
+1. ¿Certificados/exógena se cotejan movimiento por movimiento o por saldo/total anual? (si es total, A ya resuelve lo fiscal)
+2. ¿Escribir con sufijos (`350k`) o seguir en miles viendo debajo la cifra en pesos?
+3. ¿Lo que se envía a terceros (app/Sheets) debe ir en pesos completos?
+
+### Inventario técnico (para dimensionar; verificar en el código)
+- **Modelo Java en int32:** `A3_2_TipoTransaccionesGetsYSets.tipoT_5Value_Integer` (Integer) y sumas/variables int en F1/B11/B12 ($netoT, $dAc, $sAc…). En pesos, int32 llega a 2.147.483.647 (≈ $2.147 millones): patrimonios grandes lo desbordan → pasar a long/Long es parte obligatoria de B. A45 ya valida "Valor demasiado grande" contra Integer.MAX_VALUE.
+- **Columnas de dinero en BD (hoy en miles salvo indicación):** `transacciones.c5_Valor`; `cache_registros.c5_Valor`; `historial.c5_Valor`; `conciliacion_marcas.c5_Valor`; `conciliacion.banco_ultimo`, `libros_ultimo`, `diferencia_aceptada` (miles) y `en_curso_banco_pesos` (YA en pesos, se redondea a miles al cuadrar); `plantilla_item.valor` (y anterior); `foto_renta_anual.saldo/movimientos`; `ajuste_renta*.valor`, `valor_reporte`, `valor_correcto`; `soporte_renta.valor_certificado`; `transacciones_inventario.precio_unitario`, `costo_total` (INTEGER) y `cache_registros.precio_unitario_inventario` (REAL); `vencimientos.valor_estimado`, `vencimientos_facturas.valor`.
+- **Monedas extranjeras:** cuentas "Efectivo y bancos en moneda extranjera" e inventario de divisas (Dólar/Euro digital/efectivo): confirmar que sus valores en pesos siguen la misma regla y que las unidades del inventario no se multiplican.
+- **Salidas:** Excel/PDF (informes F3, A40 inventario), Enviar a Sheets (A33), renta (formulario 210 en múltiplos de mil: redondear al reportar), respaldos CSV/importación (A5_1_BackupManager: un respaldo viejo en miles debe convertirse al restaurar → marcar la unidad en el respaldo).
+- **Entrada:** valor_XEt de F1 (DecimalFormat "#,##0"), calculadora F6, diálogos de inventario (B12), conciliación (ya pide pesos), vencimientos (A42/A45), metas 🛒 no usan valores.
+- Plan sugerido por fases: (1) long en el modelo sin cambiar unidad; (2) capa de formato/entrada con unidad de visualización; (3) migración v47 ×1000 con respaldo y prueba en Pad5 con copia del 13T; (4) salidas y respaldos; (5) ajuste por redondeo del año en curso.
