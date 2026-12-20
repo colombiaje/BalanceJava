@@ -117,14 +117,14 @@ public final class A50_MetaCompras {
 
     /**
      * ⭐ (20-dic, Jorge) Palabras en la descripción que marcan que la línea no es una compra
-     * (seguro, cuota de manejo, intereses, 4x1000 / 4 por mil / GMF). Sin tildes ni mayúsculas.
+     * (seguro, cuota de manejo, intereses, 4x1000 / 4 por mil / GMF, giro). Sin tildes ni mayúsculas.
      */
-    private static final String[] NO_ES_COMPRA = {"seguro", "manejo", "interes", "4x1000", "4 x 1000", "por mil", "gmf"};
+    private static final String[] NO_ES_COMPRA = {"seguro", "manejo", "interes", "4x1000", "4 x 1000", "por mil", "gmf", "giro"};
 
     private static final String NO_ES_COMPRA_SQL;
     static {
         StringBuilder sb = new StringBuilder();
-        for (String w : new String[]{"seguro", "manejo", "interes", "interés", "INTERÉS", "4x1000", "4 x 1000", "por mil", "gmf"}) {
+        for (String w : new String[]{"seguro", "manejo", "interes", "interés", "INTERÉS", "4x1000", "4 x 1000", "por mil", "gmf", "giro"}) {
             sb.append(" AND IFNULL(t.c6_Descripcion, '') NOT LIKE '%").append(w).append("%'");
         }
         NO_ES_COMPRA_SQL = sb.toString();
