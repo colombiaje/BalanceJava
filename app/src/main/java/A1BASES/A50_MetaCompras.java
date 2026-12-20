@@ -27,6 +27,7 @@ import java.util.Map;
  * Compra = línea con valor negativo en la cuenta, en un documento que tiene alguna línea
  * positiva en una cuenta que no es de efectivo/bancos ni de pasivo (gasto, inventario, CxC…).
  * Traslados (a otro banco, efectivo) y pagos de la tarjeta no cuentan. Cada línea cuenta como una.
+ * Tampoco cuenta la línea cuya descripción dice seguro, manejo, interés, 4x1000 o GMF.
  *
  * Aviso arriba (A47) cuando el conteo de una cuenta sube al agregar una línea al documento:
  * "🛒 cuenta: compra x de N"; al llegar a N, "✔ Meta cumplida (N de N)"; después no sale más.
@@ -96,11 +97,35 @@ public final class A50_MetaCompras {
         String sql = "SELECT COUNT(*) FROM transacciones t WHERE t.cuenta_id = " + cuentaId
                 + " AND IFNULL(t.c5_Valor, 0) < 0 AND " + f + " BETWEEN " + desde + " AND " + hasta
                 + " AND CAST(t.c1_Documento AS INTEGER) <> " + sinDoc
+                + NO_ES_COMPRA_SQL
                 + " AND EXISTS (SELECT 1 FROM transacciones o WHERE o.c1_Documento = t.c1_Documento"
                 + " AND IFNULL(o.c5_Valor, 0) > 0 AND NOT " + String.format(EXCLUIDA, "o.cuenta_id") + ")";
         try (Cursor c = db.rawQuery(sql, null)) {
             return c.moveToFirst() ? c.getInt(0) : 0;
         }
+    }
+
+    /**
+     * ⭐ (20-dic, Jorge) Palabras en la descripción que marcan que la línea no es una compra
+     * (seguro, cuota de manejo, intereses, 4x1000/GMF). Sin tildes ni mayúsculas.
+     */
+    private static final String[] NO_ES_COMPRA = {"seguro", "manejo", "interes", "4x1000", "4 x 1000", "gmf"};
+
+    private static final String NO_ES_COMPRA_SQL;
+    static {
+        StringBuilder sb = new StringBuilder();
+        for (String w : new String[]{"seguro", "manejo", "interes", "interés", "INTERÉS", "4x1000", "4 x 1000", "gmf"}) {
+            sb.append(" AND IFNULL(t.c6_Descripcion, '') NOT LIKE '%").append(w).append("%'");
+        }
+        NO_ES_COMPRA_SQL = sb.toString();
+    }
+
+    private static boolean noEsCompra(String descripcion) {
+        if (descripcion == null) return false;
+        String d = java.text.Normalizer.normalize(descripcion, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+        for (String w : NO_ES_COMPRA) if (d.contains(w)) return true;
+        return false;
     }
 
     /** Último conteo avisado por documento y cuenta (solo se avisa cuando sube). */
@@ -145,7 +170,7 @@ public final class A50_MetaCompras {
                 nombres.put(id, t.tipoTget_3CuentaMetodoEnA5());
                 Integer v = t.tipoTget_5ValorMetodoEnA5();
                 int suma = enPantalla.containsKey(id) ? enPantalla.get(id) : 0;
-                if (hayCompra && v != null && v < 0) suma++;
+                if (hayCompra && v != null && v < 0 && !noEsCompra(t.tipoTget_6DescripcionMetodoEnA5())) suma++;
                 enPantalla.put(id, suma);
             }
             if (enPantalla.isEmpty()) return;
