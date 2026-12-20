@@ -183,6 +183,18 @@ public class A45_RegistroVencimientos {
             caja.addView(etiqueta(ctx, "Valor pagado de " + v.cuenta + ":", conTraslado ? (int) (8 * d) : 0));
             caja.addView(e1);
         }
+        // ⭐ (20-dic, Jorge, BD v46) valor del vencimiento (factura o estimado) ya escrito; el
+        // usuario lo confirma o lo corrige. Con segunda cuenta es el total: se reparte.
+        Long sugerido = v.valorAPagar();
+        if (sugerido != null) {
+            String origen = v.valorFactura != null ? "de la factura" : "estimado";
+            if (conPago) e1.setText(String.valueOf(sugerido));
+            if (conTraslado) eT.setText(String.valueOf(sugerido));
+            TextView nota = etiqueta(ctx, "💲 Valor " + origen + ": $ " + sugerido + ". Puedes corregirlo"
+                    + (dos ? " (es el total: repártelo entre las dos cuentas)." : "."), (int) (6 * d));
+            nota.setTextColor(android.graphics.Color.parseColor("#1F3FA6"));
+            caja.addView(nota, 0);
+        }
         if (dos) {
             caja.addView(etiqueta(ctx, "Valor pagado de " + v.cuenta2 + ":", (int) (8 * d)));
             caja.addView(e2);

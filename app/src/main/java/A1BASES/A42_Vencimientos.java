@@ -78,6 +78,11 @@ public final class A42_Vencimientos {
         // banco) y segunda cuenta del mismo pago (energía + aseo)
         Long pagoId, bolsilloId, cuenta2Id;
         String pago = "", bolsillo = "", cuenta2 = "";
+        // ⭐ (20-dic, Jorge, BD v46) valor estimado (configuración) y valor a pagar de la factura
+        // del período actual; valorAPagar() usa el de la factura y, si no hay, el estimado.
+        Long valorEstimado, valorFactura;
+
+        Long valorAPagar() { return valorFactura != null ? valorFactura : valorEstimado; }
 
         boolean esUnico() { return "UNICO".equals(tipo); }
     }
@@ -92,7 +97,9 @@ public final class A42_Vencimientos {
                 + " (SELECT f.suspension FROM " + A1_1_AyudanteBD.TABLE_VENCIMIENTOS_FACTURAS + " f"
                 + "  WHERE f.vencimiento_id = v.vencimiento_id AND f.fecha = v.fecha_proxima),"
                 + " v.cuenta_pago_id, IFNULL(cp.Cuenta, ''), v.cuenta_bolsillo_id, IFNULL(cb.Cuenta, ''),"
-                + " v.cuenta2_id, IFNULL(c2.Cuenta, '')"
+                + " v.cuenta2_id, IFNULL(c2.Cuenta, ''), v.valor_estimado,"
+                + " (SELECT f.valor FROM " + A1_1_AyudanteBD.TABLE_VENCIMIENTOS_FACTURAS + " f"
+                + "  WHERE f.vencimiento_id = v.vencimiento_id AND f.fecha = v.fecha_proxima)"
                 + " FROM " + T + " v LEFT JOIN cuentas cu ON cu.cuenta_id = v.cuenta_id"
                 + " LEFT JOIN cuentas cp ON cp.cuenta_id = v.cuenta_pago_id"
                 + " LEFT JOIN cuentas cb ON cb.cuenta_id = v.cuenta_bolsillo_id"
@@ -127,6 +134,8 @@ public final class A42_Vencimientos {
                 v.bolsillo = c.getString(18);
                 v.cuenta2Id = c.isNull(19) ? null : c.getLong(19);
                 v.cuenta2 = c.getString(20);
+                v.valorEstimado = c.isNull(21) ? null : c.getLong(21);
+                v.valorFactura = c.isNull(22) ? null : c.getLong(22);
                 l.add(v);
             }
         }
@@ -595,10 +604,12 @@ public final class A42_Vencimientos {
     static class Factura {
         int pago;                                   // pago oportuno (obligatorio)
         Integer suspension, refActual, refProxima;  // opcionales
+        Long valor;                                 // ⭐ (20-dic, BD v46) valor a pagar (opcional)
 
         Factura copia() {
             Factura f = new Factura();
             f.pago = pago;
+            f.valor = valor;
             f.suspension = suspension;
             f.refActual = refActual;
             f.refProxima = refProxima;
@@ -612,7 +623,7 @@ public final class A42_Vencimientos {
 
     static List<Factura> leerFacturas(SQLiteDatabase db, long id) {
         List<Factura> l = new ArrayList<>();
-        try (Cursor c = db.rawQuery("SELECT fecha, suspension, ref_actual, ref_proxima FROM " + TF
+        try (Cursor c = db.rawQuery("SELECT fecha, suspension, ref_actual, ref_proxima, valor FROM " + TF
                 + " WHERE vencimiento_id = ? ORDER BY fecha", new String[]{String.valueOf(id)})) {
             while (c.moveToNext()) {
                 Factura f = new Factura();
@@ -620,6 +631,7 @@ public final class A42_Vencimientos {
                 f.suspension = entero(c, 1);
                 f.refActual = entero(c, 2);
                 f.refProxima = entero(c, 3);
+                f.valor = c.isNull(4) ? null : c.getLong(4);
                 l.add(f);
             }
         }
@@ -758,8 +770,8 @@ public final class A42_Vencimientos {
 
     static void guardarFactura(SQLiteDatabase db, long id, Factura f, boolean soloSiFalta) {
         db.execSQL("INSERT OR " + (soloSiFalta ? "IGNORE" : "REPLACE") + " INTO " + TF
-                + " (vencimiento_id, fecha, suspension, ref_actual, ref_proxima) VALUES (?, ?, ?, ?, ?)",
-                new Object[]{id, f.pago, f.suspension, f.refActual, f.refProxima});
+                + " (vencimiento_id, fecha, suspension, ref_actual, ref_proxima, valor) VALUES (?, ?, ?, ?, ?, ?)",
+                new Object[]{id, f.pago, f.suspension, f.refActual, f.refProxima, f.valor});
     }
 
     interface AlFactura { void lista(Factura f); }
@@ -814,11 +826,34 @@ public final class A42_Vencimientos {
             });
             caja.addView(fila);
         }
+        // ⭐ (20-dic, Jorge, BD v46) valor a pagar de esta factura (opcional): la tarjeta lo trae al
+        // actualizar; el servicio, cuando llega el recibo.
+        LinearLayout filaValor = new LinearLayout(ctx);
+        filaValor.setBaselineAligned(false);
+        filaValor.setGravity(Gravity.CENTER_VERTICAL);
+        Button valorBt = boton(ctx, "");
+        valorBt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        filaValor.addView(valorBt);
+        Button valorX = boton(ctx, "✕");
+        LinearLayout.LayoutParams lpx = new LinearLayout.LayoutParams((int) (44 * d), ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpx.setMargins((int) (4 * d), 0, 0, 0);
+        valorX.setLayoutParams(lpx);
+        filaValor.addView(valorX);
+        caja.addView(filaValor);
+        valorX.setOnClickListener(y -> {
+            f.valor = null;
+            pintar[0].run();
+        });
+        valorBt.setOnClickListener(y -> pedirValor(ctx, "💲 Valor a pagar", f.valor, nv -> {
+            f.valor = nv;
+            pintar[0].run();
+        }));
         pintar[0] = () -> {
             for (int i = 0; i < 4; i++) {
                 Integer v = valor(f, i);
                 bts[i].setText(nombres[i] + ":  " + (v == null ? "—" : fecha(v)));
             }
+            valorBt.setText("💲 Valor a pagar (opcional):  " + (f.valor == null ? "—" : "$ " + f.valor));
         };
         pintar[0].run();
         ScrollView scroll = new ScrollView(ctx);
@@ -828,6 +863,29 @@ public final class A42_Vencimientos {
                 .setView(scroll)
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Aceptar", (dd, w) -> alAceptar.lista(f))
+                .show();
+    }
+
+    interface AlValor { void listo(Long v); }
+
+    /** ⭐ (20-dic) Pide un valor (vacío = sin valor). */
+    static void pedirValor(Context ctx, String titulo, Long actual, AlValor alAceptar) {
+        EditText et = new EditText(ctx);
+        et.setInputType(InputType.TYPE_CLASS_NUMBER);
+        et.setHint("Vacío = sin valor");
+        if (actual != null) et.setText(String.valueOf(actual));
+        new AlertDialog.Builder(ctx)
+                .setTitle(titulo)
+                .setView(et)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Aceptar", (dd, w) -> {
+                    Long nv = null;
+                    try {
+                        long x = Long.parseLong(et.getText().toString().trim());
+                        if (x > 0) nv = x;
+                    } catch (Exception ignorada) { }
+                    alAceptar.listo(nv);
+                })
                 .show();
     }
 
@@ -855,6 +913,7 @@ public final class A42_Vencimientos {
             if (x.refActual != null) t.append("\n    📄 factura ").append(fechaCorta(x.refActual));
             if (x.refProxima != null) t.append(x.refActual != null ? " · " : "\n    ").append("➡ próxima ").append(fechaCorta(x.refProxima));
             if (x.suspension != null) t.append("\n    ⛔ suspensión ").append(fechaCorta(x.suspension));
+            if (x.valor != null) t.append("\n    💲 $ ").append(x.valor);
             filas.add(t.toString());
         }
         Runnable reabrir = () -> historialFacturas(ctx, v, periodo, alCambiar);
@@ -1150,6 +1209,11 @@ public final class A42_Vencimientos {
                 t.append("\n⛔ Suspensión ").append(fecha(v.suspension));
                 if (est == 2) t.append(ds > 0 ? " (en " + ds + " día(s))" : ds == 0 ? " (HOY)" : " (pasó)");
             }
+            // ⭐ (20-dic, Jorge, BD v46) valor a pagar (de la factura) o estimado
+            if (!v.esUnico() && v.valorAPagar() != null) {
+                t.append("\n💲 ").append(v.valorFactura != null ? "A pagar $ " + v.valorFactura
+                        : "≈ $ " + v.valorEstimado + " (estimado)");
+            }
             if (pagadoV) {
                 t.append("\n✔ Pagado · ").append("REGISTRADO".equals(estP) ? "registrado"
                         : esLibre(db, v.id, v.fecha) ? "falta tu registro (📎)" : "📝 por registrar");
@@ -1401,6 +1465,11 @@ public final class A42_Vencimientos {
         caja.addView(bolsilloBt);
         Button cuenta2Bt = boton(ctx, "");
         caja.addView(cuenta2Bt);
+        // ⭐ (20-dic, Jorge, BD v46) valor estimado (opcional) para todos los períodos; el real se
+        // escribe en la factura de cada período (🧾 Pago oportuno).
+        final Long[] estimado = {nuevo ? null : v.valorEstimado};
+        Button estimadoBt = boton(ctx, "");
+        caja.addView(estimadoBt);
         // ⭐ (4-dic, Jorge, BD v42) Pasos de este período (solo periódicos ya guardados): cada uno
         // queda marcado al tocarlo; "Ya pagué" no pasa el período (decisión b de Jorge).
         LinearLayout pasosFila = new LinearLayout(ctx);
@@ -1568,7 +1637,12 @@ public final class A42_Vencimientos {
                     ? "interno del banco (el traslado es solo recordatorio)"
                     : bolsillo[0] + " (el traslado lleva registro)"));
             cuenta2Bt.setText("➕ Segunda cuenta del pago: " + (cuenta2[0].isEmpty() ? "(ninguna)" : cuenta2[0]));
-            for (Button b : new Button[]{pagoBt, bolsilloBt, cuenta2Bt}) b.setVisibility(esUnico ? View.GONE : View.VISIBLE);
+            Long real = facturaPend[0] != null ? facturaPend[0].valor
+                    : (!nuevo && fecha[0] == v.fecha ? v.valorFactura : null);
+            estimadoBt.setText("💲 Valor estimado (opcional): " + (estimado[0] == null ? "—" : "$ " + estimado[0])
+                    + (real != null ? "\n💲 A pagar este período: $ " + real + " (de la factura)"
+                    : "\n   El real va en 🧾 Pago oportuno cuando llegue la factura"));
+            for (Button b : new Button[]{pagoBt, bolsilloBt, cuenta2Bt, estimadoBt}) b.setVisibility(esUnico ? View.GONE : View.VISIBLE);
             periodoBt.setVisibility(esUnico ? View.GONE : View.VISIBLE);
             // ⭐ (1-dic, Jorge) Sugerencia desde los pagos retirada: los servicios se pagan antes del
             // vencimiento real y la fecha salía muy temprano. Por ahora la fecha es manual (de la
@@ -1661,6 +1735,10 @@ public final class A42_Vencimientos {
                 "👛 Bolsillo aparte (ninguna = interno del banco)", (id, n) -> {
             bolsilloId[0] = id;
             bolsillo[0] = n;
+            pintar.run();
+        }));
+        estimadoBt.setOnClickListener(x -> pedirValor(ctx, "💲 Valor estimado", estimado[0], nv -> {
+            estimado[0] = nv;
             pintar.run();
         }));
         cuenta2Bt.setOnClickListener(x -> elegirCuenta(ctx, claseCuenta[0],
@@ -1950,6 +2028,8 @@ public final class A42_Vencimientos {
                     try (Cursor c = db.rawQuery("SELECT last_insert_rowid()", null)) {
                         nuevoId = c.moveToFirst() ? c.getLong(0) : 0;
                     }
+                    if (nuevoId > 0) db.execSQL("UPDATE " + T + " SET valor_estimado = ? WHERE vencimiento_id = ?",
+                            new Object[]{estimado[0], nuevoId}); // ⭐ (20-dic, BD v46)
                     if (nuevoId > 0) {
                         Factura f = facturaPend[0];
                         if (f == null) {
@@ -1965,6 +2045,8 @@ public final class A42_Vencimientos {
                         + " cuenta_pago_id = ?, cuenta_bolsillo_id = ?, cuenta2_id = ? WHERE vencimiento_id = ?",
                         new Object[]{n, cuentaId[0], esUnico ? "UNICO" : "MENSUAL", dia, fecha[0], av, notaTx, periodo[0], hol,
                                 pagoId[0], bolsilloId[0], cuenta2Id[0], v.id});
+                db.execSQL("UPDATE " + T + " SET valor_estimado = ? WHERE vencimiento_id = ?",
+                        new Object[]{esUnico ? null : estimado[0], v.id}); // ⭐ (20-dic, BD v46)
                 if (vencida[0]) {
                     db.execSQL("UPDATE " + T + " SET ultimo_cumplido = ?" + (cerrada[0] ? ", activo = 0" : "")
                             + " WHERE vencimiento_id = ?", new Object[]{hoy(), v.id});
