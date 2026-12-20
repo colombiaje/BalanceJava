@@ -1019,6 +1019,16 @@ public class B12_DocumentPersistence {
     // mostrarDialogoRegistroInventario, al confirmar el diálogo de artículo/unidades/precio.
     private void agregarItemAListaYRefrescarUI(A3_2_TipoTransaccionesGetsYSets nuevoItem) {
         f1.listaDocumento_ArrayLTT.add(nuevoItem);
+        // ⭐ (20-dic, Jorge) 🛒 aviso "compra x de N" en cuentas con meta de compras al mes.
+        try {
+            Integer fd = nuevoItem.tipoTget_8FechaInicialMetodoEnA5();
+            int fechaDoc = fd != null && fd >= 19000101 ? fd
+                    : (f1.DateOfDocument_Integer != null ? f1.DateOfDocument_Integer : 0);
+            if (fechaDoc >= 19000101) {
+                A1BASES.A50_MetaCompras.alAgregarLinea(f1.getActivity(), nuevoItem.tipoTget_1DocumentoMetodoEnA5(),
+                        fechaDoc, f1.listaDocumento_ArrayLTT);
+            }
+        } catch (Exception ignorada) { }
 
         // ⭐ NUEVO (11-nov, Jorge): memoria del "registro anterior" para el toque largo de los
         // botones ↻ de Descripción, Cuenta y Valor (RecordDocumentUnit). Antes estas variables

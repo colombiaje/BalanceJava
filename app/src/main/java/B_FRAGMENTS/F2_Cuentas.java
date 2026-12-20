@@ -532,6 +532,32 @@ public class F2_Cuentas extends DialogFragment {
         navegacionCuentas_XLL = inflarViews_View.findViewById(R.id.navegacionCuentas_XLL);
         cuentaAnterior_XBt = inflarViews_View.findViewById(R.id.cuentaAnterior_XBt);
         cuentaSiguiente_XBt = inflarViews_View.findViewById(R.id.cuentaSiguiente_XBt);
+        // ⭐ (20-dic, Jorge) 🛒 Meta de compras al mes de la cuenta en Modificar.
+        if (cuentaSiguiente_XBt.getParent() instanceof LinearLayout && getActivity() != null) {
+            Button metaBt = new Button(getActivity());
+            metaBt.setText("🛒");
+            metaBt.setTextSize(18);
+            metaBt.setPadding(0, 0, 0, 0);
+            metaBt.setMinWidth(0);
+            metaBt.setMinHeight(0);
+            metaBt.setMinimumWidth(0);
+            metaBt.setMinimumHeight(0);
+            metaBt.setBackgroundResource(R.drawable.bg_boton_accion);
+            float dn = getResources().getDisplayMetrics().density;
+            LinearLayout.LayoutParams lpm = new LinearLayout.LayoutParams((int) (44 * dn), (int) (36 * dn));
+            lpm.leftMargin = (int) (6 * dn);
+            ((LinearLayout) cuentaSiguiente_XBt.getParent()).addView(metaBt, lpm);
+            metaBt.setOnClickListener(v -> {
+                if (cuentaIdEnModificar_Long == null) {
+                    A1BASES.A47_Aviso.makeText(getActivity(), "Primero carga una cuenta en Modificar.",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                String nombre = nombreOriginalEnModificar_String != null ? nombreOriginalEnModificar_String
+                        : account_XAct.getText().toString().trim();
+                A1BASES.A50_MetaCompras.editarMeta(getActivity(), cuentaIdEnModificar_Long, nombre);
+            });
+        }
         infoCuentaNavegacion_XTv = inflarViews_View.findViewById(R.id.infoCuentaNavegacion_XTv);
         cuentaAnterior_XBt.setOnClickListener(v -> navegarCuenta(-1));
         cuentaSiguiente_XBt.setOnClickListener(v -> navegarCuenta(+1));
