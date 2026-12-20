@@ -24,9 +24,9 @@ import java.util.Map;
  *   + líneas de compra del documento en pantalla (guardado o no).
  * Así, editar un documento (quitar, cambiar de cuenta o agregar líneas) nunca desfasa el número.
  *
- * Compra = línea con valor negativo en la cuenta cuya descripción dice "compra", o que tiene en el
- * documento una línea positiva con la misma descripción en una cuenta que no es de efectivo/bancos
- * ni de pasivo (gasto, inventario, CxC…).
+ * Compra = línea con valor negativo en la cuenta cuya descripción dice "compra", o, en un documento con
+ * alguna línea positiva en cuenta que no es efectivo/bancos ni pasivo (gasto, inventario, CxC…), la
+ * línea que NO tiene pareja (mismo valor o misma descripción) positiva en efectivo/bancos o pasivo.
  * Traslados (a otro banco, efectivo) y pagos de la tarjeta no cuentan. Cada línea cuenta como una.
  * Tampoco cuenta la línea cuya descripción dice seguro, manejo, interés, 4x1000 o GMF.
  *
@@ -99,12 +99,17 @@ public final class A50_MetaCompras {
                 + " AND IFNULL(t.c5_Valor, 0) < 0 AND " + f + " BETWEEN " + desde + " AND " + hasta
                 + " AND CAST(t.c1_Documento AS INTEGER) <> " + sinDoc
                 + NO_ES_COMPRA_SQL
-                // ⭐ (20-dic) "compra" en la descripción, o pareja positiva con la MISMA descripción
-                + " AND (IFNULL(t.c6_Descripcion, '') LIKE '%compra%'"
-                + " OR EXISTS (SELECT 1 FROM transacciones o WHERE o.c1_Documento = t.c1_Documento"
+                // ⭐ (20-dic, v3) "compra" en la descripción, o bien: el documento tiene alguna línea
+                // positiva en cuenta no excluida Y la línea no tiene pareja (mismo valor o misma
+                // descripción) positiva en una cuenta excluida (traslado, pago, giro a deuda).
+                + " AND (IFNULL(t.c6_Descripcion, '') LIKE '%compra%' OR ("
+                + " EXISTS (SELECT 1 FROM transacciones o WHERE o.c1_Documento = t.c1_Documento"
+                + " AND IFNULL(o.c5_Valor, 0) > 0 AND NOT " + String.format(EXCLUIDA, "o.cuenta_id") + ")"
+                + " AND NOT EXISTS (SELECT 1 FROM transacciones o WHERE o.c1_Documento = t.c1_Documento"
                 + " AND IFNULL(o.c5_Valor, 0) > 0"
-                + " AND LOWER(TRIM(IFNULL(o.c6_Descripcion, ''))) = LOWER(TRIM(IFNULL(t.c6_Descripcion, '')))"
-                + " AND NOT " + String.format(EXCLUIDA, "o.cuenta_id") + "))";
+                + " AND (o.c5_Valor = -t.c5_Valor"
+                + " OR LOWER(TRIM(IFNULL(o.c6_Descripcion, ''))) = LOWER(TRIM(IFNULL(t.c6_Descripcion, ''))))"
+                + " AND " + String.format(EXCLUIDA, "o.cuenta_id") + ")))";
         try (Cursor c = db.rawQuery(sql, null)) {
             return c.moveToFirst() ? c.getInt(0) : 0;
         }
@@ -195,11 +200,14 @@ public final class A50_MetaCompras {
                                                        Map<Long, String> nombres) {
         Map<Long, Integer> enPantalla = new HashMap<>();
         if (lineas == null) return enPantalla;
-        // ⭐ (20-dic, Jorge) Pareja por descripción: un negativo es compra si su descripción dice
-        // "compra", o si hay una línea positiva con la MISMA descripción en una cuenta que no es
-        // efectivo/bancos ni pasivo. (Antes se decidía por documento y un documento mixto contaba
-        // traslados y giros.)
-        java.util.Set<String> parejas = new java.util.HashSet<>();
+        // ⭐ (20-dic, Jorge, v3) Un negativo es compra si su descripción dice "compra", o si el
+        // documento tiene alguna línea positiva en cuenta no excluida y la línea NO tiene pareja
+        // (mismo valor o misma descripción) positiva en una cuenta de efectivo/bancos o pasivo
+        // (eso es traslado, pago de la tarjeta o giro). La v2 exigía la misma descripción en la
+        // contrapartida y perdía compras registradas con otra descripción.
+        boolean hayCompra = false;
+        java.util.Set<String> descExcluidas = new java.util.HashSet<>();
+        java.util.Set<Integer> valExcluidos = new java.util.HashSet<>();
         Map<Long, Boolean> cache = new HashMap<>();
         for (A3_2_TipoTransaccionesGetsYSets t : lineas) {
             Integer v = t.tipoTget_5ValorMetodoEnA5();
@@ -210,7 +218,12 @@ public final class A50_MetaCompras {
                 ex = excluida(db, id);
                 cache.put(id, ex);
             }
-            if (!ex) parejas.add(normal(t.tipoTget_6DescripcionMetodoEnA5()));
+            if (ex) {
+                descExcluidas.add(normal(t.tipoTget_6DescripcionMetodoEnA5()));
+                valExcluidos.add(v);
+            } else {
+                hayCompra = true;
+            }
         }
         for (A3_2_TipoTransaccionesGetsYSets t : lineas) {
             Long id = t.tipoTget_14CuentaIdMetodoEnA5();
@@ -219,7 +232,9 @@ public final class A50_MetaCompras {
             Integer v = t.tipoTget_5ValorMetodoEnA5();
             int suma = enPantalla.containsKey(id) ? enPantalla.get(id) : 0;
             String d = normal(t.tipoTget_6DescripcionMetodoEnA5());
-            if (v != null && v < 0 && !noEsCompra(d) && (d.contains("compra") || parejas.contains(d))) suma++;
+            if (v != null && v < 0 && !noEsCompra(d)
+                    && (d.contains("compra")
+                        || (hayCompra && !valExcluidos.contains(-v) && !descExcluidas.contains(d)))) suma++;
             enPantalla.put(id, suma);
         }
         return enPantalla;
