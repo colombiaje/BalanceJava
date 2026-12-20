@@ -24,8 +24,9 @@ import java.util.Map;
  *   + líneas de compra del documento en pantalla (guardado o no).
  * Así, editar un documento (quitar, cambiar de cuenta o agregar líneas) nunca desfasa el número.
  *
- * Compra = línea con valor negativo en la cuenta, en un documento que tiene alguna línea
- * positiva en una cuenta que no es de efectivo/bancos ni de pasivo (gasto, inventario, CxC…).
+ * Compra = línea con valor negativo en la cuenta cuya descripción dice "compra", o que tiene en el
+ * documento una línea positiva con la misma descripción en una cuenta que no es de efectivo/bancos
+ * ni de pasivo (gasto, inventario, CxC…).
  * Traslados (a otro banco, efectivo) y pagos de la tarjeta no cuentan. Cada línea cuenta como una.
  * Tampoco cuenta la línea cuya descripción dice seguro, manejo, interés, 4x1000 o GMF.
  *
@@ -98,8 +99,12 @@ public final class A50_MetaCompras {
                 + " AND IFNULL(t.c5_Valor, 0) < 0 AND " + f + " BETWEEN " + desde + " AND " + hasta
                 + " AND CAST(t.c1_Documento AS INTEGER) <> " + sinDoc
                 + NO_ES_COMPRA_SQL
-                + " AND EXISTS (SELECT 1 FROM transacciones o WHERE o.c1_Documento = t.c1_Documento"
-                + " AND IFNULL(o.c5_Valor, 0) > 0 AND NOT " + String.format(EXCLUIDA, "o.cuenta_id") + ")";
+                // ⭐ (20-dic) "compra" en la descripción, o pareja positiva con la MISMA descripción
+                + " AND (IFNULL(t.c6_Descripcion, '') LIKE '%compra%'"
+                + " OR EXISTS (SELECT 1 FROM transacciones o WHERE o.c1_Documento = t.c1_Documento"
+                + " AND IFNULL(o.c5_Valor, 0) > 0"
+                + " AND LOWER(TRIM(IFNULL(o.c6_Descripcion, ''))) = LOWER(TRIM(IFNULL(t.c6_Descripcion, '')))"
+                + " AND NOT " + String.format(EXCLUIDA, "o.cuenta_id") + "))";
         try (Cursor c = db.rawQuery(sql, null)) {
             return c.moveToFirst() ? c.getInt(0) : 0;
         }
@@ -107,23 +112,27 @@ public final class A50_MetaCompras {
 
     /**
      * ⭐ (20-dic, Jorge) Palabras en la descripción que marcan que la línea no es una compra
-     * (seguro, cuota de manejo, intereses, 4x1000/GMF). Sin tildes ni mayúsculas.
+     * (seguro, cuota de manejo, intereses, 4x1000 / 4 por mil / GMF). Sin tildes ni mayúsculas.
      */
-    private static final String[] NO_ES_COMPRA = {"seguro", "manejo", "interes", "4x1000", "4 x 1000", "gmf"};
+    private static final String[] NO_ES_COMPRA = {"seguro", "manejo", "interes", "4x1000", "4 x 1000", "por mil", "gmf"};
 
     private static final String NO_ES_COMPRA_SQL;
     static {
         StringBuilder sb = new StringBuilder();
-        for (String w : new String[]{"seguro", "manejo", "interes", "interés", "INTERÉS", "4x1000", "4 x 1000", "gmf"}) {
+        for (String w : new String[]{"seguro", "manejo", "interes", "interés", "INTERÉS", "4x1000", "4 x 1000", "por mil", "gmf"}) {
             sb.append(" AND IFNULL(t.c6_Descripcion, '') NOT LIKE '%").append(w).append("%'");
         }
         NO_ES_COMPRA_SQL = sb.toString();
     }
 
+    private static String normal(String descripcion) {
+        if (descripcion == null) return "";
+        return java.text.Normalizer.normalize(descripcion, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT).trim().replaceAll("\\s+", " ");
+    }
+
     private static boolean noEsCompra(String descripcion) {
-        if (descripcion == null) return false;
-        String d = java.text.Normalizer.normalize(descripcion, java.text.Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+        String d = normal(descripcion);
         for (String w : NO_ES_COMPRA) if (d.contains(w)) return true;
         return false;
     }
@@ -186,8 +195,11 @@ public final class A50_MetaCompras {
                                                        Map<Long, String> nombres) {
         Map<Long, Integer> enPantalla = new HashMap<>();
         if (lineas == null) return enPantalla;
-        // ¿El documento tiene contrapartida de compra (línea positiva en cuenta no excluida)?
-        boolean hayCompra = false;
+        // ⭐ (20-dic, Jorge) Pareja por descripción: un negativo es compra si su descripción dice
+        // "compra", o si hay una línea positiva con la MISMA descripción en una cuenta que no es
+        // efectivo/bancos ni pasivo. (Antes se decidía por documento y un documento mixto contaba
+        // traslados y giros.)
+        java.util.Set<String> parejas = new java.util.HashSet<>();
         Map<Long, Boolean> cache = new HashMap<>();
         for (A3_2_TipoTransaccionesGetsYSets t : lineas) {
             Integer v = t.tipoTget_5ValorMetodoEnA5();
@@ -198,10 +210,7 @@ public final class A50_MetaCompras {
                 ex = excluida(db, id);
                 cache.put(id, ex);
             }
-            if (!ex) {
-                hayCompra = true;
-                break;
-            }
+            if (!ex) parejas.add(normal(t.tipoTget_6DescripcionMetodoEnA5()));
         }
         for (A3_2_TipoTransaccionesGetsYSets t : lineas) {
             Long id = t.tipoTget_14CuentaIdMetodoEnA5();
@@ -209,7 +218,8 @@ public final class A50_MetaCompras {
             nombres.put(id, t.tipoTget_3CuentaMetodoEnA5());
             Integer v = t.tipoTget_5ValorMetodoEnA5();
             int suma = enPantalla.containsKey(id) ? enPantalla.get(id) : 0;
-            if (hayCompra && v != null && v < 0 && !noEsCompra(t.tipoTget_6DescripcionMetodoEnA5())) suma++;
+            String d = normal(t.tipoTget_6DescripcionMetodoEnA5());
+            if (v != null && v < 0 && !noEsCompra(d) && (d.contains("compra") || parejas.contains(d))) suma++;
             enPantalla.put(id, suma);
         }
         return enPantalla;
