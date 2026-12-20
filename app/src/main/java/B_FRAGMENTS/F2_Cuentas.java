@@ -534,16 +534,14 @@ public class F2_Cuentas extends DialogFragment {
         cuentaSiguiente_XBt = inflarViews_View.findViewById(R.id.cuentaSiguiente_XBt);
         // ⭐ (20-dic, Jorge) 🛒 Meta de compras al mes de la cuenta en Modificar.
         if (cuentaSiguiente_XBt.getParent() instanceof LinearLayout && getActivity() != null) {
-            Button metaBt = new Button(getActivity());
-            metaBt.setText("🛒");
-            metaBt.setTextSize(18);
-            metaBt.setPadding(0, 0, 0, 0);
-            metaBt.setMinWidth(0);
-            metaBt.setMinHeight(0);
-            metaBt.setMinimumWidth(0);
-            metaBt.setMinimumHeight(0);
+            // carrito oscuro (el emoji 🛒 se veía pálido)
+            android.widget.ImageButton metaBt = new android.widget.ImageButton(getActivity());
+            metaBt.setImageResource(R.drawable.ic_carrito);
+            metaBt.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
             metaBt.setBackgroundResource(R.drawable.bg_boton_accion);
+            metaBt.setContentDescription("Meta de compras al mes");
             float dn = getResources().getDisplayMetrics().density;
+            metaBt.setPadding((int) (6 * dn), (int) (6 * dn), (int) (6 * dn), (int) (6 * dn));
             LinearLayout.LayoutParams lpm = new LinearLayout.LayoutParams((int) (44 * dn), (int) (36 * dn));
             lpm.leftMargin = (int) (6 * dn);
             ((LinearLayout) cuentaSiguiente_XBt.getParent()).addView(metaBt, lpm);
