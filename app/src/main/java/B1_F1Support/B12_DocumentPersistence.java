@@ -735,6 +735,13 @@ public class B12_DocumentPersistence {
         if (recalculandoConciliacion) return;
         int area = f1.currentRadioButtonId;
         if (area != com.jj.appbalancev31.R.id.create_XRb && area != com.jj.appbalancev31.R.id.updateDelete_XRb) return;
+        // ⭐ (20-dic, Jorge) En Editar un documento guardado, la línea automática queda como se
+        // guardó mientras el usuario no escriba el Físico en esta edición. Causa raíz: al modificar
+        // cualquier otra línea se recalculaba con el Físico que quedaba en pantalla y el saldo de
+        // HOY (con movimientos posteriores al documento), y la línea cambiaba o se borraba aunque
+        // no se fuera a tocar.
+        if (area == com.jj.appbalancev31.R.id.updateDelete_XRb && f1.documentoCargadoParaEdicion
+                && !f1.fisicoTocadoEnEdicion) return;
         if (f1.cuentaConciliacion_XSp == null || f1.cuentaConciliacion_XSp.getSelectedItem() == null) return;
         recalculandoConciliacion = true;
         try {

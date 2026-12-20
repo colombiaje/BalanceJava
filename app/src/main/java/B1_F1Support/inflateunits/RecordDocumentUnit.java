@@ -186,6 +186,11 @@ public class RecordDocumentUnit {
                 fondoConBorde(f1.inputPhysicalVsAccounting_XEt, s.length() > 0 ? "#1de9b6" : "#F4D7F5");
                 // ⭐ (8-dic, Jorge) la línea automática se ajusta en vivo: tras una pausa corta
                 // (no hace falta saber cuál es el último dígito: siempre se corrige la misma línea)
+                // ⭐ (20-dic, Jorge) solo lo que escribe el usuario (con el foco en Físico) cuenta
+                // como "tocó el Físico" en Editar; una restauración del campo no.
+                if (!f1.cambiandoCuentaConciliacion && f1.inputPhysicalVsAccounting_XEt.hasFocus()) {
+                    f1.fisicoTocadoEnEdicion = true;
+                }
                 if (!f1.cambiandoCuentaConciliacion) f1.programarRecalculoConciliacion();
                 if (count > 0 && count < 3) {
                     if (f1.cuentaConciliacion_XSp.getSelectedItem().toString().isEmpty()) {

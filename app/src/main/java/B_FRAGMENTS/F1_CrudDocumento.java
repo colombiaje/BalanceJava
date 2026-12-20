@@ -1775,6 +1775,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
                 if (!documentoABuscarParaEditar_XATv.getText().toString().equals("")) {
                     documentoCargadoParaEdicion = true;
                     documentoEnEdicion_ID = leeDocODescricionABuscar_String;
+                    fisicoTocadoEnEdicion = false; // ⭐ (20-dic) ver B12.recalcularLineaConciliacion
 
                     // === CALCULAR MOVIMIENTOS ORIGINALES POR CUENTA ===
                     calcularMovimientosOriginalesDelDocumento();
@@ -2121,6 +2122,8 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
     // ⭐ NUEVO (8-dic, Jorge) línea automática de "A conciliar" (ver B12.recalcularLineaConciliacion)
     private final android.os.Handler manejadorConciliacion = new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean recalculoConciliacionPendiente = false;
+    /** ⭐ (20-dic, Jorge) en Editar: el usuario escribió el Físico en esta edición. */
+    public boolean fisicoTocadoEnEdicion = false;
     public boolean cambiandoCuentaConciliacion = false; // ⭐ (8-dic) vaciado del Físico por cambio de cuenta
     private final Runnable recalculoConciliacionDiferido = () -> {
         recalculoConciliacionPendiente = false;
@@ -2365,6 +2368,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
 
         documentoCargadoParaEdicion = true;
         documentoEnEdicion_ID = doc;
+        fisicoTocadoEnEdicion = false; // ⭐ (20-dic) ver B12.recalcularLineaConciliacion
         movimientosOriginalesDocumento_HashMap =
                 calculator.calcularMovimientosOriginales(originales);
     }
