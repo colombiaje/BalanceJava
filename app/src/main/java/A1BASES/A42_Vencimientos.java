@@ -81,6 +81,7 @@ public final class A42_Vencimientos {
         // ⭐ (20-dic, Jorge, BD v46) valor estimado (configuración) y valor a pagar de la factura
         // del período actual; valorAPagar() usa el de la factura y, si no hay, el estimado.
         Long valorEstimado, valorFactura;
+        Integer periodoDesde, periodoHasta;   // ⭐ (24-dic, BD v47) de la factura del período actual
 
         Long valorAPagar() { return valorFactura != null ? valorFactura : valorEstimado; }
 
@@ -99,6 +100,10 @@ public final class A42_Vencimientos {
                 + " v.cuenta_pago_id, IFNULL(cp.Cuenta, ''), v.cuenta_bolsillo_id, IFNULL(cb.Cuenta, ''),"
                 + " v.cuenta2_id, IFNULL(c2.Cuenta, ''), v.valor_estimado,"
                 + " (SELECT f.valor FROM " + A1_1_AyudanteBD.TABLE_VENCIMIENTOS_FACTURAS + " f"
+                + "  WHERE f.vencimiento_id = v.vencimiento_id AND f.fecha = v.fecha_proxima),"
+                + " (SELECT f.periodo_desde FROM " + A1_1_AyudanteBD.TABLE_VENCIMIENTOS_FACTURAS + " f"
+                + "  WHERE f.vencimiento_id = v.vencimiento_id AND f.fecha = v.fecha_proxima),"
+                + " (SELECT f.periodo_hasta FROM " + A1_1_AyudanteBD.TABLE_VENCIMIENTOS_FACTURAS + " f"
                 + "  WHERE f.vencimiento_id = v.vencimiento_id AND f.fecha = v.fecha_proxima)"
                 + " FROM " + T + " v LEFT JOIN cuentas cu ON cu.cuenta_id = v.cuenta_id"
                 + " LEFT JOIN cuentas cp ON cp.cuenta_id = v.cuenta_pago_id"
@@ -136,6 +141,8 @@ public final class A42_Vencimientos {
                 v.cuenta2 = c.getString(20);
                 v.valorEstimado = c.isNull(21) ? null : c.getLong(21);
                 v.valorFactura = c.isNull(22) ? null : c.getLong(22);
+                v.periodoDesde = entero(c, 23);
+                v.periodoHasta = entero(c, 24);
                 l.add(v);
             }
         }
@@ -605,6 +612,9 @@ public final class A42_Vencimientos {
         int pago;                                   // pago oportuno (obligatorio)
         Integer suspension, refActual, refProxima;  // opcionales
         Long valor;                                 // ⭐ (20-dic, BD v46) valor a pagar (opcional)
+        // ⭐ (24-dic, Jorge, BD v47) período de consumo (servicios) o de corte (tarjetas), de tal día a
+        // tal día. Solo informativo: no entra en la estimación de fechas.
+        Integer periodoDesde, periodoHasta;
 
         Factura copia() {
             Factura f = new Factura();
@@ -613,6 +623,8 @@ public final class A42_Vencimientos {
             f.suspension = suspension;
             f.refActual = refActual;
             f.refProxima = refProxima;
+            f.periodoDesde = periodoDesde;
+            f.periodoHasta = periodoHasta;
             return f;
         }
     }
@@ -623,7 +635,7 @@ public final class A42_Vencimientos {
 
     static List<Factura> leerFacturas(SQLiteDatabase db, long id) {
         List<Factura> l = new ArrayList<>();
-        try (Cursor c = db.rawQuery("SELECT fecha, suspension, ref_actual, ref_proxima, valor FROM " + TF
+        try (Cursor c = db.rawQuery("SELECT fecha, suspension, ref_actual, ref_proxima, valor, periodo_desde, periodo_hasta FROM " + TF
                 + " WHERE vencimiento_id = ? ORDER BY fecha", new String[]{String.valueOf(id)})) {
             while (c.moveToNext()) {
                 Factura f = new Factura();
@@ -632,6 +644,8 @@ public final class A42_Vencimientos {
                 f.refActual = entero(c, 2);
                 f.refProxima = entero(c, 3);
                 f.valor = c.isNull(4) ? null : c.getLong(4);
+                f.periodoDesde = entero(c, 5);
+                f.periodoHasta = entero(c, 6);
                 l.add(f);
             }
         }
@@ -770,8 +784,9 @@ public final class A42_Vencimientos {
 
     static void guardarFactura(SQLiteDatabase db, long id, Factura f, boolean soloSiFalta) {
         db.execSQL("INSERT OR " + (soloSiFalta ? "IGNORE" : "REPLACE") + " INTO " + TF
-                + " (vencimiento_id, fecha, suspension, ref_actual, ref_proxima, valor) VALUES (?, ?, ?, ?, ?, ?)",
-                new Object[]{id, f.pago, f.suspension, f.refActual, f.refProxima, f.valor});
+                + " (vencimiento_id, fecha, suspension, ref_actual, ref_proxima, valor, periodo_desde, periodo_hasta)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                new Object[]{id, f.pago, f.suspension, f.refActual, f.refProxima, f.valor, f.periodoDesde, f.periodoHasta});
     }
 
     interface AlFactura { void lista(Factura f); }
@@ -794,11 +809,21 @@ public final class A42_Vencimientos {
         ayuda.setTextColor(Color.parseColor("#1F3FA6"));
         caja.addView(ayuda);
         String[] nombres = {"🧾 Pago oportuno", "⛔ Suspensión (opcional)", "📄 Fecha de esta factura (opcional)",
-                "➡ Fecha de la próxima factura (opcional)"};
-        Button[] bts = new Button[4];
+                "➡ Fecha de la próxima factura (opcional)",
+                // ⭐ (24-dic, Jorge, BD v47) período de consumo o de corte, aparte de lo anterior
+                "📊 Período desde (opcional)", "📊 Período hasta (opcional)"};
+        Button[] bts = new Button[6];
         Runnable[] pintar = new Runnable[1];
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < 6; k++) {
             final int i = k;
+            if (k == 4) {
+                TextView tp = new TextView(ctx);
+                tp.setText("Período de consumo (servicios) o de corte (tarjetas): de tal día a tal día."
+                        + " Solo queda registrado; no cambia la estimación.");
+                tp.setTextColor(Color.parseColor("#1F3FA6"));
+                tp.setPadding(0, (int) (8 * d), 0, 0);
+                caja.addView(tp);
+            }
             LinearLayout fila = new LinearLayout(ctx);
             fila.setBaselineAligned(false);
             fila.setGravity(Gravity.CENTER_VERTICAL);
@@ -819,7 +844,9 @@ public final class A42_Vencimientos {
             }
             b.setOnClickListener(y -> {
                 Integer actual = valor(f, i);
-                elegirFecha(ctx, actual != null ? actual : f.pago, nf -> {
+                // (24-dic) "hasta" arranca desde el "desde" ya elegido
+                Integer base = actual != null ? actual : i == 5 && f.periodoDesde != null ? f.periodoDesde : f.pago;
+                elegirFecha(ctx, base, nf -> {
                     poner(f, i, nf);
                     pintar[0].run();
                 }, null);
@@ -849,7 +876,7 @@ public final class A42_Vencimientos {
             pintar[0].run();
         }));
         pintar[0] = () -> {
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 6; i++) {
                 Integer v = valor(f, i);
                 bts[i].setText(nombres[i] + ":  " + (v == null ? "—" : fecha(v)));
             }
@@ -862,7 +889,15 @@ public final class A42_Vencimientos {
                 .setTitle(titulo)
                 .setView(scroll)
                 .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Aceptar", (dd, w) -> alAceptar.lista(f))
+                .setPositiveButton("Aceptar", (dd, w) -> {
+                    // (24-dic) si las fechas del período quedaron al revés, se ordenan
+                    if (f.periodoDesde != null && f.periodoHasta != null && f.periodoDesde > f.periodoHasta) {
+                        int x = f.periodoDesde;
+                        f.periodoDesde = f.periodoHasta;
+                        f.periodoHasta = x;
+                    }
+                    alAceptar.lista(f);
+                })
                 .show();
     }
 
@@ -890,14 +925,17 @@ public final class A42_Vencimientos {
     }
 
     private static Integer valor(Factura f, int i) {
-        return i == 0 ? Integer.valueOf(f.pago) : i == 1 ? f.suspension : i == 2 ? f.refActual : f.refProxima;
+        return i == 0 ? Integer.valueOf(f.pago) : i == 1 ? f.suspension : i == 2 ? f.refActual
+                : i == 3 ? f.refProxima : i == 4 ? f.periodoDesde : f.periodoHasta;
     }
 
     private static void poner(Factura f, int i, Integer v) {
         if (i == 0) { if (v != null) f.pago = v; }
         else if (i == 1) f.suspension = v;
         else if (i == 2) f.refActual = v;
-        else f.refProxima = v;
+        else if (i == 3) f.refProxima = v;
+        else if (i == 4) f.periodoDesde = v;
+        else f.periodoHasta = v;
     }
 
     /** Facturas de un vencimiento: ver, agregar pasadas, editar, quitar. */
@@ -914,6 +952,7 @@ public final class A42_Vencimientos {
             if (x.refProxima != null) t.append(x.refActual != null ? " · " : "\n    ").append("➡ próxima ").append(fechaCorta(x.refProxima));
             if (x.suspension != null) t.append("\n    ⛔ suspensión ").append(fechaCorta(x.suspension));
             if (x.valor != null) t.append("\n    💲 $ ").append(x.valor);
+            if (x.periodoDesde != null || x.periodoHasta != null) t.append("\n    📊 período ").append(textoPeriodo(x.periodoDesde, x.periodoHasta));
             filas.add(t.toString());
         }
         Runnable reabrir = () -> historialFacturas(ctx, v, periodo, alCambiar);
@@ -957,6 +996,11 @@ public final class A42_Vencimientos {
                 })
                 .setNegativeButton("Cerrar", null)
                 .show();
+    }
+
+    /** ⭐ (24-dic, BD v47) "15/11/2026 – 14/12/2026"; un extremo vacío se ve con "…". */
+    static String textoPeriodo(Integer desde, Integer hasta) {
+        return (desde == null ? "…" : fecha(desde)) + " – " + (hasta == null ? "…" : fecha(hasta));
     }
 
     private static String fechaCorta(int f) {
@@ -1079,9 +1123,35 @@ public final class A42_Vencimientos {
     //  Lista
     // ─────────────────────────────────────────────
 
+    // ⭐ (24-dic, Jorge) Dos formas de ver la lista, recordadas en SharedPreferences:
+    //  agrupar: false = todo junto (por defecto) / true = por categoría (PASIVO, ACTIVO…);
+    //  az: false = por vencimiento, la fecha más cercana arriba (por defecto) / true = A-Z.
+    private static final String PREF_ORDEN = "vencimientos_orden";
+
+    private static void ordenar(Context ctx, List<V> lista) {
+        android.content.SharedPreferences sp = ctx.getSharedPreferences(PREF_ORDEN, Context.MODE_PRIVATE);
+        boolean agrupar = sp.getBoolean("agrupar", false), az = sp.getBoolean("az", false);
+        java.text.Collator col = java.text.Collator.getInstance(new Locale("es"));
+        col.setStrength(java.text.Collator.PRIMARY); // sin mayúsculas ni tildes
+        java.util.Comparator<V> porNombre = (a, b) -> col.compare(a.nombre, b.nombre);
+        java.util.Comparator<V> porFecha = (a, b) -> Integer.compare(a.fecha, b.fecha);
+        java.util.Comparator<V> dentro = az ? porNombre.thenComparing(porFecha) : porFecha.thenComparing(porNombre);
+        if (agrupar) {
+            // mismo orden de grupos que leer(): Pasivo, Activo, el resto, Sin cuenta
+            java.util.Comparator<V> grupo = java.util.Comparator.comparingInt((V v) -> "Pasivo".equals(v.clase) ? 0
+                    : "Activo".equals(v.clase) ? 1 : v.clase.isEmpty() ? 9 : 2);
+            java.util.Collections.sort(lista, grupo.thenComparing(v -> v.clase).thenComparing(dentro));
+        } else {
+            java.util.Collections.sort(lista, dentro);
+        }
+    }
+
     public static void mostrar(Context ctx) {
         SQLiteDatabase db = abrir(ctx);
         List<V> lista = leer(db);
+        ordenar(ctx, lista);
+        android.content.SharedPreferences spOrden = ctx.getSharedPreferences(PREF_ORDEN, Context.MODE_PRIVATE);
+        final boolean agrupar = spOrden.getBoolean("agrupar", false), az = spOrden.getBoolean("az", false);
         int hoy = hoy();
         float d = ctx.getResources().getDisplayMetrics().density;
 
@@ -1161,11 +1231,38 @@ public final class A42_Vencimientos {
                     .show();
         });
         caja.addView(nuevo);
+        // ⭐ (24-dic, Jorge) botones de orden: cada uno cambia a la otra forma y vuelve a abrir la lista
+        if (lista.size() > 1) {
+            LinearLayout filaOrden = new LinearLayout(ctx);
+            filaOrden.setBaselineAligned(false);
+            Button btGrupo = boton(ctx, agrupar ? "📂 Por categoría" : "📋 Todo junto");
+            Button btOrden = boton(ctx, az ? "🔤 A-Z" : "📅 Por vencimiento");
+            LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lp2.setMargins((int) (6 * d), 0, 0, 0);
+            btGrupo.setLayoutParams(lp1);
+            btOrden.setLayoutParams(lp2);
+            btGrupo.setOnClickListener(x -> {
+                spOrden.edit().putBoolean("agrupar", !agrupar).apply();
+                dialogo.setOnDismissListener(null);
+                dialogo.dismiss();
+                mostrar(ctx);
+            });
+            btOrden.setOnClickListener(x -> {
+                spOrden.edit().putBoolean("az", !az).apply();
+                dialogo.setOnDismissListener(null);
+                dialogo.dismiss();
+                mostrar(ctx);
+            });
+            filaOrden.addView(btGrupo);
+            filaOrden.addView(btOrden);
+            caja.addView(filaOrden);
+        }
 
         String claseActual = null, subActual = null;
         for (V v : lista) {
             String clase = v.clase.isEmpty() ? "Sin cuenta" : v.clase;
-            if (!clase.equals(claseActual)) {
+            if (agrupar && !clase.equals(claseActual)) {
                 TextView h = new TextView(ctx);
                 h.setText(clase.toUpperCase(Locale.ROOT));
                 h.setTextSize(16);
@@ -1213,6 +1310,10 @@ public final class A42_Vencimientos {
             if (!v.esUnico() && v.valorAPagar() != null) {
                 t.append("\n💲 ").append(v.valorFactura != null ? "A pagar $ " + v.valorFactura
                         : "≈ $ " + v.valorEstimado + " (estimado)");
+            }
+            // ⭐ (24-dic, Jorge, BD v47) período de consumo o de corte de la factura actual
+            if (v.periodoDesde != null || v.periodoHasta != null) {
+                t.append("\n📊 Período ").append(textoPeriodo(v.periodoDesde, v.periodoHasta));
             }
             if (pagadoV) {
                 t.append("\n✔ Pagado · ").append("REGISTRADO".equals(estP) ? "registrado"
