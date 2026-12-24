@@ -1235,8 +1235,9 @@ public final class A42_Vencimientos {
         if (lista.size() > 1) {
             LinearLayout filaOrden = new LinearLayout(ctx);
             filaOrden.setBaselineAligned(false);
-            Button btGrupo = boton(ctx, agrupar ? "📂 Por categoría" : "📋 Todo junto");
-            Button btOrden = boton(ctx, az ? "🔤 A-Z" : "📅 Por vencimiento");
+            // (24-dic, Jorge) cada botón muestra la opción a la que se pasa, no la actual
+            Button btGrupo = boton(ctx, agrupar ? "📋 Todo junto" : "📂 Por categoría");
+            Button btOrden = boton(ctx, az ? "📅 Por vencimiento" : "🔤 A-Z");
             LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             lp2.setMargins((int) (6 * d), 0, 0, 0);
