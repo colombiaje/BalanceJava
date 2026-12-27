@@ -44,8 +44,8 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
 
 ## 3. Estado actual
 
-- **Último build:** 240 (20-dic), **probado OK**. Todo lo de builds 227–240 probado por Jorge (ver bitácora del checklist).
-- **Versión de BD:** **v46** (v46 vencimientos: `vencimientos.valor_estimado` y `vencimientos_facturas.valor` — valor a pagar opcional, 20-dic. 🛒 metas de compras al mes en SharedPreferences "meta_compras", sin BD (A50_MetaCompras). v45 artículos normalizados: `articulos` es el único dueño de nombre/unidad/decimales; `items_inventario` = relación cuenta+artículo (item_id, cuenta_id, articulo_id, activo); lecturas por la vista `v_items_inventario`; 📚 en Cuentas; 11-dic, build 218. v44 catálogo general, 10-dic; v41 vencimientos: cuenta de pago, bolsillo, segunda cuenta; v42 `vencimientos_pasos`; v43 `vencimientos_pasos.documento`).
+- **Último build:** 248 (27-dic), **probado OK**. Builds 241–248: vencimientos con período desde/hasta (BD v47) y orden de la lista (📋 Todo / 📂 Por categoría × 📅 Por vencimiento / 🔤 A-Z; el botón muestra la opción a la que se pasa); conciliación con 📒 Auxiliar = consulta de F1 tal cual + "⚖ Volver a conciliar" (también sobre F3_2). Ver bitácora del checklist.
+- **Versión de BD:** **v47** (v47 `vencimientos_facturas.periodo_desde/periodo_hasta`, 24-dic; v46 vencimientos: `vencimientos.valor_estimado` y `vencimientos_facturas.valor` — valor a pagar opcional, 20-dic. 🛒 metas de compras al mes en SharedPreferences "meta_compras", sin BD (A50_MetaCompras). v45 artículos normalizados: `articulos` es el único dueño de nombre/unidad/decimales; `items_inventario` = relación cuenta+artículo (item_id, cuenta_id, articulo_id, activo); lecturas por la vista `v_items_inventario`; 📚 en Cuentas; 11-dic, build 218. v44 catálogo general, 10-dic; v41 vencimientos: cuenta de pago, bolsillo, segunda cuenta; v42 `vencimientos_pasos`; v43 `vencimientos_pasos.documento`).
 - Hechos 8-dic: indicadores ⏰ y ⚖ (A46) a los lados de la fila de sumas de F1; A conciliar = una sola línea automática (B12.recalcularLineaConciliacion); renta con fecha efectiva (c8 o c7); F2 lista A-Z completa (alto medido con el recorte real de la lista).
   - v35: `conciliacion` y `conciliacion_marcas`.
   - v36–v37: `vencimientos` (+ `periodo_meses`, `holgura`).
@@ -144,6 +144,12 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
 - F1 Editar: la línea automática de "A conciliar" no se recalcula al modificar otras líneas; solo si el usuario escribe el Físico en esa edición (`F1.fisicoTocadoEnEdicion`, B12.recalcularLineaConciliacion). Causa raíz: recálculo con el Físico en pantalla y el saldo de hoy.
 
 ## 7. PRÓXIMO PROYECTO: pesos exactos (tamaño de las cifras) — EN DISEÑO, nada programado
+
+### Decisión (27-dic, Jorge)
+- 2026 se cierra en miles, sin cambios (renta AG 2026 se declara ago–oct 2027). Los certificados prevalecen y se cotejan por total (pregunta 1 respondida; `soporte_renta.valor_certificado` ya existe).
+- Efecto del redondeo en cifras sin certificado: ±$9.000 típico con 1.000 movimientos (máx. realista ~±$27.000); se ajusta a mano al declarar si hace falta.
+- Opción B en 2027, después del cierre de 2026, por fases (primero int → long), probando en Pad5. Quedan por responder las preguntas 2 y 3.
+- La migración de pesos exactos será BD v48 (v47 ya se usó en vencimientos).
 
 ### Problema (planteado por Jorge, 11-dic)
 1. Hoy las cifras en pesos se escriben y guardan **en miles** (350 = $350.000); Jorge divide mentalmente entre 1000.
