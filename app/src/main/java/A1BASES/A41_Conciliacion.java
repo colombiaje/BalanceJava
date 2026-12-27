@@ -720,7 +720,11 @@ public final class A41_Conciliacion {
         acciones2.addView(verLineasBt);
         // ⭐ (27-dic, Jorge) cotejar con el auxiliar sin salir de la conciliación
         Button auxiliarBt = boton(ctx, "📒 Auxiliar");
+        Button otraCuentaBt = boton(ctx, "📒 ▾");
+        otraCuentaBt.setLayoutParams(new LinearLayout.LayoutParams(
+                (int) (56 * ctx.getResources().getDisplayMetrics().density), auxiliarBt.getLayoutParams().height));
         acciones2.addView(auxiliarBt);
+        acciones2.addView(otraCuentaBt);
         acciones2.addView(volver);
         raiz.addView(acciones2);
 
@@ -943,7 +947,8 @@ public final class A41_Conciliacion {
             verLineas[0] = !verLineas[0];
             recalcular[0].run();
         });
-        auxiliarBt.setOnClickListener(x -> auxiliar(ctx, cuentaId, cuenta, cuentaId, e.corte));
+        auxiliarBt.setOnClickListener(x -> auxiliar(ctx, cuenta));
+        otraCuentaBt.setOnClickListener(x -> elegirCuenta(ctx, (id, nombre) -> auxiliar(ctx, nombre)));
         volver.setOnClickListener(x -> {
             irALista[0] = true;
             dialogo.dismiss();
@@ -1340,108 +1345,30 @@ public final class A41_Conciliacion {
     }
 
     // ─────────────────────────────────────────────
-    //  ⭐ (27-dic, Jorge) 📒 Auxiliar: todos los movimientos de una cuenta con su saldo, en una
-    //  ventana encima de la conciliación (al cerrarla se vuelve a la misma conciliación). Se puede
-    //  consultar otra cuenta con el selector de arriba. En la cuenta que se concilia, las líneas
-    //  posteriores al corte se ven en naranja: son las que no entran en "Libros".
+    //  ⭐ (27-dic, Jorge) 📒 Auxiliar: la MISMA consulta de F1/F2 (F3_2_VerItemTransaccion, que ya es
+    //  DialogFragment) abierta encima de la conciliación con la cuenta que se concilia; su ✕ la
+    //  cierra y se vuelve a la misma conciliación. "▾" elige otra cuenta (lista A-Z con filtro).
     // ─────────────────────────────────────────────
 
-    private static void auxiliar(Context ctx, long cuentaId, String cuenta, long cuentaConciliada, int corte) {
-        SQLiteDatabase db = abrir(ctx);
-        float d = ctx.getResources().getDisplayMetrics().density;
-        // fecha, documento, valor, saldo, descripción; ascendente para el saldo acumulado
-        List<Object[]> filas = new ArrayList<>();
-        long saldo = 0;
-        try (Cursor c = db.rawQuery("SELECT " + FECHA + " AS f, IFNULL(t.c1_Documento, ''), IFNULL(t.c5_Valor, 0),"
-                + " IFNULL(t.c6_Descripcion, '') FROM transacciones t WHERE t.cuenta_id = ?"
-                + " ORDER BY f, CAST(t.c1_Documento AS INTEGER), CAST(t.c2_ItemDoc AS INTEGER)",
-                new String[]{String.valueOf(cuentaId)})) {
-            while (c.moveToNext()) {
-                saldo += c.getLong(2);
-                filas.add(new Object[]{c.getInt(0), c.getString(1), c.getLong(2), saldo, c.getString(3)});
+    private static void auxiliar(Context ctx, String cuenta) {
+        if (!(ctx instanceof androidx.fragment.app.FragmentActivity)) return;
+        androidx.fragment.app.FragmentActivity act = (androidx.fragment.app.FragmentActivity) ctx;
+        try {
+            B_FRAGMENTS.F3_2_VerItemTransaccion f = new B_FRAGMENTS.F3_2_VerItemTransaccion();
+            android.os.Bundle b = new android.os.Bundle();
+            b.putString("keyAccount", cuenta);
+            b.putBoolean("embebidaEnF2", true); // sin el margen superior pensado para F1
+            f.setArguments(b);
+            androidx.fragment.app.FragmentManager fm = act.getSupportFragmentManager();
+            f.show(fm, "auxiliar_conciliacion");
+            fm.executePendingTransactions();
+            // ventana casi a pantalla completa, encima de la conciliación
+            if (f.getDialog() != null && f.getDialog().getWindow() != null) {
+                android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+                f.getDialog().getWindow().setLayout((int) (dm.widthPixels * 0.98), (int) (dm.heightPixels * 0.92));
             }
-        }
-        java.util.Collections.reverse(filas); // la más reciente arriba
-        final boolean conCorte = cuentaId == cuentaConciliada;
-
-        LinearLayout raiz = new LinearLayout(ctx);
-        raiz.setOrientation(LinearLayout.VERTICAL);
-        raiz.setPadding((int) (12 * d), (int) (4 * d), (int) (12 * d), 0);
-        Button cuentaBt = boton(ctx, "📒 " + cuenta + "  ▾");
-        cuentaBt.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (40 * d)));
-        raiz.addView(cuentaBt);
-        TextView resumen = texto(ctx, 16, "#1A237E");
-        resumen.setTypeface(Typeface.DEFAULT_BOLD);
-        String r = "Saldo $ " + saldo + "  ·  " + filas.size() + " movimiento(s)";
-        if (conCorte) {
-            int despues = lineasDespuesDelCorte(db, cuentaId, corte);
-            if (despues > 0) r += "\nAl corte " + fecha(corte) + ": $ " + libros(db, cuentaId, corte)
-                    + "  (" + despues + " línea(s) después, en naranja)";
-        }
-        resumen.setText(r);
-        raiz.addView(resumen);
-
-        final int wF = (int) (78 * d), wD = (int) (52 * d), wV = (int) (78 * d), wS = (int) (78 * d);
-        LinearLayout enc = new LinearLayout(ctx);
-        String[] titulos = {"Fecha", "Doc", "Valor", "Saldo", "Descripción"};
-        int[] anchos = {wF, wD, wV, wS, 0};
-        for (int i = 0; i < 5; i++) {
-            TextView t = celda(ctx, d, anchos[i], i == 2 || i == 3 ? Gravity.END : Gravity.START);
-            t.setText(titulos[i]);
-            t.setTypeface(Typeface.DEFAULT_BOLD);
-            t.setTextColor(Color.parseColor("#E6A23C"));
-            enc.addView(t);
-        }
-        raiz.addView(enc);
-
-        ListView lista = new ListView(ctx);
-        lista.setDividerHeight((int) d);
-        lista.setAdapter(new BaseAdapter() {
-            @Override public int getCount() { return filas.size(); }
-            @Override public Object getItem(int i) { return filas.get(i); }
-            @Override public long getItemId(int i) { return i; }
-            @Override public View getView(int i, View v, ViewGroup p) {
-                LinearLayout fila = (LinearLayout) v;
-                if (fila == null) {
-                    fila = new LinearLayout(ctx);
-                    for (int k = 0; k < 5; k++) fila.addView(celda(ctx, d, anchos[k], k == 2 || k == 3 ? Gravity.END : Gravity.START));
-                    for (int k = 0; k < 5; k++) ((TextView) fila.getChildAt(k)).setTextSize(14);
-                }
-                Object[] o = filas.get(i);
-                int f = (Integer) o[0];
-                long val = (Long) o[2], sal = (Long) o[3];
-                ((TextView) fila.getChildAt(0)).setText(fechaCorta(f));
-                ((TextView) fila.getChildAt(1)).setText((String) o[1]);
-                TextView vt = (TextView) fila.getChildAt(2);
-                vt.setText("$ " + val);
-                vt.setTextColor(Color.parseColor(val < 0 ? "#C62828" : "#2E7D32"));
-                ((TextView) fila.getChildAt(3)).setText("$ " + sal);
-                ((TextView) fila.getChildAt(4)).setText((String) o[4]);
-                fila.setBackgroundColor(Color.parseColor(conCorte && f > corte ? "#FFE0B2" : "#FFFFFF"));
-                return fila;
-            }
-        });
-        int alto = (int) (ctx.getResources().getDisplayMetrics().heightPixels * 0.55);
-        raiz.addView(lista, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, alto));
-        if (filas.isEmpty()) {
-            TextView vacio = texto(ctx, 15, "#555555");
-            vacio.setText("Esta cuenta no tiene movimientos en el período abierto.");
-            raiz.addView(vacio);
-        }
-
-        AlertDialog dlg = new AlertDialog.Builder(ctx)
-                .setTitle("📒 Auxiliar")
-                .setView(raiz)
-                .setNegativeButton("Cerrar", null)
-                .create();
-        cuentaBt.setOnClickListener(x -> elegirCuenta(ctx, (id, nombre) -> {
-            dlg.dismiss();
-            auxiliar(ctx, id, nombre, cuentaConciliada, corte);
-        }));
-        dlg.show();
-        if (dlg.getWindow() != null) {
-            dlg.getWindow().setLayout((int) (ctx.getResources().getDisplayMetrics().widthPixels * 0.96),
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        } catch (Exception ex) {
+            A1BASES.A47_Aviso.makeText(ctx, "No se pudo abrir el auxiliar de " + cuenta, Toast.LENGTH_SHORT).show();
         }
     }
 
