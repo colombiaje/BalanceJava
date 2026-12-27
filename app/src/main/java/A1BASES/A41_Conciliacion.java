@@ -943,7 +943,17 @@ public final class A41_Conciliacion {
             verLineas[0] = !verLineas[0];
             recalcular[0].run();
         });
-        auxiliarBt.setOnClickListener(x -> auxiliar(ctx, cuenta));
+        // ⭐ (27-dic, Jorge, build 248) el auxiliar se abre en F1 tal cual (consulta + "Escribir
+        // cuenta" de F1); lo escrito queda en curso y se vuelve con "⚖ Volver a conciliar".
+        auxiliarBt.setOnClickListener(x -> {
+            guardarEnCurso(db, e);
+            marcarSalida(e);
+            saliendoAF1[0] = true;
+            dialogo.dismiss();
+            auxiliarEnF1(ctx, cuenta);
+            A1BASES.A47_Aviso.makeText(ctx, "Con ⚖ Volver a conciliar regresas a " + cuenta + ".",
+                    Toast.LENGTH_LONG).show();
+        });
         volver.setOnClickListener(x -> {
             irALista[0] = true;
             dialogo.dismiss();
@@ -1340,15 +1350,25 @@ public final class A41_Conciliacion {
     }
 
     // ─────────────────────────────────────────────
-    //  ⭐ (27-dic, Jorge) 📒 Auxiliar: la MISMA consulta de F1/F2 (F3_2_VerItemTransaccion, que ya es
-    //  abierta encima de la conciliación (A51_AuxiliarConciliacion) con la cuenta que se concilia y
-    //  "Escribir cuenta" arriba; su ✕ la cierra y se vuelve a la misma conciliación.
+    //  ⭐ (27-dic, Jorge) 📒 Auxiliar: la consulta de F1 tal cual, con la cuenta que se concilia;
+    //  se cambia de cuenta con "Escribir cuenta" de F1 y se vuelve con "⚖ Volver a conciliar".
     // ─────────────────────────────────────────────
 
-    private static void auxiliar(Context ctx, String cuenta) {
+    /** Abre en F1 la consulta auxiliar de la cuenta (como si se escribiera en "Escribir cuenta"). */
+    private static void auxiliarEnF1(Context ctx, String cuenta) {
         if (!(ctx instanceof androidx.fragment.app.FragmentActivity)) return;
+        androidx.fragment.app.FragmentActivity act = (androidx.fragment.app.FragmentActivity) ctx;
         try {
-            A51_AuxiliarConciliacion.mostrar((androidx.fragment.app.FragmentActivity) ctx, cuenta);
+            B_FRAGMENTS.F1_CrudDocumento f1 = f1Visible(act);
+            if (f1 != null) {
+                cerrarCuentasDialogo(f1);
+                f1.abrirConsultaDeCuenta(cuenta);
+                return;
+            }
+            // desde F2: F1.onResume reabre la consulta marcada (reabrirConsultaSiQuedoAbierta)
+            B_FRAGMENTS.F1_CrudDocumento.consultaAbiertaEnSesion = cuenta;
+            androidx.navigation.Navigation.findNavController(act, com.jj.appbalancev31.R.id.contenedor_fragments_f0_Xf)
+                    .navigate(com.jj.appbalancev31.R.id.navf1);
         } catch (Exception ex) {
             A1BASES.A47_Aviso.makeText(ctx, "No se pudo abrir el auxiliar de " + cuenta, Toast.LENGTH_SHORT).show();
         }

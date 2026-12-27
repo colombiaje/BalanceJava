@@ -1686,6 +1686,14 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
             int heigth = ViewGroup.LayoutParams.WRAP_CONTENT;
             getDialog().getWindow().setLayout(with,heigth);
         }
+        // ⭐ (27-dic, Jorge) en la consulta también se ve "⚖ Volver a conciliar" (si se vino del 📒)
+        A1BASES.A41_Conciliacion.actualizarBotonVolver(getActivity());
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        A1BASES.A41_Conciliacion.ocultarBotonVolver(getActivity());
     }
 
     private void actualizarContador() {

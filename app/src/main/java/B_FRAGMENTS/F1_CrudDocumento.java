@@ -2880,6 +2880,14 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
         });
     }
 
+    /** ⭐ (27-dic, Jorge) 📒 Auxiliar desde la conciliación: consulta de la cuenta, como si se escribiera. */
+    public void abrirConsultaDeCuenta(String cuenta) {
+        if (buscarCuentaParaTransaccionest_XAT == null || TextUtils.isEmpty(cuenta)) return;
+        buscarCuentaParaTransaccionest_XAT.setText(cuenta);
+        buscarCuentaParaTransaccionest_XAT.dismissDropDown();
+        verTransaccionesPorCuentaConAutocompeteText();
+    }
+
     /** ⭐ (15-dic) Documento a abrir en Edición al llegar a F1 (lo deja A41). */
     public static String pendienteAbrirEnEdicion = null;
 
