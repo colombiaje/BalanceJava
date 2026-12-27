@@ -718,6 +718,9 @@ public final class A41_Conciliacion {
         conDiferencia.setMaxLines(2);
         acciones2.addView(conDiferencia);
         acciones2.addView(verLineasBt);
+        // ⭐ (27-dic, Jorge) cotejar con el auxiliar sin salir de la conciliación
+        Button auxiliarBt = boton(ctx, "📒 Auxiliar");
+        acciones2.addView(auxiliarBt);
         acciones2.addView(volver);
         raiz.addView(acciones2);
 
@@ -940,6 +943,7 @@ public final class A41_Conciliacion {
             verLineas[0] = !verLineas[0];
             recalcular[0].run();
         });
+        auxiliarBt.setOnClickListener(x -> auxiliar(ctx, cuentaId, cuenta, cuentaId, e.corte));
         volver.setOnClickListener(x -> {
             irALista[0] = true;
             dialogo.dismiss();
@@ -1333,6 +1337,169 @@ public final class A41_Conciliacion {
                 }
             }
         };
+    }
+
+    // ─────────────────────────────────────────────
+    //  ⭐ (27-dic, Jorge) 📒 Auxiliar: todos los movimientos de una cuenta con su saldo, en una
+    //  ventana encima de la conciliación (al cerrarla se vuelve a la misma conciliación). Se puede
+    //  consultar otra cuenta con el selector de arriba. En la cuenta que se concilia, las líneas
+    //  posteriores al corte se ven en naranja: son las que no entran en "Libros".
+    // ─────────────────────────────────────────────
+
+    private static void auxiliar(Context ctx, long cuentaId, String cuenta, long cuentaConciliada, int corte) {
+        SQLiteDatabase db = abrir(ctx);
+        float d = ctx.getResources().getDisplayMetrics().density;
+        // fecha, documento, valor, saldo, descripción; ascendente para el saldo acumulado
+        List<Object[]> filas = new ArrayList<>();
+        long saldo = 0;
+        try (Cursor c = db.rawQuery("SELECT " + FECHA + " AS f, IFNULL(t.c1_Documento, ''), IFNULL(t.c5_Valor, 0),"
+                + " IFNULL(t.c6_Descripcion, '') FROM transacciones t WHERE t.cuenta_id = ?"
+                + " ORDER BY f, CAST(t.c1_Documento AS INTEGER), CAST(t.c2_ItemDoc AS INTEGER)",
+                new String[]{String.valueOf(cuentaId)})) {
+            while (c.moveToNext()) {
+                saldo += c.getLong(2);
+                filas.add(new Object[]{c.getInt(0), c.getString(1), c.getLong(2), saldo, c.getString(3)});
+            }
+        }
+        java.util.Collections.reverse(filas); // la más reciente arriba
+        final boolean conCorte = cuentaId == cuentaConciliada;
+
+        LinearLayout raiz = new LinearLayout(ctx);
+        raiz.setOrientation(LinearLayout.VERTICAL);
+        raiz.setPadding((int) (12 * d), (int) (4 * d), (int) (12 * d), 0);
+        Button cuentaBt = boton(ctx, "📒 " + cuenta + "  ▾");
+        cuentaBt.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (40 * d)));
+        raiz.addView(cuentaBt);
+        TextView resumen = texto(ctx, 16, "#1A237E");
+        resumen.setTypeface(Typeface.DEFAULT_BOLD);
+        String r = "Saldo $ " + saldo + "  ·  " + filas.size() + " movimiento(s)";
+        if (conCorte) {
+            int despues = lineasDespuesDelCorte(db, cuentaId, corte);
+            if (despues > 0) r += "\nAl corte " + fecha(corte) + ": $ " + libros(db, cuentaId, corte)
+                    + "  (" + despues + " línea(s) después, en naranja)";
+        }
+        resumen.setText(r);
+        raiz.addView(resumen);
+
+        final int wF = (int) (78 * d), wD = (int) (52 * d), wV = (int) (78 * d), wS = (int) (78 * d);
+        LinearLayout enc = new LinearLayout(ctx);
+        String[] titulos = {"Fecha", "Doc", "Valor", "Saldo", "Descripción"};
+        int[] anchos = {wF, wD, wV, wS, 0};
+        for (int i = 0; i < 5; i++) {
+            TextView t = celda(ctx, d, anchos[i], i == 2 || i == 3 ? Gravity.END : Gravity.START);
+            t.setText(titulos[i]);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setTextColor(Color.parseColor("#E6A23C"));
+            enc.addView(t);
+        }
+        raiz.addView(enc);
+
+        ListView lista = new ListView(ctx);
+        lista.setDividerHeight((int) d);
+        lista.setAdapter(new BaseAdapter() {
+            @Override public int getCount() { return filas.size(); }
+            @Override public Object getItem(int i) { return filas.get(i); }
+            @Override public long getItemId(int i) { return i; }
+            @Override public View getView(int i, View v, ViewGroup p) {
+                LinearLayout fila = (LinearLayout) v;
+                if (fila == null) {
+                    fila = new LinearLayout(ctx);
+                    for (int k = 0; k < 5; k++) fila.addView(celda(ctx, d, anchos[k], k == 2 || k == 3 ? Gravity.END : Gravity.START));
+                    for (int k = 0; k < 5; k++) ((TextView) fila.getChildAt(k)).setTextSize(14);
+                }
+                Object[] o = filas.get(i);
+                int f = (Integer) o[0];
+                long val = (Long) o[2], sal = (Long) o[3];
+                ((TextView) fila.getChildAt(0)).setText(fechaCorta(f));
+                ((TextView) fila.getChildAt(1)).setText((String) o[1]);
+                TextView vt = (TextView) fila.getChildAt(2);
+                vt.setText("$ " + val);
+                vt.setTextColor(Color.parseColor(val < 0 ? "#C62828" : "#2E7D32"));
+                ((TextView) fila.getChildAt(3)).setText("$ " + sal);
+                ((TextView) fila.getChildAt(4)).setText((String) o[4]);
+                fila.setBackgroundColor(Color.parseColor(conCorte && f > corte ? "#FFE0B2" : "#FFFFFF"));
+                return fila;
+            }
+        });
+        int alto = (int) (ctx.getResources().getDisplayMetrics().heightPixels * 0.55);
+        raiz.addView(lista, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, alto));
+        if (filas.isEmpty()) {
+            TextView vacio = texto(ctx, 15, "#555555");
+            vacio.setText("Esta cuenta no tiene movimientos en el período abierto.");
+            raiz.addView(vacio);
+        }
+
+        AlertDialog dlg = new AlertDialog.Builder(ctx)
+                .setTitle("📒 Auxiliar")
+                .setView(raiz)
+                .setNegativeButton("Cerrar", null)
+                .create();
+        cuentaBt.setOnClickListener(x -> elegirCuenta(ctx, (id, nombre) -> {
+            dlg.dismiss();
+            auxiliar(ctx, id, nombre, cuentaConciliada, corte);
+        }));
+        dlg.show();
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setLayout((int) (ctx.getResources().getDisplayMetrics().widthPixels * 0.96),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    interface AlElegirCuenta { void elegida(long id, String nombre); }
+
+    /** Lista A-Z de todas las cuentas con filtro (sin mayúsculas ni tildes, por palabras). */
+    private static void elegirCuenta(Context ctx, AlElegirCuenta alElegir) {
+        List<long[]> ids = new ArrayList<>();
+        List<String> nombres = new ArrayList<>();
+        try (Cursor c = abrir(ctx).rawQuery("SELECT cuenta_id, Cuenta FROM cuentas ORDER BY Cuenta COLLATE NOCASE", null)) {
+            while (c.moveToNext()) {
+                ids.add(new long[]{c.getLong(0)});
+                nombres.add(c.getString(1));
+            }
+        }
+        float d = ctx.getResources().getDisplayMetrics().density;
+        LinearLayout caja = new LinearLayout(ctx);
+        caja.setOrientation(LinearLayout.VERTICAL);
+        caja.setPadding((int) (16 * d), (int) (4 * d), (int) (16 * d), 0);
+        android.widget.EditText filtro = new android.widget.EditText(ctx);
+        filtro.setHint("🔎 Filtrar cuentas");
+        filtro.setSingleLine(true);
+        caja.addView(filtro);
+        List<Integer> visibles = new ArrayList<>();
+        android.widget.ArrayAdapter<String> ad = new android.widget.ArrayAdapter<>(ctx, android.R.layout.simple_list_item_1, new ArrayList<>());
+        Runnable aplicar = () -> {
+            String[] palabras = A43_FiltroLista.normalizar(filtro.getText().toString()).trim().split("\\s+");
+            visibles.clear();
+            ad.clear();
+            for (int i = 0; i < nombres.size(); i++) {
+                String n = A43_FiltroLista.normalizar(nombres.get(i));
+                boolean ok = true;
+                for (String w : palabras) if (!w.isEmpty() && !n.contains(w)) { ok = false; break; }
+                if (ok) { visibles.add(i); ad.add(nombres.get(i)); }
+            }
+            ad.notifyDataSetChanged();
+        };
+        ListView lv = new ListView(ctx);
+        lv.setAdapter(ad);
+        caja.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (ctx.getResources().getDisplayMetrics().heightPixels * 0.5)));
+        aplicar.run();
+        filtro.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { aplicar.run(); }
+            @Override public void afterTextChanged(android.text.Editable s) { }
+        });
+        AlertDialog dlg = new AlertDialog.Builder(ctx)
+                .setTitle("📒 Consultar cuenta")
+                .setView(caja)
+                .setNegativeButton("Cancelar", null)
+                .create();
+        lv.setOnItemClickListener((p, v, pos, id) -> {
+            int i = visibles.get(pos);
+            dlg.dismiss();
+            alElegir.elegida(ids.get(i)[0], nombres.get(i));
+        });
+        dlg.show();
     }
 
     // ─────────────────────────────────────────────
