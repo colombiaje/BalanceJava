@@ -720,11 +720,7 @@ public final class A41_Conciliacion {
         acciones2.addView(verLineasBt);
         // ⭐ (27-dic, Jorge) cotejar con el auxiliar sin salir de la conciliación
         Button auxiliarBt = boton(ctx, "📒 Auxiliar");
-        Button otraCuentaBt = boton(ctx, "📒 ▾");
-        otraCuentaBt.setLayoutParams(new LinearLayout.LayoutParams(
-                (int) (56 * ctx.getResources().getDisplayMetrics().density), auxiliarBt.getLayoutParams().height));
         acciones2.addView(auxiliarBt);
-        acciones2.addView(otraCuentaBt);
         acciones2.addView(volver);
         raiz.addView(acciones2);
 
@@ -948,7 +944,6 @@ public final class A41_Conciliacion {
             recalcular[0].run();
         });
         auxiliarBt.setOnClickListener(x -> auxiliar(ctx, cuenta));
-        otraCuentaBt.setOnClickListener(x -> elegirCuenta(ctx, (id, nombre) -> auxiliar(ctx, nombre)));
         volver.setOnClickListener(x -> {
             irALista[0] = true;
             dialogo.dismiss();
@@ -1346,87 +1341,17 @@ public final class A41_Conciliacion {
 
     // ─────────────────────────────────────────────
     //  ⭐ (27-dic, Jorge) 📒 Auxiliar: la MISMA consulta de F1/F2 (F3_2_VerItemTransaccion, que ya es
-    //  DialogFragment) abierta encima de la conciliación con la cuenta que se concilia; su ✕ la
-    //  cierra y se vuelve a la misma conciliación. "▾" elige otra cuenta (lista A-Z con filtro).
+    //  abierta encima de la conciliación (A51_AuxiliarConciliacion) con la cuenta que se concilia y
+    //  "Escribir cuenta" arriba; su ✕ la cierra y se vuelve a la misma conciliación.
     // ─────────────────────────────────────────────
 
     private static void auxiliar(Context ctx, String cuenta) {
         if (!(ctx instanceof androidx.fragment.app.FragmentActivity)) return;
-        androidx.fragment.app.FragmentActivity act = (androidx.fragment.app.FragmentActivity) ctx;
         try {
-            B_FRAGMENTS.F3_2_VerItemTransaccion f = new B_FRAGMENTS.F3_2_VerItemTransaccion();
-            android.os.Bundle b = new android.os.Bundle();
-            b.putString("keyAccount", cuenta);
-            b.putBoolean("embebidaEnF2", true); // sin el margen superior pensado para F1
-            f.setArguments(b);
-            androidx.fragment.app.FragmentManager fm = act.getSupportFragmentManager();
-            f.show(fm, "auxiliar_conciliacion");
-            fm.executePendingTransactions();
-            // ventana casi a pantalla completa, encima de la conciliación
-            if (f.getDialog() != null && f.getDialog().getWindow() != null) {
-                android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
-                f.getDialog().getWindow().setLayout((int) (dm.widthPixels * 0.98), (int) (dm.heightPixels * 0.92));
-            }
+            A51_AuxiliarConciliacion.mostrar((androidx.fragment.app.FragmentActivity) ctx, cuenta);
         } catch (Exception ex) {
             A1BASES.A47_Aviso.makeText(ctx, "No se pudo abrir el auxiliar de " + cuenta, Toast.LENGTH_SHORT).show();
         }
-    }
-
-    interface AlElegirCuenta { void elegida(long id, String nombre); }
-
-    /** Lista A-Z de todas las cuentas con filtro (sin mayúsculas ni tildes, por palabras). */
-    private static void elegirCuenta(Context ctx, AlElegirCuenta alElegir) {
-        List<long[]> ids = new ArrayList<>();
-        List<String> nombres = new ArrayList<>();
-        try (Cursor c = abrir(ctx).rawQuery("SELECT cuenta_id, Cuenta FROM cuentas ORDER BY Cuenta COLLATE NOCASE", null)) {
-            while (c.moveToNext()) {
-                ids.add(new long[]{c.getLong(0)});
-                nombres.add(c.getString(1));
-            }
-        }
-        float d = ctx.getResources().getDisplayMetrics().density;
-        LinearLayout caja = new LinearLayout(ctx);
-        caja.setOrientation(LinearLayout.VERTICAL);
-        caja.setPadding((int) (16 * d), (int) (4 * d), (int) (16 * d), 0);
-        android.widget.EditText filtro = new android.widget.EditText(ctx);
-        filtro.setHint("🔎 Filtrar cuentas");
-        filtro.setSingleLine(true);
-        caja.addView(filtro);
-        List<Integer> visibles = new ArrayList<>();
-        android.widget.ArrayAdapter<String> ad = new android.widget.ArrayAdapter<>(ctx, android.R.layout.simple_list_item_1, new ArrayList<>());
-        Runnable aplicar = () -> {
-            String[] palabras = A43_FiltroLista.normalizar(filtro.getText().toString()).trim().split("\\s+");
-            visibles.clear();
-            ad.clear();
-            for (int i = 0; i < nombres.size(); i++) {
-                String n = A43_FiltroLista.normalizar(nombres.get(i));
-                boolean ok = true;
-                for (String w : palabras) if (!w.isEmpty() && !n.contains(w)) { ok = false; break; }
-                if (ok) { visibles.add(i); ad.add(nombres.get(i)); }
-            }
-            ad.notifyDataSetChanged();
-        };
-        ListView lv = new ListView(ctx);
-        lv.setAdapter(ad);
-        caja.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                (int) (ctx.getResources().getDisplayMetrics().heightPixels * 0.5)));
-        aplicar.run();
-        filtro.addTextChangedListener(new android.text.TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { aplicar.run(); }
-            @Override public void afterTextChanged(android.text.Editable s) { }
-        });
-        AlertDialog dlg = new AlertDialog.Builder(ctx)
-                .setTitle("📒 Consultar cuenta")
-                .setView(caja)
-                .setNegativeButton("Cancelar", null)
-                .create();
-        lv.setOnItemClickListener((p, v, pos, id) -> {
-            int i = visibles.get(pos);
-            dlg.dismiss();
-            alElegir.elegida(ids.get(i)[0], nombres.get(i));
-        });
-        dlg.show();
     }
 
     // ─────────────────────────────────────────────
