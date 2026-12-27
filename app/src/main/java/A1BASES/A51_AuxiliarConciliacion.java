@@ -164,10 +164,15 @@ public class A51_AuxiliarConciliacion extends DialogFragment {
     @Override
     public void onStart() {
         super.onStart();
-        // Deja ver la conciliación por los lados, arriba y abajo.
+        // (27-dic, build 247) La consulta tiene anchos fijos pensados para el ancho completo (al 90 %
+        // se cortaban Saldo y los botones de ✓): va a todo el ancho, como en F1, y abajo, dejando a la
+        // vista la parte de arriba de la conciliación (cuenta, corte, libros).
         if (getDialog() != null && getDialog().getWindow() != null) {
             DisplayMetrics dm = getResources().getDisplayMetrics();
-            getDialog().getWindow().setLayout((int) (dm.widthPixels * 0.90), (int) (dm.heightPixels * 0.80));
+            android.view.Window w = getDialog().getWindow();
+            w.getDecorView().setPadding(0, 0, 0, 0);
+            w.setLayout(dm.widthPixels, (int) (dm.heightPixels * 0.80));
+            w.setGravity(Gravity.BOTTOM);
         }
     }
 }
