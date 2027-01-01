@@ -326,7 +326,7 @@ public final class A41_Conciliacion {
         TextView ayuda = new TextView(ctx);
         ayuda.setText(filas.isEmpty()
                 ? "Aún no hay cuentas en conciliación. Agrega la primera con ＋."
-                : "Toca una cuenta para conciliarla. Mantén presionada para quitarla de la lista.");
+                : "Toca una cuenta para ver su estado; otra vez para conciliarla. Mantén presionada para quitarla de la lista.");
         ayuda.setTextColor(Color.parseColor("#1F3FA6"));
         ayuda.setPadding(0, 0, 0, (int) (6 * d));
         caja.addView(ayuda);
@@ -342,6 +342,7 @@ public final class A41_Conciliacion {
         });
         caja.addView(agregar);
 
+        A43_FiltroLista.Plegables plegables = new A43_FiltroLista.Plegables(); // ⭐ (1-ene-2027)
         for (Object[] f : filas) {
             final long id = (Long) f[0];
             final String nombre = (String) f[1];
@@ -356,7 +357,9 @@ public final class A41_Conciliacion {
                 g.setStroke((int) (2 * d), Color.parseColor("#F9A825"));
                 b.setBackground(g);
             }
-            b.setOnClickListener(x -> {
+            // ⭐ (1-ene-2027, Jorge) una línea por cuenta con señal corta; toque = desplegar,
+            // segundo toque = conciliar.
+            plegables.agregar(b, nombre + "  ·  " + senalCorta(estado) + "  ▸", nombre + "\n" + estado, () -> {
                 dialogo.dismiss();
                 conciliar(ctx, id, nombre, acciones);
             });
@@ -398,6 +401,19 @@ public final class A41_Conciliacion {
             return "\n   hecha el " + r.substring(8, 10) + "/" + r.substring(5, 7) + "/" + r.substring(0, 4)
                     + " " + r.substring(11, 16);
         }
+    }
+
+    /** ⭐ (1-ene-2027) Señal corta para la línea plegada: "✓ 31/12/2026", "⚠ modificada" o "Sin conciliar". */
+    private static String senalCorta(String estado) {
+        if (estado == null || estado.isEmpty()) return "";
+        if (estado.startsWith("✓ Conciliada al ")) {
+            String r = estado.substring("✓ Conciliada al ".length());
+            int p = r.indexOf(' ');
+            return "✓ " + (p > 0 ? r.substring(0, p) : r);
+        }
+        if (estado.startsWith("⚠")) return "⚠ modificada";
+        int n = estado.indexOf('\n');
+        return n > 0 ? estado.substring(0, n) : estado;
     }
 
     private static String estadoParaLista(SQLiteDatabase db, long id, String nombre) {

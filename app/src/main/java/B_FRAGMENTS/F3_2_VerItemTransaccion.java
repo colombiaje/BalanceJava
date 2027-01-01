@@ -427,6 +427,12 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
             Bundle bundle = new Bundle();
             bundle.putString("keyDocumentNumber", documento);
             bundle.putBoolean("fromVerItemTransaccion", true); // 🔑 MARCADOR de origen
+            // ⭐ (1-ene-2027, Jorge) consulta abierta desde Informes: al guardar o salir se vuelve allá
+            if (getArguments() != null && getArguments().getBoolean("origenInformes", false)) {
+                A1BASES.A52_VolverInformes.marcar(receivedAccount);
+            } else {
+                A1BASES.A52_VolverInformes.olvidar();
+            }
 
             // 🛡️ CORRECCIÓN (menú lateral se "pegaba" en Informes al volver):
             // Antes esto hacía un FragmentTransaction manual directo sobre

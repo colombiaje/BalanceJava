@@ -34,6 +34,39 @@ public final class A43_FiltroLista {
         v.setTag(normalizar(texto));
     }
 
+    /**
+     * ⭐ (1-ene-2027, Jorge) Listas plegables: cada fila se ve en UNA línea; el primer toque la
+     * despliega (y pliega la que estaba abierta) y el segundo toque sobre la desplegada la abre.
+     */
+    public static final class Plegables {
+        private TextView abierta;
+        private final java.util.Map<TextView, String> cortos = new java.util.HashMap<>();
+        private final java.util.Map<TextView, String> largos = new java.util.HashMap<>();
+
+        public void agregar(TextView fila, String corto, String largo, Runnable abrir) {
+            cortos.put(fila, corto);
+            largos.put(fila, largo);
+            plegar(fila);
+            fila.setOnClickListener(v -> {
+                if (abierta == fila) {
+                    abrir.run();
+                    return;
+                }
+                if (abierta != null) plegar(abierta);
+                fila.setMaxLines(Integer.MAX_VALUE);
+                fila.setEllipsize(null);
+                fila.setText(largos.get(fila) + "\n▾ Toca otra vez para abrir");
+                abierta = fila;
+            });
+        }
+
+        private void plegar(TextView f) {
+            f.setText(cortos.get(f));
+            f.setMaxLines(1);
+            f.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        }
+    }
+
     /** Marca un encabezado de grupo (se oculta si su grupo queda vacío). */
     public static void encabezado(View v) {
         v.setTag(ENCABEZADO);

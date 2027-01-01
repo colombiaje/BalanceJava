@@ -2731,6 +2731,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
     public void onPause() {
         super.onPause();
         A1BASES.A41_Conciliacion.ocultarBotonVolver(getActivity()); // ⭐ (29-nov) solo se ve sobre F1
+        A1BASES.A52_VolverInformes.ocultar(getActivity()); // ⭐ (1-ene-2027) ◀ Volver a Informes
         A1BASES.A42_Vencimientos.ocultarIndicador(getActivity()); // ⭐ (30-nov) vencimientos
         A1BASES.A46_IndicadorConciliacion.ocultar(getActivity()); // ⭐ (8-dic) ⚖
 
@@ -2843,6 +2844,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
         actualizarBadgeCache();
         reabrirConsultaSiQuedoAbierta();
         A1BASES.A41_Conciliacion.actualizarBotonVolver(getActivity()); // ⭐ (29-nov) ⚖ Volver a conciliar
+        A1BASES.A52_VolverInformes.actualizarBoton(getActivity()); // ⭐ (1-ene-2027) ◀ Volver a Informes
         A1BASES.A42_Vencimientos.actualizarIndicador(getActivity()); // ⭐ (30-nov) ⏰ vencimientos
         A1BASES.A48_CatalogoArticulos.ofrecerSiPendiente(getActivity()); // ⭐ (10-dic, BD v44) una sola vez
         A1BASES.A46_IndicadorConciliacion.actualizar(getActivity()); // ⭐ (8-dic) ⚖ conciliación

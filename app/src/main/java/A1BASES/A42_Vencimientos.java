@@ -1186,7 +1186,7 @@ public final class A42_Vencimientos {
                 : (nVencidos > 0 ? "🔴 " + nVencidos + " vencido(s)" : "✓ Ninguno vencido por ahora")
                 + "  ·  " + (lista.size() - nVencidos - nPagados) + " pendiente(s)"
                 + (nPagados > 0 ? "  ·  " + nPagados + " pagado(s)" : "")
-                + "\nToca uno para abrirlo.");
+                + "\nToca uno para ver su información; otra vez para abrirlo.");
         caja.addView(resumen);
         // ⭐ (4-dic, BD v42) 📝 pasos marcados que aún falta registrar en la contabilidad
         A45_RegistroVencimientos.sincronizar(ctx); // ⭐ (fase 3) cierra los 📝 ya guardados en F1
@@ -1261,6 +1261,7 @@ public final class A42_Vencimientos {
         }
 
         String claseActual = null, subActual = null;
+        A43_FiltroLista.Plegables plegables = new A43_FiltroLista.Plegables(); // ⭐ (1-ene-2027)
         for (V v : lista) {
             String clase = v.clase.isEmpty() ? "Sin cuenta" : v.clase;
             if (agrupar && !clase.equals(claseActual)) {
@@ -1340,9 +1341,13 @@ public final class A42_Vencimientos {
                 g.setStroke((int) d, Color.parseColor("#607D8B"));
             }
             fila.setBackground(g);
-            fila.setOnClickListener(x -> {
+            // ⭐ (1-ene-2027, Jorge) una línea por vencimiento (ícono + nombre); toque = desplegar,
+            // segundo toque = abrir la edición (1-dic: directo a la edición, con todas las acciones)
+            String corto = t.substring(0, t.indexOf("  ·  ") > 0 ? t.indexOf("  ·  ") : t.indexOf("\n") > 0
+                    ? t.indexOf("\n") : t.length()) + "  ▸";
+            plegables.agregar(fila, corto, t.toString(), () -> {
                 dialogo.dismiss();
-                formulario(ctx, v); // ⭐ (1-dic, Jorge) directo a la edición, con todas las acciones
+                formulario(ctx, v);
             });
             caja.addView(fila);
         }

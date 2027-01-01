@@ -40,7 +40,10 @@ public class ExecuteButtonsUnit {
 
     // Cierra el DialogFragment
     private void setupExitButton() {
-        f1.salidaEsteFragment_XBt.setOnClickListener(v -> f1.dismiss());
+        // ⭐ (1-ene-2027, Jorge) si el documento vino de Informes, SALIR vuelve allá
+        f1.salidaEsteFragment_XBt.setOnClickListener(v -> {
+            if (!A1BASES.A52_VolverInformes.volver(f1.getActivity())) f1.dismiss();
+        });
     }
 
     // Valida campos y guarda el documento activo en la BD
@@ -165,6 +168,8 @@ public class ExecuteButtonsUnit {
                     f1.realizarOperacionesPostSeleccion(selectedId);
                     // ⭐ (29-nov) alarma de saldo conciliado y regreso a la conciliación
                     A1BASES.A41_Conciliacion.despuesDeGuardarEnF1(f1.getActivity(), conciliadosAntes);
+                    // ⭐ (1-ene-2027, Jorge) si el documento vino de Informes, al guardar vuelve allá
+                    A1BASES.A52_VolverInformes.volver(f1.getActivity());
                 }
 
             } catch (Exception e) {

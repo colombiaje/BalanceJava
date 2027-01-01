@@ -229,6 +229,12 @@ public class F3_1_VerInformePrincipal extends Fragment {
         // F1_CrudDocumento (ver F1_CrudDocumento.actualizarBadgeAuditoria()
         // para el mismo badge en esa otra pantalla).
         actualizarBadgeAuditoria();
+        // ⭐ (1-ene-2027, Jorge) se vuelve de editar un documento: reabrir la consulta de la cuenta
+        if (A1BASES.A52_VolverInformes.pendienteConsulta != null && getView() != null) {
+            final String c = A1BASES.A52_VolverInformes.pendienteConsulta;
+            A1BASES.A52_VolverInformes.pendienteConsulta = null;
+            getView().post(() -> { if (isAdded()) abrirTransaccionesDeCuenta(c); });
+        }
         A1BASES.A42_Vencimientos.actualizarIndicador(getActivity()); // ⭐ (10-dic, Jorge) ⏰ también en Informes
         A1BASES.A46_IndicadorConciliacion.actualizar(getActivity()); // ⭐ (8-dic, Jorge) ⚖ conciliación
     }
@@ -498,6 +504,7 @@ public class F3_1_VerInformePrincipal extends Fragment {
             Fragment fragment = new F3_2_VerItemTransaccion();
             Bundle bundle = new Bundle();
             bundle.putString("keyAccount", cuenta);
+            bundle.putBoolean("origenInformes", true); // ⭐ (1-ene-2027) para volver a Informes
             fragment.setArguments(bundle);
             getActivity().getSupportFragmentManager().beginTransaction()
                     .replace(R.id.contenedor_fragments_f0_Xf, fragment, "F32_TAG")
@@ -514,6 +521,7 @@ public class F3_1_VerInformePrincipal extends Fragment {
             Fragment fragment = new F3_2_VerItemTransaccion();
             Bundle bundle = new Bundle();
             bundle.putString("keyAccount", accountToQuery);
+            bundle.putBoolean("origenInformes", true); // ⭐ (1-ene-2027) para volver a Informes
             fragment.setArguments(bundle);
             getActivity().getSupportFragmentManager().beginTransaction().replace(R.id.contenedor_fragments_f0_Xf,
                     fragment).commit();
@@ -549,6 +557,7 @@ public class F3_1_VerInformePrincipal extends Fragment {
                     Fragment fragment = new F3_2_VerItemTransaccion();
                     Bundle bundle = new Bundle();
                     bundle.putString("keyAccount", c3_Cuenta_String);
+            bundle.putBoolean("origenInformes", true); // ⭐ (1-ene-2027) para volver a Informes
 
                     fragment.setArguments(bundle);
                     getActivity().getSupportFragmentManager().beginTransaction()
