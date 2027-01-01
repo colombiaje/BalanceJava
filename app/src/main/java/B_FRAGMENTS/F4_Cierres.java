@@ -178,7 +178,9 @@ public class F4_Cierres extends Fragment {
      */
     private void configurarListeners() {
         _2_configurarListener_OpcionAutonomo();
-        _3_configurarListener_OpcionAlgunasCuentas();
+        // ⭐ RETIRADA (1-ene-2027, Jorge): "Interno de algunas cuentas" (botón oculto en el layout).
+        // Borraba todas las líneas de las cuentas Cerrable sin corte, sin historial ni foto de renta.
+        // _3_configurarListener_OpcionAlgunasCuentas();
         // ⭐ RETIRADAS (23-nov, Jorge, S3): 3.1 Sincronizar Balance desde Sheets y 3.2 Importar
         // Balance desde Sheets (hoja fija compartida + CSV 441). Las reemplazan Respaldos › Enviar
         // a Sheets y Traer de Sheets. El reporte de renta pasa a ser la opción 3.

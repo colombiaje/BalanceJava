@@ -126,8 +126,13 @@
                 android:text="1. Cierre por período"
                 />
 
+            <!-- ⭐ RETIRADA (1-ene-2027, Jorge): "Interno de algunas cuentas" borraba todas las líneas de
+                 las cuentas Cerrable sin corte de fecha, sin historial ni foto de renta, y dejaba
+                 documentos a medias. La reemplaza "1. Cierre por período" (A37). Se oculta (gone) y
+                 su listener queda comentado en F4_Cierres; la renta pasa a ser la 2. -->
             <RadioButton
                 android:id="@+id/_3_opcionTransaccionesAlgunasCuentas_XRb"
+                android:visibility="gone"
                 android:layout_width="320dp"
                 android:layout_height="32dp"
                 android:layout_marginTop="3dp"
@@ -154,7 +159,7 @@
                 android:textSize="15dp"
                 android:textStyle="bold"
                 android:textColor="#1F3FA6"
-                android:text="3. Reporte renta fiscal"
+                android:text="2. Reporte renta fiscal"
                 />
 
         </RadioGroup>
