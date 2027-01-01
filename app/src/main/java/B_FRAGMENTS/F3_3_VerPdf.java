@@ -133,7 +133,7 @@ public class F3_3_VerPdf extends DialogFragment {
 
         Uri pdfUri = FileProvider.getUriForFile(
                 requireContext(),
-                "com.jj.appbalancev31.fileprovider", // Debe coincidir con el Manifest
+                A1BASES.A53_Entorno.AUTORIDAD_ARCHIVOS, // Debe coincidir con el Manifest
                 pdfFile
         );
 

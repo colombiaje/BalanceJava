@@ -90,6 +90,7 @@ public class A44_AvisosVencimientos extends BroadcastReceiver {
 
     /** Programa (o reprograma) el próximo aviso a la hora configurada (7:00 a.m. por defecto). Idempotente. */
     public static void programar(Context ctx) {
+        if (A53_Entorno.ES_PRUEBA) return; // ⭐ (1-ene-2027) los avisos los da solo la app real
         try {
             Context app = ctx.getApplicationContext();
             AlarmManager am = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);

@@ -12,13 +12,19 @@ def releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")
 def releaseKeyPassword = System.getenv("RELEASE_KEY_PASSWORD")
 def canSignRelease = releaseStoreFile && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
 def ciVersionCode = System.getenv("APP_VERSION_CODE")
+// ⭐ NUEVO (1-ene-2027, Jorge): "Balance prueba", al lado de la app real (ver gradle.properties).
+def esPrueba = (project.findProperty("appPrueba") ?: "false").toString().trim().toBoolean()
 
 android {
     namespace 'com.jj.appbalancev31'
     compileSdk 35
 
     defaultConfig {
-        applicationId "com.jj.appbalancev31"
+        applicationId esPrueba ? "com.jj.appbalancev31.prueba" : "com.jj.appbalancev31"
+        buildConfigField "boolean", "ES_PRUEBA", esPrueba.toString()
+        manifestPlaceholders = [nombreApp: esPrueba ? "Balance prueba" : "@string/app_name",
+                                iconoApp : esPrueba ? "@mipmap/ic_1_app_prueba" : "@mipmap/ic_1_app_mas",
+                                iconoRedondoApp: esPrueba ? "@mipmap/ic_1_app_prueba" : "@drawable/ic_add"]
         minSdk 27
         targetSdk 35
         // ⭐ NUEVO: en CI, versionCode = número de ejecución del workflow (siempre
@@ -58,6 +64,10 @@ android {
                 keyPassword releaseKeyPassword
             }
         }
+    }
+
+    buildFeatures {
+        buildConfig true // ES_PRUEBA (1-ene-2027)
     }
 
     buildTypes {

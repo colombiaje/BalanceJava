@@ -403,7 +403,7 @@ public final class A40_InformeInventario {
     }
 
     private static void compartir(Context ctx, File archivo, String tipo, String titulo) {
-        Uri uri = FileProvider.getUriForFile(ctx, "com.jj.appbalancev31.fileprovider", archivo);
+        Uri uri = FileProvider.getUriForFile(ctx, A53_Entorno.AUTORIDAD_ARCHIVOS, archivo);
         Intent i = new Intent(Intent.ACTION_SEND);
         i.setType(tipo);
         i.putExtra(Intent.EXTRA_STREAM, uri);

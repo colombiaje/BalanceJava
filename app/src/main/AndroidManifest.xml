@@ -39,10 +39,10 @@
          instalación debe arrancar vacía y los datos entrar solo por F2 y F4. -->
     <application
         android:allowBackup="false"
-        android:icon="@mipmap/ic_1_app_mas"
-        android:label="@string/app_name"
+        android:icon="${iconoApp}"
+        android:label="${nombreApp}"
         android:requestLegacyExternalStorage="true"
-        android:roundIcon="@drawable/ic_add"
+        android:roundIcon="${iconoRedondoApp}"
         android:supportsRtl="true"
         android:theme="@style/Theme.AppCompat.Light">
         <!-- <activity android:name="C_ACTIVITYS.C3_ViewPDFActivity"></activity> -->
@@ -53,7 +53,7 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:windowSoftInputMode="stateAlwaysHidden"
-            android:label="@string/app_name"
+            android:label="${nombreApp}"
             android:theme="@style/AppTheme.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -89,7 +89,7 @@
 
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="com.jj.appbalancev31.fileprovider"
+            android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

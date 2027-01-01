@@ -31,7 +31,7 @@ public class A6_2_GoogleDriveDownloader {
     private static final String APPLICATION_NAME = "a4.balance";
     private static final JsonFactory JSON_FACTORY = JacksonFactory.getDefaultInstance();
     private static final String TAG = "DriveDownloader";
-    private static final String CARPETA_BALANCE = "/Balance/";
+    private static final String CARPETA_BALANCE = "/" + A53_Entorno.CARPETA + "/";
 
     private Context context;
     private String folderId;
@@ -125,6 +125,10 @@ public class A6_2_GoogleDriveDownloader {
 
         @Override
         protected List<DriveFileInfo> doInBackground(Void... voids) {
+            if (A53_Entorno.ES_PRUEBA) { // ⭐ (1-ene-2027)
+                errorMsg = A53_Entorno.SIN_DRIVE;
+                return null;
+            }
             try {
                 HttpTransport transport = AndroidHttp.newCompatibleTransport();
                 GoogleAccountCredential credential = GoogleAccountCredential.usingOAuth2(
@@ -210,6 +214,10 @@ public class A6_2_GoogleDriveDownloader {
 
         @Override
         protected String doInBackground(Void... voids) {
+            if (A53_Entorno.ES_PRUEBA) { // ⭐ (1-ene-2027)
+                errorMsg = A53_Entorno.SIN_DRIVE;
+                return null;
+            }
             try {
                 HttpTransport transport = AndroidHttp.newCompatibleTransport();
                 GoogleAccountCredential credential = GoogleAccountCredential.usingOAuth2(
@@ -227,7 +235,7 @@ public class A6_2_GoogleDriveDownloader {
                 // NUEVO: Usar carpeta de la app (sin permisos especiales)
                 // Especificar java.io.File para evitar conflicto con com.google.api.services.drive.model.File
                 java.io.File carpetaApp = context.getExternalFilesDir(null);
-                String rutaBalance = carpetaApp.getAbsolutePath() + "/Balance/";
+                String rutaBalance = carpetaApp.getAbsolutePath() + "/" + A53_Entorno.CARPETA + "/";
                 java.io.File carpeta = new java.io.File(rutaBalance);
                 if (!carpeta.exists()) {
                     boolean created = carpeta.mkdirs();

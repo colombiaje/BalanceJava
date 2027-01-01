@@ -27,7 +27,7 @@ public enum A9_2_BackupFile {
     CSV_TRANSACTIONS_BALANCES_UPON_CLOSING_SOME_ACCOUNTS("432_saldos_al_cerrar_algunas cuentas.csv", A9_1_FileType.CSV);
 
     // ─────────── IMPLEMENTACIÓN ───────────
-    public static final String BALANCE_FOLDER = "Balance";
+    public static final String BALANCE_FOLDER = A53_Entorno.CARPETA;
     private final String baseName;
     private final A9_1_FileType fileType;
 

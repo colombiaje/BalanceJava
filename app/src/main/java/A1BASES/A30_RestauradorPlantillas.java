@@ -121,8 +121,8 @@ public class A30_RestauradorPlantillas {
 
     private void usarLocal(String motivo) {
         File[] carpetas = {
-                new File(Environment.getExternalStorageDirectory(), "Balance"),
-                context.getExternalFilesDir(null) == null ? null : new File(context.getExternalFilesDir(null), "Balance")};
+                new File(Environment.getExternalStorageDirectory(), A53_Entorno.CARPETA),
+                context.getExternalFilesDir(null) == null ? null : new File(context.getExternalFilesDir(null), A53_Entorno.CARPETA)};
         File mejor = null;
         for (File carpeta : carpetas) {
             if (carpeta == null || !carpeta.isDirectory()) continue;

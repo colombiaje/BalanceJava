@@ -24,7 +24,7 @@ public class A5_2_refactorCodeArrayListEndCSV {
 
     public void saveToCSV() {
         try {
-            String rutaDestino_String = Environment.getExternalStorageDirectory().getPath() + "/Balance/";
+            String rutaDestino_String = Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/";
             String csvFile = rutaDestino_String + nombreArchivo;
             File archivo_File = new File(csvFile);
 

@@ -304,7 +304,7 @@ public class F7_Respaldos extends Fragment {
     // Restaurar: elegir
     // ─────────────────────────────────────────────────────────────
     private void elegirRespaldoLocal() {
-        List<File> locales = A32_Respaldos.respaldosLocales();
+        List<File> locales = A32_Respaldos.respaldosParaRestaurar(); // ⭐ (1-ene-2027) la prueba ve también los de la app real
         if (locales.isEmpty()) {
             A1BASES.A47_Aviso.makeText(requireContext(), "No hay respaldos completos en este equipo.", Toast.LENGTH_LONG).show();
             return;

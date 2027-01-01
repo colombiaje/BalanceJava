@@ -72,7 +72,7 @@ public class A4_TemplatePDF {
 
         String nombreCarpetaDestino_String="Pdfs";
 
-        String directorioDestino_String = Environment.getExternalStorageDirectory().getPath() + "/Balance/";
+        String directorioDestino_String = Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/";
         String rutaDestinoYnombreCarpetaDestino_String = directorioDestino_String+nombreCarpetaDestino_String;
         File rutaFinalArchivo_File = new File(rutaDestinoYnombreCarpetaDestino_String);
 

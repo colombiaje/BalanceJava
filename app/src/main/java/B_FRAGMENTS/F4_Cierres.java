@@ -1123,7 +1123,7 @@ public class F4_Cierres extends Fragment {
 
     // ⭐ NUEVO E0 (17-nov): archivo en la carpeta local "Balance".
     private File archivoLocalBalance(String nombreArchivo) {
-        return new File(Environment.getExternalStorageDirectory() + "/Balance/" + nombreArchivo);
+        return new File(Environment.getExternalStorageDirectory() + "/" + A1BASES.A53_Entorno.CARPETA + "/" + nombreArchivo);
     }
 
     // ⭐ NUEVO E0 (17-nov): true si el archivo existe y tiene contenido.

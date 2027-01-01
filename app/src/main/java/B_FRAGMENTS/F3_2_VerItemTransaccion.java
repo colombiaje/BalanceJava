@@ -1097,7 +1097,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
 
             // Definir el archivo PDF
             String nombreCarpetaDestino_String = "Pdfs";
-            String directorioDestino_String = Environment.getExternalStorageDirectory().getPath() + "/Balance/";
+            String directorioDestino_String = Environment.getExternalStorageDirectory().getPath() + "/" + A1BASES.A53_Entorno.CARPETA + "/";
             String rutaDestinoYnombreCarpetaDestino_String = directorioDestino_String + nombreCarpetaDestino_String;
             File rutaFinalArchivo_File = new File(rutaDestinoYnombreCarpetaDestino_String);
             pdfFile = new File(rutaFinalArchivo_File, "Informe por cuenta.pdf");
@@ -1321,9 +1321,9 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
     //Foco?? pendiente de clasificar
     /*public void restoreBackupCSVInAddNewViewsValues () {
         String rutaYnombreArchivo1 = Environment.getExternalStorageDirectory().getPath() +
-                "/Balance/" + "115 Backup of the update and delete document’s header.csv";
+                "/" + A1BASES.A53_Entorno.CARPETA + "/" + "115 Backup of the update and delete document’s header.csv";
         String rutaYnombreArchivo2 = Environment.getExternalStorageDirectory().getPath()
-                + "/Balance/" + "116 Backup of the update and delete document’s records.csv";
+                + "/" + A1BASES.A53_Entorno.CARPETA + "/" + "116 Backup of the update and delete document’s records.csv";
         File archivo1 = new File(rutaYnombreArchivo1);
         File archivo2 = new File(rutaYnombreArchivo2);
         if (archivo1.exists() && archivo2.exists()) {
@@ -1593,7 +1593,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
     //Compartir con otras apps
 
     public void compartirPDFConTablaCuenta (String nombreArchivo, String asunto, String[] destinatarios) {
-        String directorio_String = Environment.getExternalStorageDirectory().getPath() + "/Balance/Pdfs/";
+        String directorio_String = Environment.getExternalStorageDirectory().getPath() + "/" + A1BASES.A53_Entorno.CARPETA + "/Pdfs/";
         File filePath = new File(directorio_String, nombreArchivo);
 
         if (!filePath.exists()) {
@@ -1601,7 +1601,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
             return;
         }
 
-        Uri uri = FileProvider.getUriForFile(requireContext(), "com.jj.appbalancev31.fileprovider", filePath);
+        Uri uri = FileProvider.getUriForFile(requireContext(), A1BASES.A53_Entorno.AUTORIDAD_ARCHIVOS, filePath);
 
         // **Opción 1: Compartir en WhatsApp**
         Intent whatsappIntent = new Intent(Intent.ACTION_SEND);

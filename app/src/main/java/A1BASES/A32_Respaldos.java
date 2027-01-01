@@ -59,7 +59,7 @@ public class A32_Respaldos {
     public static final String FOLDER_ID_BACKUPS = "1tUtI-92CwnalMn8nkeUOFWRclPFP4Aeg";
     public static final String FOLDER_ID_RESPALDOS_COMPLETOS = "1FmiaU_IbK5CtvYdiUc5t3q75-flefUpG";
 
-    public static final String CARPETA_LOCAL = "Balance/Respaldos completos";
+    public static final String CARPETA_LOCAL = A53_Entorno.CARPETA + "/Respaldos completos";
     public static final String CUENTA_GOOGLE = "colombiaje@gmail.com";
 
     // Tipos de respaldo (van en el nombre del archivo).
@@ -116,6 +116,7 @@ public class A32_Respaldos {
 
     /** Prefijo del equipo. Se fija la primera vez (tableta o teléfono) y queda guardado. */
     public static String equipo(Context context) {
+        if (A53_Entorno.ES_PRUEBA) return A53_Entorno.EQUIPO_PRUEBA; // ⭐ (1-ene-2027)
         SharedPreferences sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String guardado = sp.getString(CLAVE_EQUIPO, null);
         if (guardado != null && !guardado.trim().isEmpty()) {
@@ -419,6 +420,7 @@ public class A32_Respaldos {
 
     /** Sube la copia a "Respaldos completos" y rota por equipo y tipo. Devuelve {"ok"|"error", mensaje}. */
     private static String[] subirADrive(Context context, File archivo, String tipo, int maxCopias) {
+        if (A53_Entorno.ES_PRUEBA) return new String[]{"ok", A53_Entorno.SIN_DRIVE}; // ⭐ (1-ene-2027)
         try {
             Drive drive = servicioDrive(context);
 
@@ -473,6 +475,8 @@ public class A32_Respaldos {
 
     // (22-nov) visible en el paquete: también lo usa A33_Sheets.
     static Drive servicioDrive(Context context) {
+        // ⭐ (1-ene-2027) única puerta a Drive de respaldos y Sheets: cerrada en "Balance prueba".
+        if (A53_Entorno.ES_PRUEBA) throw new IllegalStateException(A53_Entorno.SIN_DRIVE);
         GoogleAccountCredential credencial = GoogleAccountCredential.usingOAuth2(
                 context, Collections.singleton(DriveScopes.DRIVE_FILE))
                 .setSelectedAccountName(CUENTA_GOOGLE);
@@ -504,6 +508,20 @@ public class A32_Respaldos {
             lista.addAll(Arrays.asList(archivos));
             Collections.sort(lista, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
         }
+        return lista;
+    }
+
+    /**
+     * ⭐ NUEVO (1-ene-2027, Jorge): los de esta app y, solo en "Balance prueba", también los de la
+     * app real y los .db de Descargas (se leen; nunca se modifican ni entran en la rotación).
+     */
+    public static List<File> respaldosParaRestaurar() {
+        List<File> lista = respaldosLocales();
+        for (File carpeta : A53_Entorno.carpetasSoloLectura()) {
+            File[] archivos = carpeta.listFiles((dir, n) -> n.endsWith(".db"));
+            if (archivos != null) lista.addAll(Arrays.asList(archivos));
+        }
+        Collections.sort(lista, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
         return lista;
     }
 
@@ -933,7 +951,7 @@ public class A32_Respaldos {
 
             @Override
             public void alTerminarDrive(boolean ok, String mensaje) {
-                sp.edit().putString(CLAVE_AUTO_DRIVE, ok ? "✓ subido" : "✗ " + mensaje).apply();
+                sp.edit().putString(CLAVE_AUTO_DRIVE, ok ? (A53_Entorno.ES_PRUEBA ? "— no se usa en la prueba" : "✓ subido") : "✗ " + mensaje).apply();
                 if (!ok) {
                     A1BASES.A47_Aviso.makeText(app, "✗ Respaldo automático: " + mensaje,
                             android.widget.Toast.LENGTH_LONG).show();
@@ -1073,7 +1091,7 @@ public class A32_Respaldos {
                 anotarSiEsMasNuevo(porTipo, tipo, f);
             }
         }
-        File[] csv = new File(Environment.getExternalStorageDirectory(), "Balance/Historial").listFiles();
+        File[] csv = new File(Environment.getExternalStorageDirectory(), A53_Entorno.CARPETA + "/Historial").listFiles();
         if (csv != null) {
             for (File f : csv) {
                 if (!f.getName().endsWith(".csv")) continue;
@@ -1136,7 +1154,7 @@ public class A32_Respaldos {
      */
     public static List<File> csvLocalesPorBase(String base) {
         List<File> lista = new ArrayList<>();
-        File raiz = new File(Environment.getExternalStorageDirectory(), "Balance");
+        File raiz = new File(Environment.getExternalStorageDirectory(), A53_Entorno.CARPETA);
         for (File carpeta : new File[]{raiz, new File(raiz, "Historial")}) {
             File[] archivos = carpeta.listFiles((d, n) -> n.contains(base) && n.endsWith(".csv"));
             if (archivos != null) lista.addAll(Arrays.asList(archivos));
@@ -1197,7 +1215,7 @@ public class A32_Respaldos {
      */
     public static File exportarTablaCsv(Context context, File db, String tabla) {
         final Context app = context.getApplicationContext();
-        File carpeta = new File(Environment.getExternalStorageDirectory(), "Balance");
+        File carpeta = new File(Environment.getExternalStorageDirectory(), A53_Entorno.CARPETA);
         String tipo = "export-" + tabla.replaceAll("[^A-Za-z0-9]", "");
         String sello = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
         File destino = new File(carpeta, equipo(app) + "_" + tipo + "_" + sello + ".csv");
@@ -1245,7 +1263,7 @@ public class A32_Respaldos {
     // carpeta con fecha: Balance/Exportaciones/<equipo>_export-todas_<fecha>/<tabla>.csv, y la
     // misma carpeta en Drive como hija de Backups. Se conservan las 5 más recientes por equipo.
     // ═════════════════════════════════════════════════════════════
-    public static final String CARPETA_EXPORTACIONES = "Balance/Exportaciones";
+    public static final String CARPETA_EXPORTACIONES = A53_Entorno.CARPETA + "/Exportaciones";
     public static final String TIPO_EXPORT_TODAS = "export-todas";
     private static final int MAX_EXPORT_TODAS = 5;
 
@@ -1312,6 +1330,7 @@ public class A32_Respaldos {
 
     /** Crea la carpeta en Drive (hija de Backups), sube cada CSV y rota a 5 por equipo. */
     private static String[] subirCarpetaADrive(Context context, File carpeta, String prefijo) {
+        if (A53_Entorno.ES_PRUEBA) return new String[]{"ok", A53_Entorno.SIN_DRIVE}; // ⭐ (1-ene-2027)
         try {
             Drive drive = servicioDrive(context);
             com.google.api.services.drive.model.File meta = new com.google.api.services.drive.model.File();

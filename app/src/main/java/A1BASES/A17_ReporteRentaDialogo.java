@@ -2507,7 +2507,7 @@ public class A17_ReporteRentaDialogo {
 
     private void exportar(String base, String titulo, List<Seccion> secciones,
                           Datos sinDepurar, Datos depurada, Datos anterior) {
-        File carpeta = new File(Environment.getExternalStorageDirectory(), "Balance");
+        File carpeta = new File(Environment.getExternalStorageDirectory(), A53_Entorno.CARPETA);
         String nombreCsv = base + A9_1_FileType.CSV.getExtension();
         String nombrePdf = base + A9_1_FileType.PDF.getExtension();
         boolean csvOk = escribirCsv(new File(carpeta, nombreCsv), sinDepurar, depurada, anterior);

@@ -56,7 +56,7 @@ public class A5_1_BackupManager {
      */
     public static boolean backupRenglonesRentaCSV(Context context, String nombreArchivo) {
         if (!Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) return false;
-        File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/Balance/" + nombreArchivo);
+        File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/" + nombreArchivo);
         A1_1_AyudanteBD ayudante = new A1_1_AyudanteBD(context, balanceSqlite_String_PSF, null, version1BalanceSqlite_int_PSF);
         SQLiteDatabase db = ayudante.getReadableDatabase();
         try (OutputStreamWriter salida = new OutputStreamWriter(new FileOutputStream(archivo, false))) {
@@ -91,7 +91,7 @@ public class A5_1_BackupManager {
      */
     public static boolean backupFotoRentaCSV(Context context, String nombreArchivo) {
         if (!Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) return false;
-        File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/Balance/" + nombreArchivo);
+        File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/" + nombreArchivo);
         A1_1_AyudanteBD ayudante = new A1_1_AyudanteBD(context, balanceSqlite_String_PSF, null, version1BalanceSqlite_int_PSF);
         SQLiteDatabase db = ayudante.getReadableDatabase();
         try (OutputStreamWriter salida = new OutputStreamWriter(new FileOutputStream(archivo, false))) {
@@ -133,7 +133,7 @@ public class A5_1_BackupManager {
             StringBuilder nombre = new StringBuilder(A9_2_BackupFile.CSV_AJUSTES_RENTA.getBaseNameConEquipo());
             for (Integer anio : A1_1_AyudanteBD.aniosConAjusteRenta(db)) nombre.append("_").append(anio);
             nombre.append(A9_2_BackupFile.CSV_AJUSTES_RENTA.getFileType().getExtension());
-            File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/Balance/" + nombre);
+            File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/" + nombre);
             try (OutputStreamWriter salida = new OutputStreamWriter(new FileOutputStream(archivo, false))) {
                 salida.write(String.join(",", A1_1_AyudanteBD.COLUMNAS_AJUSTE_RENTA) + ","
                         + A1_1_AyudanteBD.COLUMNA_CONTRAPARTIDAS_CSV + "\n");
@@ -173,7 +173,7 @@ public class A5_1_BackupManager {
             StringBuilder nombre = new StringBuilder(A9_2_BackupFile.CSV_SOPORTES_RENTA.getBaseNameConEquipo());
             for (Integer anio : A1_1_AyudanteBD.aniosConSoportes(db)) nombre.append("_").append(anio);
             nombre.append(A9_2_BackupFile.CSV_SOPORTES_RENTA.getFileType().getExtension());
-            File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/Balance/" + nombre);
+            File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/" + nombre);
             try (OutputStreamWriter salida = new OutputStreamWriter(new FileOutputStream(archivo, false))) {
                 salida.write(A1_1_AyudanteBD.ENCABEZADO_SOPORTES_CSV + "\n");
                 for (String[] f : A1_1_AyudanteBD.filasSoportesCsv(db)) {
@@ -203,7 +203,7 @@ public class A5_1_BackupManager {
 
         if (Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
             try {
-                String rutaDestino = Environment.getExternalStorageDirectory().getPath() + "/Balance/";
+                String rutaDestino = Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/";
                 String rutaDestinoYNombreArchivo = rutaDestino + nombreArchivo;
                 File archivo = new File(rutaDestinoYNombreArchivo);
 
@@ -335,7 +335,7 @@ public class A5_1_BackupManager {
 
             if (Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
                 try {
-                    String rutaDestino_String = Environment.getExternalStorageDirectory().getPath() + "/Balance/";
+                    String rutaDestino_String = Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/";
                     String rutaDestinoYNombreArchivo_String = rutaDestino_String + nombreArchivoBackupTransacciones_String;
                     File archivo_File = new File(rutaDestinoYNombreArchivo_String);
                     File temporal_File = new File(rutaDestinoYNombreArchivo_String + ".tmp");
@@ -462,7 +462,7 @@ public class A5_1_BackupManager {
             try {
 
                 //Ruta y archivo_File
-                String rutaDestino_String = Environment.getExternalStorageDirectory().getPath() + "/Balance/";
+                String rutaDestino_String = Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/";
                 String rutaDestinoYNombreArchivo_String = rutaDestino_String+nombreArchivoResumenPorCuenta;
                 File archivo_File = new File(rutaDestinoYNombreArchivo_String);
 
@@ -615,7 +615,7 @@ public class A5_1_BackupManager {
             try {
 
                 // Ruta y archivo
-                String rutaDestino = Environment.getExternalStorageDirectory().getPath() + "/Balance/";
+                String rutaDestino = Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/";
                 String rutaDestinoYNombreArchivo = rutaDestino + nombreArchivoResumenPorCuenta;
                 File archivo = new File(rutaDestinoYNombreArchivo);
 
