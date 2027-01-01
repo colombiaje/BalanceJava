@@ -1355,7 +1355,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                 String.valueOf(transaccion.tipoT_8DateOfDocument_Integer),
                 transaccion.tipoT_1NumberDocument_String,
                 transaccion.tipoT_6Description_String,
-                String.valueOf(transaccion.tipoT_5Value_Integer)
+                A1BASES.A54_Dinero.texto(transaccion.tipoT_5Value_Integer)
         };
     }
 

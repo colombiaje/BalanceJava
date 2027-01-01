@@ -158,7 +158,7 @@ public class D_F3_1_AdaptadorTransaccionesInformes extends ArrayAdapter<A3_2_Tip
                 // este mismo cambio. Null-safe (a diferencia de Grupo1/Grupo2, tipo_cuenta_nombre
                 // puede no estar asignado).
                 if (listaDelaCopia.tipoT_3Accout_String.toLowerCase().contains(textoLower)
-                        || String.valueOf(listaDelaCopia.tipoT_5Value_Integer).toLowerCase().contains(textoLower)
+                        || (A1BASES.A54_Dinero.texto(listaDelaCopia.tipoT_5Value_Integer) + " " + A1BASES.A54_Dinero.csv(listaDelaCopia.tipoT_5Value_Integer).replace('.', ',')).contains(textoLower)
                         || (listaDelaCopia.tipoT_17TipoCuentaNombre_String != null
                             && listaDelaCopia.tipoT_17TipoCuentaNombre_String.toLowerCase().contains(textoLower))) {
 
