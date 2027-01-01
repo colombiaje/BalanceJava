@@ -1398,8 +1398,7 @@ public class B12_DocumentPersistence {
         // mismo color de texto ya usado en el formulario para lo no editable.
         EditText unidadesEt = new EditText(f1.getActivity());
         unidadesEt.setHint("Unidades");
-        unidadesEt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
-                | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL); // ⭐ (26-nov, BD v33) decimales
+        A1BASES.A54_Dinero.campo(unidadesEt, false); // ⭐ (26-nov, BD v33) decimales; (1-ene-2027) con coma
         unidadesEt.setPadding(padCeldaPx, padCeldaPx, padCeldaPx, padCeldaPx);
         unidadesEt.setBackgroundColor(Color.parseColor("#F4D7F5"));
         unidadesEt.setTextColor(Color.parseColor("#425DF6"));
@@ -1767,7 +1766,7 @@ public class B12_DocumentPersistence {
                                 items.get(posicionSeleccionada).decimales);
                     } catch (IllegalArgumentException e) {
                         A1BASES.A47_Aviso.makeText(f1.getActivity(), e.getMessage(),
-                                Toast.LENGTH_SHORT).show();
+                                Toast.LENGTH_LONG).show();
                         return;
                     }
                     if (unidadesMagnitud <= 0) {

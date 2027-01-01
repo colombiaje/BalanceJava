@@ -160,7 +160,7 @@ public final class A40_InformeInventario {
                     dif == 0 ? "✓ cuadra" : "Dif. " + A54_Dinero.texto(dif), k[2] > 0 ? k[2] + " 📦" : "", ""}, null));
             for (Fila f : e.getValue()) {
                 BigDecimal u = real(f.unidades, f.decimales);
-                l.add(new Linea("A", new String[]{"   " + nombreArticulo(f), u.toPlainString(),
+                l.add(new Linea("A", new String[]{"   " + nombreArticulo(f), A54_Dinero.unidades(u),
                         A54_Dinero.texto(f.costo), precioVisible(f.costo, u), String.valueOf(f.movimientos), fecha(f.ultimo)}, f));
             }
         }
@@ -197,11 +197,11 @@ public final class A40_InformeInventario {
                 totalM += f.movimientos;
                 ultimo = Math.max(ultimo, f.ultimo);
                 l.add(new Linea("A", new String[]{"   " + f.cuenta + " · " + nombreArticulo(f),
-                        u.toPlainString(), A54_Dinero.texto(f.costo), precioVisible(f.costo, u),
+                        A54_Dinero.unidades(u), A54_Dinero.texto(f.costo), precioVisible(f.costo, u),
                         String.valueOf(f.movimientos), fecha(f.ultimo)}, f));
             }
             if (g.size() > 1) {
-                l.add(new Linea("T", new String[]{"   Total", totalU.toPlainString(), A54_Dinero.texto(totalC),
+                l.add(new Linea("T", new String[]{"   Total", A54_Dinero.unidades(totalU), A54_Dinero.texto(totalC),
                         precioVisible(totalC, totalU), String.valueOf(totalM), fecha(ultimo)}, null));
             }
         }

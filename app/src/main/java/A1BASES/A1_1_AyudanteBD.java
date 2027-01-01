@@ -1764,6 +1764,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                 String codigo = c.getString(0);
                 long total = c.isNull(4) ? 0 : c.getLong(4);
                 if (esNaturalezaDePresentacionNegativa(c.getString(2))) total = -total;
+                total = A54_Dinero.aMil(total); // ⭐ (1-ene-2027) por renglón, como el reporte
                 Object[] fila = {codigo, c.getString(1), total, c.getInt(5)};
                 if ("Calculado".equals(c.getString(2))) {
                     calculados.add(new Object[]{fila, c.getString(3)});

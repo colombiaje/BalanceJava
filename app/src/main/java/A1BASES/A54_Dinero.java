@@ -84,6 +84,48 @@ public final class A54_Dinero {
         return (decimas < 0 ? "-" : "") + a / ESCALA + (d == 0 ? "" : "," + d);
     }
 
+    /**
+     * ⭐ (1-ene-2027, Jorge) Valor de un renglón del formulario de renta: al múltiplo de mil más
+     * cercano (art. 577 E.T.), con 500 hacia arriba. Se redondea el total del renglón, no cada cuenta.
+     */
+    static long aMil(long decimas) {
+        long v = (Math.abs(decimas) + ESCALA / 2) / ESCALA * ESCALA;
+        return decimas < 0 ? -v : v;
+    }
+
+    /** ⭐ (1-ene-2027, Jorge) Unidades de inventario en formato colombiano, con sus decimales: "1.234,500". */
+    static String unidades(BigDecimal u) {
+        String s = u.abs().toPlainString();
+        int p = s.indexOf('.');
+        StringBuilder entera = new StringBuilder(p < 0 ? s : s.substring(0, p));
+        for (int i = entera.length() - 3; i > 0; i -= 3) entera.insert(i, '.');
+        return (u.signum() < 0 ? "-" : "") + entera + (p < 0 ? "" : "," + s.substring(p + 1));
+    }
+
+    /**
+     * Unidades escritas → texto con punto decimal para BigDecimal. Coma decimal y punto de miles.
+     * En un artículo de 3 decimales, "40.010" sin coma es ambiguo (antes el punto era el decimal):
+     * se rechaza en vez de adivinar, porque equivocarse multiplica por mil.
+     */
+    static String unidadesEscritas(String texto, int decimales) {
+        String t = texto.trim().replace(" ", "");
+        if (t.indexOf(',') >= 0) {
+            String entera = t.substring(0, t.indexOf(','));
+            if (entera.contains(".") && !entera.matches("-?\\d{1,3}(\\.\\d{3})+")) {
+                throw new IllegalArgumentException("Unidades no válidas: coma para los decimales y punto para los miles.");
+            }
+            return entera.replace(".", "") + "." + t.substring(t.indexOf(',') + 1);
+        }
+        if (t.matches("-?\\d{1,3}(\\.\\d{3})+")) {
+            if (decimales >= 3 && t.indexOf('.') == t.lastIndexOf('.')) {
+                throw new IllegalArgumentException("¿" + t.replace('.', ',') + " o " + t.replace(".", "")
+                        + "? Usa coma para los decimales y escribe los miles sin punto.");
+            }
+            return t.replace(".", "");
+        }
+        return t;
+    }
+
     /** Precio por unidad (décimas por unidad) con 3 decimales: 41234.0 → "4.123,400". */
     public static String precio(double decimasPorUnidad) {
         BigDecimal v = BigDecimal.valueOf(decimasPorUnidad / ESCALA).setScale(3, RoundingMode.HALF_UP);

@@ -93,7 +93,8 @@ public class A17_ReporteRentaDialogo {
 
     private static final class Renglon {
         final String codigo, nombre, naturaleza, formula;
-        long total;
+        long total;       // al mil más cercano (lo que va en el formulario)
+        long sumaCuentas; // ⭐ (1-ene-2027) suma exacta de las cuentas
         final LinkedHashMap<String, Cuenta> cuentas = new LinkedHashMap<>();
         Renglon(String codigo, String nombre, String naturaleza, String formula) {
             this.codigo = codigo;
@@ -103,6 +104,11 @@ public class A17_ReporteRentaDialogo {
         }
         String etiqueta() {
             return SIN.equals(codigo) ? "Sin renglón asignado" : codigo + " · " + nombre;
+        }
+        /** Etiqueta con la suma exacta de las cuentas, si el redondeo a mil la cambió. */
+        String etiquetaConSuma() {
+            return etiqueta() + (cuentas.isEmpty() || sumaCuentas == total ? ""
+                    : "  (cuentas: " + A54_Dinero.texto(sumaCuentas) + ")");
         }
     }
 
@@ -273,7 +279,7 @@ public class A17_ReporteRentaDialogo {
         t.setPadding(24, 12, 24, 12);
         for (Renglon r : datos.renglones.values()) {
             TableRow fila = new TableRow(context);
-            fila.addView(celda(r.etiqueta(), true, false));
+            fila.addView(celda(r.etiquetaConSuma(), true, false));
             fila.addView(celda("$ " + formato.format(r.total), true, true));
             t.addView(fila);
         }
@@ -2019,6 +2025,12 @@ public class A17_ReporteRentaDialogo {
             info.decision = (String) f[6];
             d.info.put((Long) f[0], info);
         }
+        // ⭐ (1-ene-2027, Jorge; art. 577 E.T.) el formulario va en múltiplos de mil: se redondea el total
+        // de cada renglón (no cada cuenta) y los calculados (29 − 30) salen de los ya redondeados.
+        for (Renglon r : d.renglones.values()) {
+            r.sumaCuentas = r.total;
+            if (!SIN.equals(r.codigo)) r.total = A54_Dinero.aMil(r.total);
+        }
         for (Renglon r : d.renglones.values()) {
             if (!"Calculado".equals(r.naturaleza) && !SIN.equals(r.codigo)) totales.put(r.codigo, r.total);
         }
@@ -2085,7 +2097,7 @@ public class A17_ReporteRentaDialogo {
         }
         for (Renglon r : datos.renglones.values()) {
             TableRow fila = new TableRow(context);
-            fila.addView(celda(r.etiqueta(), true, false));
+            fila.addView(celda(r.etiquetaConSuma(), true, false));
             fila.addView(celda("$ " + formato.format(r.total), true, true));
             fila.setBackgroundColor(Color.parseColor("#DCE8F5"));
             t.addView(fila);
@@ -2444,7 +2456,7 @@ public class A17_ReporteRentaDialogo {
     private Seccion seccionDetalle(String titulo, Datos d) {
         Seccion s = new Seccion(titulo, new String[]{"Renglón / cuenta", String.valueOf(anio)});
         for (Renglon r : d.renglones.values()) {
-            s.filas.add(new String[]{"R", r.etiqueta(), formato.format(r.total)});
+            s.filas.add(new String[]{"R", r.etiquetaConSuma(), formato.format(r.total)});
             for (Cuenta c : r.cuentas.values()) s.filas.add(new String[]{"C", c.nombre, formato.format(c.valor)});
         }
         return s;

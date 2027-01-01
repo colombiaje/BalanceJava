@@ -86,7 +86,7 @@ public final class A38_InventarioPendienteDialogo {
         lUni.setText("Unidades");
         caja.addView(lUni);
         EditText unidades = new EditText(ctx);
-        unidades.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        A54_Dinero.campo(unidades, false); // ⭐ (1-ene-2027) coma decimal
         unidades.setHint("Cantidad (sin signo)");
         caja.addView(unidades);
 

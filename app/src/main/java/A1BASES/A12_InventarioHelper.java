@@ -243,7 +243,8 @@ public class A12_InventarioHelper {
         if (unidadesVendidas > saldoAntes.unidadesTotal) {
             throw new IllegalStateException(
                     "No hay saldo suficiente del artículo " + itemId + ": disponible " +
-                            saldoAntes.unidadesTotal + ", solicitado " + unidadesVendidas + ".");
+                            formatear(saldoAntes.unidadesTotal, decimalesDe(db, itemId)) + ", solicitado "
+                            + formatear(unidadesVendidas, decimalesDe(db, itemId)) + ".");
         }
 
         boolean agotaElSaldo = unidadesVendidas == saldoAntes.unidadesTotal;
@@ -671,7 +672,7 @@ public class A12_InventarioHelper {
         if (texto == null || texto.trim().isEmpty()) throw new IllegalArgumentException("Escribe las unidades.");
         java.math.BigDecimal n;
         try {
-            n = new java.math.BigDecimal(texto.trim().replace(',', '.'));
+            n = new java.math.BigDecimal(A54_Dinero.unidadesEscritas(texto, decimales));
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Las unidades no son un número válido.");
         }
@@ -684,10 +685,10 @@ public class A12_InventarioHelper {
         return n.movePointRight(decimales).longValueExact();
     }
 
-    /** Unidades internas → texto, con los decimales del artículo (ej. 3830 con 3 → "3.830"). */
+    /** Unidades internas → texto, con los decimales del artículo (ej. 3830 con 3 → "3,830"). */
     public static String formatear(long interno, int decimales) {
-        if (decimales <= 0) return String.valueOf(interno);
-        return java.math.BigDecimal.valueOf(interno, decimales).toPlainString();
+        // ⭐ (1-ene-2027, Jorge) coma decimal y punto de miles, como el dinero.
+        return A54_Dinero.unidades(java.math.BigDecimal.valueOf(interno, Math.max(0, decimales)));
     }
 
     /** Precio informativo por unidad REAL (no interna), con 3 decimales. */
