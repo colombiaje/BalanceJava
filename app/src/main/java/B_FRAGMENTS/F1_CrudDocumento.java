@@ -591,6 +591,11 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
 
         }
 
+        // ⭐ (1-ene-2027, BD v48) teclado numérico con coma y punto
+        A1BASES.A54_Dinero.campo(valor_XEt, true);
+        A1BASES.A54_Dinero.campo(inputPhysicalVsAccounting_XEt, false);
+        A1BASES.A54_Dinero.letraAlEscribir(valor_XEt, 22, 5);
+        A1BASES.A54_Dinero.letraAlEscribir(inputPhysicalVsAccounting_XEt, 14, 7);
         setupCampoConCalculadora(valor_XEt);
         setupCampoConCalculadora(inputPhysicalVsAccounting_XEt);
 
@@ -749,7 +754,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
                 ? String.valueOf(item.tipoT_14CuentaId_Long) : null);
         agregarFila(layout, "Tipo de cuenta", tipoCuenta);
         agregarFila(layout, "Valor",          item.tipoT_5Value_Integer != null
-                ? String.valueOf(item.tipoT_5Value_Integer) : null);
+                ? A1BASES.A54_Dinero.texto(item.tipoT_5Value_Integer) : null);
         agregarFila(layout, "Descripción",    item.tipoT_6Description_String);
         agregarFila(layout, "Fecha y hora",   item.tipoT_7TimeOfProcess_String);
         agregarFila(layout, "Fecha del doc.", item.tipoT_8DateOfDocument_Integer != null
@@ -1017,7 +1022,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
                 listaDocumento_ArrayLTT.get(posicion).tipoT_2DocumentItems_String;
 
         int valor = listaDocumento_ArrayLTT.get(posicion).tipoT_5Value_Integer;
-        valor_XEt.setText("" + (valor < 0 ? valor * -1 : valor));
+        valor_XEt.setText(A1BASES.A54_Dinero.editable(Math.abs(valor)));
         signo_XSp.setSelection(
                 signos_ListString.indexOf(
                         listaDocumento_ArrayLTT.get(posicion).tipoT_4Sign_String));
@@ -1652,7 +1657,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
     public void actualizarTotales() {
         sumarItemListaDocumento();
         actualizarSumasListado();
-        controlACeroTotales_XTv.setText("" + $netoT);
+        controlACeroTotales_XTv.setText(A1BASES.A54_Dinero.texto($netoT));
     }
 
     public void procesarActualizacionCompleta() {
@@ -1825,9 +1830,9 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
     //metodos para sumas
     public void actualizarSumasListado() {
         sumarItemListaDocumento();
-        sumaPositivos_XTv.setText("Suma +" + "\n" + $mTP);
-        sumaNegativos_XTv.setText("Suma -" + "\n" + $mTN);
-        controlACeroTotales_XTv.setText("Dif." + "\n" + $netoT);
+        sumaPositivos_XTv.setText("Suma +" + "\n" + A1BASES.A54_Dinero.texto($mTP));
+        sumaNegativos_XTv.setText("Suma -" + "\n" + A1BASES.A54_Dinero.texto($mTN));
+        controlACeroTotales_XTv.setText("Dif." + "\n" + A1BASES.A54_Dinero.texto($netoT));
         $quedaPorRegistrar = $sAc - $valorAc - ($mTP - $mCP) + ($mTN * (-1) - $mCN * (-1));
     }
 
@@ -2068,7 +2073,7 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
     @Override
     public void onResultadoConfirmado(String resultado) {
         if (campoActivo != null) {
-            campoActivo.setText(resultado);
+            campoActivo.setText(A1BASES.A54_Dinero.deCalculadora(resultado)); // ⭐ v48
         }
     }
 

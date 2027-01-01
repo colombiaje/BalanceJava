@@ -489,7 +489,7 @@ public class A12_InventarioHelper {
         if (!pendientes.isEmpty() && pendientes.get(0).transaccionId != linea.transaccionId) {
             LineaPendiente p = pendientes.get(0);
             return "Primero va la línea más antigua: documento " + p.documento + " del " + p.fecha
-                    + " por " + p.valor + ". El repaso va del más antiguo al más reciente, para que el"
+                    + " por " + A54_Dinero.texto(p.valor) + ". El repaso va del más antiguo al más reciente, para que el"
                     + " costo promedio quede bien.";
         }
         try (Cursor c = db.rawQuery("SELECT MAX(" + SQL_FECHA_LINEA + ") FROM transacciones_inventario ti"
@@ -774,7 +774,7 @@ public class A12_InventarioHelper {
             if (c.moveToFirst()) nombre = c.getString(0);
         }
         String descripcion = AJUSTE_COSTO + " " + nombre + ": " + (diferencia > 0 ? "pérdida" : "ganancia")
-                + " en cambio realizada (contable " + k[0] + " → costo " + k[1] + ")";
+                + " en cambio realizada (contable " + A54_Dinero.texto(k[0]) + " → costo " + A54_Dinero.texto(k[1]) + ")";
         java.util.Date ya = new java.util.Date();
         String ahora = new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US).format(ya);
         int hoy = Integer.parseInt(new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(ya));

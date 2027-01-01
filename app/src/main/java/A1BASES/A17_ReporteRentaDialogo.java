@@ -131,7 +131,7 @@ public class A17_ReporteRentaDialogo {
         }
     }
 
-    private final DecimalFormat formato = new DecimalFormat("#,##0");
+    private final A54_Dinero.Formato formato = new A54_Dinero.Formato(); // ⭐ v48
     private final DecimalFormat formatoPct = new DecimalFormat("#,##0.0");
     private Context context;
     private String folderIdDrive;
@@ -910,13 +910,7 @@ public class A17_ReporteRentaDialogo {
 
     private static Long leerValor(String texto) {
         if (texto == null) return null;
-        String t = texto.trim().replace("$", "").replace(".", "").replace(",", "").replace(" ", "");
-        if (t.isEmpty() || "-".equals(t)) return null;
-        try {
-            return Long.parseLong(t);
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return A54_Dinero.leer(texto); // ⭐ v48: coma decimal, punto de miles
     }
 
     /** La descripción viaja a F1 y a los CSV: sin comillas simples, comas ni saltos de línea. */
@@ -1030,7 +1024,7 @@ public class A17_ReporteRentaDialogo {
         Spinner modo = spinnerEntrada(modos, form.porValor ? 1 : 0);
         raiz.addView(modo);
         EditText valor = campoEntrada("", form.valor);
-        valor.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
+        A54_Dinero.campo(valor, true);
         raiz.addView(valor);
         EditText descripcion = campoEntrada("Explicación breve del ajuste", form.descripcion);
         raiz.addView(descripcion);
@@ -1082,7 +1076,7 @@ public class A17_ReporteRentaDialogo {
             ct.setTextColor(COLOR_CONTRAPARTIDA);
             Spinner sp = spinnerEntrada(nombres, posCuenta);
             EditText ev = campoEntrada("valor", texto);
-            ev.setInputType(InputType.TYPE_CLASS_NUMBER);
+            A54_Dinero.campo(ev, false);
             ev.setGravity(Gravity.END);
             Button x = botonVerde();
             x.setText("✕");
@@ -1731,8 +1725,8 @@ public class A17_ReporteRentaDialogo {
             nombreYSoporte.addView(ts);
             f.addView(nombreYSoporte);
             f.addView(celda(formato.format(c.valorReporte), false, true));
-            EditText e = campoEntrada("valor", c.certificado == null ? "" : String.valueOf(c.certificado));
-            e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
+            EditText e = campoEntrada("valor", c.certificado == null ? "" : A54_Dinero.editable(c.certificado));
+            A54_Dinero.campo(e, true);
             e.setGravity(Gravity.END);
             f.addView(e);
             TextView dif = celda("", false, true);
@@ -1761,7 +1755,7 @@ public class A17_ReporteRentaDialogo {
                 dialogo[0].dismiss();
                 Formulario form = new Formulario();
                 form.cuentaIdInicial = c.cuentaId;
-                form.valor = String.valueOf(valor);
+                form.valor = A54_Dinero.editable(valor);
                 form.descripcion = "Según certificado " + (g.propia ? c.nombre : g.entidad);
                 pantallaSesion(new ArrayList<>(), form);
             });
@@ -2547,10 +2541,10 @@ public class A17_ReporteRentaDialogo {
                 Double pct = depurada == null ? null : porcentaje(va, vd);
                 w.write(anio + "," + origen + ",resumen renglón," + cod + "," + limpio(textoRenglon(r)) + "," +
                         (depurada == null ? "," : cod + "," + limpio(textoRenglon(r))) + ",,,,,," +
-                        (rs == null ? "" : rs.total) + "," + (vd == null ? "" : vd) + "," +
-                        (depurada == null ? "" : String.valueOf(cero(vd) - (rs == null ? 0 : rs.total))) + ",," +
-                        (va == null ? "" : va) + "," +
-                        (depurada == null ? "" : String.valueOf(cero(vd) - cero(va))) + "," +
+                        (rs == null ? "" : A54_Dinero.csv(rs.total)) + "," + (vd == null ? "" : A54_Dinero.csv(vd)) + "," +
+                        (depurada == null ? "" : A54_Dinero.csv(cero(vd) - (rs == null ? 0 : rs.total))) + ",," +
+                        (va == null ? "" : A54_Dinero.csv(va)) + "," +
+                        (depurada == null ? "" : A54_Dinero.csv(cero(vd) - cero(va))) + "," +
                         (pct == null ? "" : String.format(java.util.Locale.ROOT, "%.1f", pct)) + "\n");
             }
             // Cuentas
@@ -2576,12 +2570,12 @@ public class A17_ReporteRentaDialogo {
                 w.write(anio + "," + origen + ",cuenta," + codS + "," +
                         limpio(etiquetaPorCodigo.containsKey(codS) ? etiquetaPorCodigo.get(codS) : "") + "," +
                         (depurada == null ? "," : codD + "," + limpio(etiquetaPorCodigo.containsKey(codD) ? etiquetaPorCodigo.get(codD) : "")) + "," +
-                        id + "," + limpio(nombres.get(id)) + "," + inf.saldo + "," +
-                        (depurada == null ? "" : String.valueOf(inf.ajuste)) + "," + limpio(inf.naturaleza) + "," +
-                        (vs == null ? "" : vs) + "," + (vd == null ? "" : vd) + "," +
-                        (depurada == null ? "" : String.valueOf(cero(vd) - cero(vs))) + "," +
-                        (depurada == null ? "" : limpio(inf.decision)) + "," + (va == null ? "" : va) + "," +
-                        (depurada == null ? "" : String.valueOf(cero(vd) - cero(va))) + "," +
+                        id + "," + limpio(nombres.get(id)) + "," + A54_Dinero.csv(inf.saldo) + "," +
+                        (depurada == null ? "" : A54_Dinero.csv(inf.ajuste)) + "," + limpio(inf.naturaleza) + "," +
+                        (vs == null ? "" : A54_Dinero.csv(vs)) + "," + (vd == null ? "" : A54_Dinero.csv(vd)) + "," +
+                        (depurada == null ? "" : A54_Dinero.csv(cero(vd) - cero(vs))) + "," +
+                        (depurada == null ? "" : limpio(inf.decision)) + "," + (va == null ? "" : A54_Dinero.csv(va)) + "," +
+                        (depurada == null ? "" : A54_Dinero.csv(cero(vd) - cero(va))) + "," +
                         (pct == null ? "" : String.format(java.util.Locale.ROOT, "%.1f", pct)) + "\n");
             }
             return true;

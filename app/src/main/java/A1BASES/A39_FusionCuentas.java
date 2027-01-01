@@ -213,7 +213,7 @@ public final class A39_FusionCuentas {
             if (saldoDespues != saldoEsperado || totalDespues != totalAntes || quedanOrigen != 0
                     || lineasDespues != lineasEsperadas - lineasBorradasDoc0
                     || lineasTotalesDespues != lineasTotalesAntes - lineasBorradasDoc0) {
-                throw new IllegalStateException("El cotejo no cuadró (saldo " + saldoDespues + " ≠ " + saldoEsperado
+                throw new IllegalStateException("El cotejo no cuadró (saldo " + A54_Dinero.texto(saldoDespues) + " ≠ " + A54_Dinero.texto(saldoEsperado)
                         + ", total " + totalDespues + " vs " + totalAntes + "). No se hizo ningún cambio.");
             }
             db.setTransactionSuccessful();
@@ -221,7 +221,7 @@ public final class A39_FusionCuentas {
             res.mensaje = "\"" + r.nombreOrigen + "\" quedó fusionada en \"" + r.nombreDestino + "\".\n\n"
                     + "Líneas movidas: " + r.lineasOrigen
                     + (lineasBorradasDoc0 > 0 ? " (saldos iniciales unidos en una línea)" : "") + "\n"
-                    + "Saldo de \"" + r.nombreDestino + "\": " + saldoDespues + " ✓ (= " + r.saldoDestino + " + " + r.saldoOrigen + ")\n"
+                    + "Saldo de \"" + r.nombreDestino + "\": " + A54_Dinero.texto(saldoDespues) + " ✓ (= " + A54_Dinero.texto(r.saldoDestino) + " + " + A54_Dinero.texto(r.saldoOrigen) + ")\n"
                     + "Total general sin cambio ✓";
         } catch (Exception e) {
             res.ok = false;

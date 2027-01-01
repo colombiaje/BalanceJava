@@ -96,8 +96,8 @@ public class F5_2_DetalleProrrateables extends DialogFragment {
         }
 
         // Totales
-        totalValorTotal.setText(String.valueOf(a101CalculoDepuradoIndicadores.getTotalProrrateables()));
-        totalConsumoAcum.setText(String.valueOf(Math.round(a101CalculoDepuradoIndicadores.getConsumoAcumulado())));
+        totalValorTotal.setText(A1BASES.A54_Dinero.texto(a101CalculoDepuradoIndicadores.getTotalProrrateables()));
+        totalConsumoAcum.setText(A1BASES.A54_Dinero.texto(Math.round(a101CalculoDepuradoIndicadores.getConsumoAcumulado())));
 
         if (calculadoraLibre_XBt != null) {
             calculadoraLibre_XBt.setOnClickListener(v -> mostrarCalculadoraLibre());
@@ -139,17 +139,17 @@ public class F5_2_DetalleProrrateables extends DialogFragment {
         fila.addView(tvEfectivos);
 
         // Total
-        TextView tvTotal = crearTextView(String.valueOf(gasto.getValorTotal()), 50, Color.BLUE);
+        TextView tvTotal = crearTextView(A1BASES.A54_Dinero.texto(gasto.getValorTotal()), 50, Color.BLUE);
         fila.addView(tvTotal);
 
         // /Día
-        TextView tvDiario = crearTextView(df.format(gasto.getValorDiario()), 45, Color.BLUE);
+        TextView tvDiario = crearTextView(A1BASES.A54_Dinero.texto(Math.round(gasto.getValorDiario())), 45, Color.BLUE);
         tvDiario.setTextSize(11);
         fila.addView(tvDiario);
 
         // Acumulado
         TextView tvAcum = crearTextView(
-                String.valueOf(Math.round(gasto.getConsumoAcumulado(diaActual))),
+                A1BASES.A54_Dinero.texto(Math.round(gasto.getConsumoAcumulado(diaActual))),
                 50, Color.parseColor("#FF9800"));
         tvEfectivos.setTypeface(null, android.graphics.Typeface.BOLD);
         fila.addView(tvAcum);

@@ -341,7 +341,7 @@ public final class A42_Vencimientos {
         String[] items = new String[cands.size()];
         for (int i = 0; i < cands.size(); i++) {
             Object[] c = cands.get(i);
-            items[i] = ((Integer) c[4] == 1 ? "💳 " : "") + fecha((Integer) c[1]) + " · Doc " + c[0] + " · $ " + c[2] + "\n      " + c[3];
+            items[i] = ((Integer) c[4] == 1 ? "💳 " : "") + fecha((Integer) c[1]) + " · Doc " + c[0] + " · $ " + A54_Dinero.texto((Long) c[2]) + "\n      " + c[3];
         }
         new AlertDialog.Builder(ctx)
                 .setTitle("⚠ Ya hay " + cands.size() + " pago(s) desde el " + fecha(inicioVentanaLibre(v))
@@ -414,7 +414,7 @@ public final class A42_Vencimientos {
         for (int i = 0; i < cands.size(); i++) {
             Object[] c = cands.get(i);
             int fe = (Integer) c[1];
-            items[i] = ((Integer) c[4] == 1 ? "💳 " : "") + fecha(fe) + " · Doc " + c[0] + " · $ " + c[2] + "\n      " + c[3];
+            items[i] = ((Integer) c[4] == 1 ? "💳 " : "") + fecha(fe) + " · Doc " + c[0] + " · $ " + A54_Dinero.texto((Long) c[2]) + "\n      " + c[3];
         }
         new AlertDialog.Builder(ctx)
                 .setTitle("🔎 ¿Cuál es el pago de " + v.nombre + " (" + fecha(v.fecha) + ")?")
@@ -880,7 +880,7 @@ public final class A42_Vencimientos {
                 Integer v = valor(f, i);
                 bts[i].setText(nombres[i] + ":  " + (v == null ? "—" : fecha(v)));
             }
-            valorBt.setText("💲 Valor a pagar (opcional):  " + (f.valor == null ? "—" : "$ " + f.valor));
+            valorBt.setText("💲 Valor a pagar (opcional):  " + (f.valor == null ? "—" : "$ " + A54_Dinero.texto(f.valor)));
         };
         pintar[0].run();
         ScrollView scroll = new ScrollView(ctx);
@@ -906,19 +906,21 @@ public final class A42_Vencimientos {
     /** ⭐ (20-dic) Pide un valor (vacío = sin valor). */
     static void pedirValor(Context ctx, String titulo, Long actual, AlValor alAceptar) {
         EditText et = new EditText(ctx);
-        et.setInputType(InputType.TYPE_CLASS_NUMBER);
+        A54_Dinero.campo(et, false); // ⭐ v48
         et.setHint("Vacío = sin valor");
-        if (actual != null) et.setText(String.valueOf(actual));
+        if (actual != null) et.setText(A54_Dinero.editable(actual));
         new AlertDialog.Builder(ctx)
                 .setTitle(titulo)
                 .setView(et)
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Aceptar", (dd, w) -> {
-                    Long nv = null;
-                    try {
-                        long x = Long.parseLong(et.getText().toString().trim());
-                        if (x > 0) nv = x;
-                    } catch (Exception ignorada) { }
+                    String escrito = et.getText().toString().trim();
+                    Long nv = A54_Dinero.leer(escrito);
+                    if (nv == null && !escrito.isEmpty()) { // ⭐ v48: no borrar el valor por una cifra mal escrita
+                        A47_Aviso.makeText(ctx, A54_Dinero.AYUDA, Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    if (nv != null && nv <= 0) nv = null;
                     alAceptar.listo(nv);
                 })
                 .show();
@@ -951,7 +953,7 @@ public final class A42_Vencimientos {
             if (x.refActual != null) t.append("\n    📄 factura ").append(fechaCorta(x.refActual));
             if (x.refProxima != null) t.append(x.refActual != null ? " · " : "\n    ").append("➡ próxima ").append(fechaCorta(x.refProxima));
             if (x.suspension != null) t.append("\n    ⛔ suspensión ").append(fechaCorta(x.suspension));
-            if (x.valor != null) t.append("\n    💲 $ ").append(x.valor);
+            if (x.valor != null) t.append("\n    💲 $ ").append(A54_Dinero.texto(x.valor));
             if (x.periodoDesde != null || x.periodoHasta != null) t.append("\n    📊 período ").append(textoPeriodo(x.periodoDesde, x.periodoHasta));
             filas.add(t.toString());
         }
@@ -1310,8 +1312,8 @@ public final class A42_Vencimientos {
             }
             // ⭐ (20-dic, Jorge, BD v46) valor a pagar (de la factura) o estimado
             if (!v.esUnico() && v.valorAPagar() != null) {
-                t.append("\n💲 ").append(v.valorFactura != null ? "A pagar $ " + v.valorFactura
-                        : "≈ $ " + v.valorEstimado + " (estimado)");
+                t.append("\n💲 ").append(v.valorFactura != null ? "A pagar $ " + A54_Dinero.texto(v.valorFactura)
+                        : "≈ $ " + A54_Dinero.texto(v.valorEstimado) + " (estimado)");
             }
             // ⭐ (24-dic, Jorge, BD v47) período de consumo o de corte de la factura actual
             if (v.periodoDesde != null || v.periodoHasta != null) {
@@ -1746,8 +1748,8 @@ public final class A42_Vencimientos {
             cuenta2Bt.setText("➕ Segunda cuenta del pago: " + (cuenta2[0].isEmpty() ? "(ninguna)" : cuenta2[0]));
             Long real = facturaPend[0] != null ? facturaPend[0].valor
                     : (!nuevo && fecha[0] == v.fecha ? v.valorFactura : null);
-            estimadoBt.setText("💲 Valor estimado (opcional): " + (estimado[0] == null ? "—" : "$ " + estimado[0])
-                    + (real != null ? "\n💲 A pagar este período: $ " + real + " (de la factura)"
+            estimadoBt.setText("💲 Valor estimado (opcional): " + (estimado[0] == null ? "—" : "$ " + A54_Dinero.texto(estimado[0]))
+                    + (real != null ? "\n💲 A pagar este período: $ " + A54_Dinero.texto(real) + " (de la factura)"
                     : "\n   El real va en 🧾 Pago oportuno cuando llegue la factura"));
             for (Button b : new Button[]{pagoBt, bolsilloBt, cuenta2Bt, estimadoBt}) b.setVisibility(esUnico ? View.GONE : View.VISIBLE);
             periodoBt.setVisibility(esUnico ? View.GONE : View.VISIBLE);
@@ -2240,7 +2242,7 @@ public final class A42_Vencimientos {
                 String dl = desc.toLowerCase(Locale.ROOT);
                 boolean pago = val > 0 && (dl.contains("pago") || dl.contains("abono"));
                 filas.add((pago ? "💳 " : "") + String.format(Locale.ROOT, "%02d/%02d/%02d", fe % 100, (fe / 100) % 100,
-                        (fe / 10000) % 100) + " · Doc " + c.getString(1) + " · $ " + val + "\n      " + desc);
+                        (fe / 10000) % 100) + " · Doc " + c.getString(1) + " · $ " + A54_Dinero.texto(val) + "\n      " + desc);
             }
         } catch (Exception e) {
             filas.add("No se pudo leer la historia: " + e.getMessage());

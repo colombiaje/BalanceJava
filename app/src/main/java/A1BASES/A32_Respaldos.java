@@ -1237,6 +1237,8 @@ public class A32_Respaldos {
              java.io.Writer w = new java.io.OutputStreamWriter(new FileOutputStream(destino),
                      java.nio.charset.StandardCharsets.UTF_8)) {
             String[] columnas = c.getColumnNames();
+            // ⭐ (1-ene-2027, BD v48) el dinero sale en miles (350.4), sea cual sea la versión del respaldo.
+            boolean decimas = base.getVersion() >= 48;
             for (int i = 0; i < columnas.length; i++) {
                 if (i > 0) w.write(',');
                 w.write(celdaCsv(columnas[i]));
@@ -1245,7 +1247,7 @@ public class A32_Respaldos {
             while (c.moveToNext()) {
                 for (int i = 0; i < columnas.length; i++) {
                     if (i > 0) w.write(',');
-                    w.write(c.isNull(i) ? "" : celdaCsv(c.getString(i)));
+                    w.write(c.isNull(i) ? "" : celdaCsv(decimas ? A54_Dinero.celdaCsv(c, i, tabla, columnas[i]) : c.getString(i)));
                 }
                 w.write('\n');
                 filas++;

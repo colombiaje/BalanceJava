@@ -2937,8 +2937,7 @@ public class F2_Cuentas extends DialogFragment {
             cuentaConTransacciones_XTv.setText(a3_operacionesBD.soloSaldoInicialEnCero(cuentaSeleccionadaAqui)
                     ? "Solo saldo inicial en 0 · se puede borrar"
                     : cuentaConTransacciones_Result_ArrayList.size() + " transacciones · saldo $ "
-                            + String.format(new java.util.Locale("es", "CO"), "%,d",
-                                    a3_operacionesBD.saldoCuenta(cuentaSeleccionadaAqui))
+                            + A1BASES.A54_Dinero.texto(a3_operacionesBD.saldoCuenta(cuentaSeleccionadaAqui))
                             + " · no se puede borrar"); // ⭐ (28-nov, Jorge) con saldo
             transacciones_XLL.setVisibility(View.VISIBLE);
         }
@@ -3047,10 +3046,10 @@ public class F2_Cuentas extends DialogFragment {
         A1BASES.A39_FusionCuentas.Revision r = A1BASES.A39_FusionCuentas.revisar(ayudante.getReadableDatabase(), origen, destino);
         StringBuilder sb = new StringBuilder();
         sb.append("Origen (desaparece): ").append(r.nombreOrigen).append("\n  ").append(r.lineasOrigen)
-                .append(" líneas · saldo ").append(r.saldoOrigen).append(" · ").append(r.tipoOrigen).append('\n');
+                .append(" líneas · saldo ").append(A1BASES.A54_Dinero.texto(r.saldoOrigen)).append(" · ").append(r.tipoOrigen).append('\n');
         sb.append("Destino (queda): ").append(r.nombreDestino).append("\n  ").append(r.lineasDestino)
-                .append(" líneas · saldo ").append(r.saldoDestino).append(" · ").append(r.tipoDestino).append('\n');
-        sb.append("\nSaldo esperado de la destino: ").append(r.saldoOrigen + r.saldoDestino).append('\n');
+                .append(" líneas · saldo ").append(A1BASES.A54_Dinero.texto(r.saldoDestino)).append(" · ").append(r.tipoDestino).append('\n');
+        sb.append("\nSaldo esperado de la destino: ").append(A1BASES.A54_Dinero.texto(r.saldoOrigen + r.saldoDestino)).append('\n');
         if (r.saldosInicialesOrigen > 0 && r.saldosInicialesDestino > 0) {
             sb.append("Saldos iniciales: se suman en una sola línea.\n");
         }

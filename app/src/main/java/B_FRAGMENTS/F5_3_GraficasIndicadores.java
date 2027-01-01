@@ -165,7 +165,9 @@ public class F5_3_GraficasIndicadores extends DialogFragment {
         inicializarViews(inflarViews_View);
 
         a22QueryManager = new A22_QueryManager(getActivity());
-        presupuestoTotal = sharedPreferences.getInt(KEY_PRESUPUESTO, PRESUPUESTO_DEFAULT);
+        // ⭐ v48: en décimas de mil. Clave nueva; si no existe, se parte del guardado en miles.
+        presupuestoTotal = sharedPreferences.getInt(KEY_PRESUPUESTO + "_decimas",
+                sharedPreferences.getInt(KEY_PRESUPUESTO, PRESUPUESTO_DEFAULT) * A1BASES.A54_Dinero.ESCALA);
 
         salidaEsteFragment_XBt.setOnClickListener(v -> dismiss());
         if (calculadoraLibre_XBt != null) {
@@ -463,6 +465,13 @@ public class F5_3_GraficasIndicadores extends DialogFragment {
         xAxis.setTextSize(11f);
 
         YAxis ejeIzquierdo = graficaComparacion_XBc.getAxisLeft();
+        // ⭐ v48: el eje se rotula en miles (los datos van en décimas de mil)
+        ejeIzquierdo.setValueFormatter(new ValueFormatter() {
+            @Override
+            public String getFormattedValue(float value) {
+                return A1BASES.A54_Dinero.texto(Math.round(value));
+            }
+        });
         ejeIzquierdo.setAxisMinimum(0f);
         ejeIzquierdo.setDrawGridLines(true);
         ejeIzquierdo.setGridColor(Color.parseColor("#E1E0D9"));
@@ -480,13 +489,13 @@ public class F5_3_GraficasIndicadores extends DialogFragment {
         if (deltaGraficaDepurado_XTv != null) {
             String signo = deltaDepurado >= 0 ? "+" : "";
             String signoPct = pctDepurado >= 0 ? "+" : "";
-            deltaGraficaDepurado_XTv.setText("Depurado " + signo + deltaDepurado + " (" + signoPct + df.format(pctDepurado) + "%)");
+            deltaGraficaDepurado_XTv.setText("Depurado " + signo + A1BASES.A54_Dinero.texto(deltaDepurado) + " (" + signoPct + df.format(pctDepurado) + "%)");
             deltaGraficaDepurado_XTv.setTextColor(deltaDepurado > 0 ? colorRojo : colorAzul);
         }
         if (deltaGraficaContable_XTv != null) {
             String signo = deltaContable >= 0 ? "+" : "";
             String signoPct = pctContable >= 0 ? "+" : "";
-            deltaGraficaContable_XTv.setText("Contable " + signo + deltaContable + " (" + signoPct + df.format(pctContable) + "%)");
+            deltaGraficaContable_XTv.setText("Contable " + signo + A1BASES.A54_Dinero.texto(deltaContable) + " (" + signoPct + df.format(pctContable) + "%)");
             deltaGraficaContable_XTv.setTextColor(deltaContable > 0 ? colorRojo : colorAzul);
         }
     }
@@ -503,9 +512,9 @@ public class F5_3_GraficasIndicadores extends DialogFragment {
             @Override
             public String getBarStackedLabel(float value, BarEntry stackedEntry) {
                 if (value == valorTramoAncla) {
-                    return String.valueOf(totalRedondeado);
+                    return A1BASES.A54_Dinero.texto(totalRedondeado);
                 }
-                return String.valueOf(Math.round(value));
+                return A1BASES.A54_Dinero.texto(Math.round(value));
             }
         };
     }
@@ -575,6 +584,13 @@ public class F5_3_GraficasIndicadores extends DialogFragment {
         });
 
         YAxis ejeIzquierdo = graficaTendencia_XLc.getAxisLeft();
+        // ⭐ v48: el eje se rotula en miles (los datos van en décimas de mil)
+        ejeIzquierdo.setValueFormatter(new ValueFormatter() {
+            @Override
+            public String getFormattedValue(float value) {
+                return A1BASES.A54_Dinero.texto(Math.round(value));
+            }
+        });
         ejeIzquierdo.setDrawGridLines(true);
         ejeIzquierdo.setGridColor(Color.parseColor("#E1E0D9"));
         ejeIzquierdo.setTextColor(Color.parseColor("#5D5A52"));

@@ -271,7 +271,7 @@ public class F3_1_VerInformePrincipal extends Fragment {
         try {
             java.util.LinkedHashMap<String, Long> totales =
                     A1BASES.A1_1_AyudanteBD.sumarSaldosPorLiquidez(db);
-            java.text.DecimalFormat formato = new java.text.DecimalFormat("#,##0");
+            A1BASES.A54_Dinero.Formato formato = new A1BASES.A54_Dinero.Formato(); // ⭐ v48
             // ⭐ (12-nov): la moneda configurada (F2 › 4) junto al título del resumen.
             StringBuilder texto = new StringBuilder("Liquidez en "
                     + A1BASES.A1_1_AyudanteBD.monedaConfigurada(db) + " — ");

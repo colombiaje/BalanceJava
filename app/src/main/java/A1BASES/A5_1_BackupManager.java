@@ -103,7 +103,7 @@ public class A5_1_BackupManager {
                     StringBuilder linea = new StringBuilder();
                     for (int i = 0; i < c.getColumnCount(); i++) {
                         if (i > 0) linea.append(",");
-                        linea.append(c.isNull(i) ? "" : textoCsv(c.getString(i)));
+                        linea.append(textoCsv(A54_Dinero.celdaCsv(c, i, A1_1_AyudanteBD.TABLE_FOTO_RENTA_ANUAL, c.getColumnName(i)))); // ⭐ v48
                     }
                     salida.write(linea.append("\n").toString());
                 }
@@ -143,7 +143,7 @@ public class A5_1_BackupManager {
                         StringBuilder linea = new StringBuilder();
                         for (int i = 0; i < c.getColumnCount(); i++) {
                             if (i > 0) linea.append(",");
-                            linea.append(c.isNull(i) ? "" : textoCsv(c.getString(i)));
+                            linea.append(textoCsv(A54_Dinero.celdaCsv(c, i, A1_1_AyudanteBD.TABLE_AJUSTE_RENTA, c.getColumnName(i)))); // ⭐ v48
                         }
                         salida.write(linea.append("\n").toString());
                     }
@@ -391,7 +391,7 @@ public class A5_1_BackupManager {
                                 TransaccionX.tipoTget_1DocumentoMetodoEnA5() + "," +
                                         TransaccionX.tipoTget_2ItemDocMetodoEnA5() + "," +
                                         // (1-nov) c3, c4, c10..c13 ya no van (ver ENCABEZADO_CSV_TRANSACCIONES).
-                                        TransaccionX.tipoTget_5ValorMetodoEnA5() + "," +
+                                        A54_Dinero.csv(TransaccionX.tipoTget_5ValorMetodoEnA5()) + "," +
                                         // ⭐ E0 (17-nov): una coma en la descripción corría la fila
                                         // de columnas y se perdía al restaurar; se cambia por espacio.
                                         textoCsv(TransaccionX.tipoTget_6DescripcionMetodoEnA5()) + "," +
@@ -562,7 +562,7 @@ public class A5_1_BackupManager {
                         escrituraDeArchivo_FileWriter.append("0000");escrituraDeArchivo_FileWriter.append(","); //1 documento
                         escrituraDeArchivo_FileWriter.append(String.valueOf(siguienteItemDocCero));escrituraDeArchivo_FileWriter.append(","); //2 item documento
                         siguienteItemDocCero++;
-                        escrituraDeArchivo_FileWriter.append(String.valueOf(transacciones_Cursor.getInt(2)));escrituraDeArchivo_FileWriter.append(",");//5 valor
+                        escrituraDeArchivo_FileWriter.append(A54_Dinero.csv(transacciones_Cursor.getLong(2)));escrituraDeArchivo_FileWriter.append(",");//5 valor
                         escrituraDeArchivo_FileWriter.append("Saldo inicial por cierre total");escrituraDeArchivo_FileWriter.append(",");// 6 descripcion
                         escrituraDeArchivo_FileWriter.append(stringFechaYHora );escrituraDeArchivo_FileWriter.append(","); // 7 fecha y hora
                         escrituraDeArchivo_FileWriter.append(""+dateCurrent_ArrayInteger[5]);escrituraDeArchivo_FileWriter.append(","); // 8 fecha inicial
@@ -705,7 +705,7 @@ public class A5_1_BackupManager {
                         escrituraDeArchivo.append("0000"); escrituraDeArchivo.append(","); // 1 documento
                         escrituraDeArchivo.append(String.valueOf(siguienteItemDocCero)); escrituraDeArchivo.append(","); // 2 item documento
                         siguienteItemDocCero++;
-                        escrituraDeArchivo.append(String.valueOf(transaccionesCursor.getInt(2))); escrituraDeArchivo.append(","); // 5 valor
+                        escrituraDeArchivo.append(A54_Dinero.csv(transaccionesCursor.getLong(2))); escrituraDeArchivo.append(","); // 5 valor
                         escrituraDeArchivo.append("Saldo inicial por cierre de algunas cuentas"); escrituraDeArchivo.append(","); // 6 descripcion
                         escrituraDeArchivo.append(stringFechaYHora); escrituraDeArchivo.append(","); // 7 fecha y hora
                         escrituraDeArchivo.append("" + dateCurrent_ArrayInteger[5]); escrituraDeArchivo.append(","); // 8 fecha inicial

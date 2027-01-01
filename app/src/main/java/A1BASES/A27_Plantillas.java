@@ -478,7 +478,7 @@ public final class A27_Plantillas {
                 StringBuilder linea = new StringBuilder();
                 for (int k = 0; k < 13; k++) {
                     if (k > 0) linea.append(",");
-                    String v = c.isNull(k) ? "" : c.getString(k);
+                    String v = c.isNull(k) ? "" : k == 11 ? A54_Dinero.csv(c.getLong(k)) : c.getString(k); // ⭐ v48: valor en miles
                     linea.append(campoCsv(v));
                 }
                 salida.write(linea.append("\n").toString());
@@ -543,7 +543,8 @@ public final class A27_Plantillas {
                 }
                 if (id == null) { omitidos++; continue; }
                 int valor = 0;
-                try { valor = Integer.parseInt(f[11].trim()); } catch (NumberFormatException ignorado) { }
+                Long leido = A54_Dinero.deCsv(f[11]); // ⭐ v48: el CSV va en miles
+                if (leido != null) valor = leido.intValue();
                 items.add(new NuevoItem(id, f[10].trim(), valor, f[12]));
             }
             if (items.isEmpty()) continue;

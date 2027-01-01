@@ -197,7 +197,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // ⭐ CAMBIO: versión 14 → 15 para disparar onUpgrade en dispositivos existentes — agrega
     // transacciones_inventario.costo_total (ver comentario de clase arriba y la migración
     // "if (oldVersion < 15)" en onUpgrade()).
-    public static final int version1BalanceSqlite_int_PSF = 47; // v47 facturas de vencimientos: período desde/hasta (24-dic); v46 vencimientos: valor estimado y valor a pagar de la factura (20-dic); v45 artículos normalizados (11-dic); v44 catálogo general de artículos (10-dic); v43 pasos: documento con que se registró (6-dic); v42 vencimientos: pasos trasladé/pagué y pendientes por registrar (4-dic); v41 vencimientos: cuenta de pago, bolsillo y segunda cuenta (4-dic); v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
+    public static final int version1BalanceSqlite_int_PSF = 48; // v48 miles con un decimal: dinero en décimas de mil (1-ene-2027); v47 facturas de vencimientos: período desde/hasta (24-dic); v46 vencimientos: valor estimado y valor a pagar de la factura (20-dic); v45 artículos normalizados (11-dic); v44 catálogo general de artículos (10-dic); v43 pasos: documento con que se registró (6-dic); v42 vencimientos: pasos trasladé/pagué y pendientes por registrar (4-dic); v41 vencimientos: cuenta de pago, bolsillo y segunda cuenta (4-dic); v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
 
     // ─────────────────────────────────────────────
     //  CONSTANTES DE LOS CATÁLOGOS DE GRUPO1/GRUPO2  ⭐ NUEVO v4
@@ -1832,7 +1832,9 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
             ContentValues cv = new ContentValues();
             for (String nombre : COLUMNAS_FOTO_RENTA) {
                 String v = campoPlantilla(d, col, nombre);
-                if (v == null) cv.putNull(nombre); else cv.put(nombre, v);
+                if (v == null) cv.putNull(nombre);
+                else if (A54_Dinero.esColumna(TABLE_FOTO_RENTA_ANUAL, nombre)) cv.put(nombre, A54_Dinero.deCsv(v)); // ⭐ v48
+                else cv.put(nombre, v);
             }
             // ⭐ (3-nov) Si el CSV trae el código del renglón, manda sobre el id interno.
             Long asignado = buscarRenglonPorCodigoEnAnio(db, campoPlantilla(d, col, "renglon_asignado_codigo"), anio);
@@ -2256,7 +2258,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     public static final String COLUMNA_CONTRAPARTIDAS_CSV = "contrapartidas";
 
     public static final String SQL_SELECT_AJUSTES_RENTA_CSV =
-            "SELECT " + String.join(", ", COLUMNAS_AJUSTE_RENTA) + ", (SELECT GROUP_CONCAT(k.cuenta_id || '=' || k.valor, ';') " +
+            "SELECT " + String.join(", ", COLUMNAS_AJUSTE_RENTA) + ", (SELECT GROUP_CONCAT(k.cuenta_id || '=' || (k.valor / 10.0), ';') " +
                     "FROM (SELECT cuenta_id, valor FROM " + TABLE_AJUSTE_RENTA_CONTRAPARTIDA + " k2 WHERE k2.sesion_id = " +
                     TABLE_AJUSTE_RENTA + ".sesion_id AND k2.registro = " + TABLE_AJUSTE_RENTA + ".registro ORDER BY orden) k) " +
                     "FROM " + TABLE_AJUSTE_RENTA + " ORDER BY anio_fiscal_afectado, sesion_id, registro";
@@ -2290,7 +2292,9 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
             ContentValues cv = new ContentValues();
             for (String nombre : COLUMNAS_AJUSTE_RENTA) {
                 String v = campoPlantilla(d, col, nombre);
-                if (v == null) cv.putNull(nombre); else cv.put(nombre, v);
+                if (v == null) cv.putNull(nombre);
+                else if (A54_Dinero.esColumna(TABLE_AJUSTE_RENTA, nombre)) cv.put(nombre, A54_Dinero.deCsv(v)); // ⭐ v48
+                else cv.put(nombre, v);
             }
             if (cv.get("diferencia") == null) cv.put("diferencia", 0);
             if (cv.get("borrador_generado") == null) cv.put("borrador_generado", 0);
@@ -2302,7 +2306,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                 String lista = campoPlantilla(d, col, COLUMNA_CONTRAPARTIDAS_CSV);
                 if (lista == null && campoPlantilla(d, col, "contrapartida_id") != null) {
                     String dif = campoPlantilla(d, col, "diferencia");
-                    lista = campoPlantilla(d, col, "contrapartida_id") + "=" + (dif == null ? "0" : String.valueOf(-Long.parseLong(dif)));
+                    lista = campoPlantilla(d, col, "contrapartida_id") + "=" + (dif == null || A54_Dinero.deCsv(dif) == null ? "0" : A54_Dinero.csv(-A54_Dinero.deCsv(dif)));
                 }
                 if (lista != null) {
                     int orden = 0;
@@ -2315,7 +2319,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                         ck.put("orden", ++orden);
                         ck.put("cuenta_id", kv[0].trim());
                         ck.put("cuenta_nombre", nombreDeCuenta(db, kv[0].trim()));
-                        ck.put("valor", kv[1].trim());
+                        ck.put("valor", A54_Dinero.deCsv(kv[1])); // ⭐ v48
                         db.insertWithOnConflict(TABLE_AJUSTE_RENTA_CONTRAPARTIDA, null, ck, SQLiteDatabase.CONFLICT_REPLACE);
                     }
                 }
@@ -2966,7 +2970,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                 " ORDER BY anio_fiscal, entidad, cuenta_id", null);
         try {
             while (c.moveToNext()) {
-                filas.add(new String[]{c.getString(0), c.getString(1), c.getString(2), c.getString(3), "", "", ""});
+                filas.add(new String[]{c.getString(0), c.getString(1), c.getString(2), A54_Dinero.csv(c.getLong(3)), "", "", ""}); // ⭐ v48
             }
         } finally {
             c.close();
@@ -3014,9 +3018,9 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                 if (db.insertWithOnConflict(TABLE_SOPORTE_RENTA, null, cv, SQLiteDatabase.CONFLICT_REPLACE) != -1L) filas++;
             } else {
                 String valor = campoPlantilla(d, col, "valor_certificado");
-                if (enteroPlantilla(cuenta) == null || valor == null) continue;
+                if (enteroPlantilla(cuenta) == null || valor == null || A54_Dinero.deCsv(valor) == null) continue;
                 cv.put("cuenta_id", cuenta);
-                cv.put("valor_certificado", valor);
+                cv.put("valor_certificado", A54_Dinero.deCsv(valor)); // ⭐ v48
                 if (db.insertWithOnConflict(TABLE_SOPORTE_RENTA_CONCEPTO, null, cv, SQLiteDatabase.CONFLICT_REPLACE) != -1L) filas++;
             }
         }
@@ -4343,6 +4347,13 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
             asegurarVencimientos(db);
         }
 
+        // ⭐ NUEVO (1-ene-2027, Jorge): versión 48 — miles con un decimal. Va DESPUÉS de todas las
+        // migraciones anteriores (que trabajan en miles) y corre una sola vez, dentro de la
+        // transacción de onUpgrade: o queda completa o la base sigue como estaba.
+        if (oldVersion < 48) {
+            pasarADecimasDeMil(db);
+        }
+
         // ⭐ NUEVO (3-dic, BD v40): SIEMPRE al final de cualquier actualización, para que las
         // tablas creadas o recreadas por las migraciones también queden vigiladas.
         asegurarRegistroCambios(db);
@@ -4355,6 +4366,36 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     //  si hubo cambios reales. Idempotente.
     // ─────────────────────────────────────────────
     public static final String TABLE_REGISTRO_CAMBIOS = "registro_cambios";
+
+    /**
+     * ⭐ NUEVO (1-ene-2027, Jorge, BD v48): multiplica por 10 todas las columnas de dinero
+     * (A54_Dinero.COLUMNAS). Ningún valor cambia: 350 (miles) queda 350,0. Coteja cada columna; si
+     * una suma no da exactamente 10 veces la anterior, lanza excepción y no se migra nada.
+     * NO es idempotente: solo se llama desde onUpgrade con oldVersion < 48 (en onCreate las tablas
+     * nacen vacías).
+     */
+    private static void pasarADecimasDeMil(SQLiteDatabase db) {
+        for (java.util.Map.Entry<String, String[]> t : A54_Dinero.COLUMNAS.entrySet()) {
+            for (String col : t.getValue()) {
+                if (!columnaEn(db, t.getKey(), col)) {
+                    throw new IllegalStateException("Migración v48: no existe " + t.getKey() + "." + col);
+                }
+                double antes = sumaAbsoluta(db, t.getKey(), col);
+                db.execSQL("UPDATE " + t.getKey() + " SET " + col + " = " + col + " * 10 WHERE " + col + " <> 0");
+                double despues = sumaAbsoluta(db, t.getKey(), col);
+                if (Math.abs(despues - antes * 10) > 0.01 + antes * 1e-9) {
+                    throw new IllegalStateException("Migración v48: " + t.getKey() + "." + col + " no cuadró ("
+                            + antes + " → " + despues + ")");
+                }
+            }
+        }
+    }
+
+    private static double sumaAbsoluta(SQLiteDatabase db, String tabla, String col) {
+        try (android.database.Cursor c = db.rawQuery("SELECT TOTAL(ABS(" + col + ")) FROM " + tabla, null)) {
+            return c.moveToFirst() ? c.getDouble(0) : 0;
+        }
+    }
 
     static void asegurarRegistroCambios(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_REGISTRO_CAMBIOS

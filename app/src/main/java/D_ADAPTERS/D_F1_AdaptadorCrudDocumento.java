@@ -86,7 +86,8 @@ public class D_F1_AdaptadorCrudDocumento extends ArrayAdapter<A3_2_TipoTransacci
         }
 
         if (columnasVisibles.contains(4)) {
-            vTlistItem_5.setText("" + Integer.toString(registroTD.tipoTget_5ValorMetodoEnA5()));
+            vTlistItem_5.setText(A1BASES.A54_Dinero.texto(registroTD.tipoTget_5ValorMetodoEnA5()));
+            A1BASES.A54_Dinero.letra(vTlistItem_5, android.util.TypedValue.COMPLEX_UNIT_SP, 14, 8);
         } else {
             vTlistItem_5.setVisibility(View.GONE);
         }
@@ -148,12 +149,12 @@ public class D_F1_AdaptadorCrudDocumento extends ArrayAdapter<A3_2_TipoTransacci
             saldoTras.setVisibility(View.VISIBLE);
             if (contrario) {
                 // ⭐ (16-nov, Jorge): saldo contrario a la naturaleza de la cuenta → alerta.
-                saldoTras.setText("= " + saldos[position]); // (16-nov, Jorge) sin ⚠: basta el rojo
+                saldoTras.setText("= " + A1BASES.A54_Dinero.texto(saldos[position])); // (16-nov, Jorge) sin ⚠: basta el rojo
                 saldoTras.setBackgroundResource(R.drawable.bg_saldo_contrario);
                 saldoTras.setTextColor(android.graphics.Color.WHITE);
                 saldoTras.setTypeface(null, android.graphics.Typeface.BOLD);
             } else {
-                saldoTras.setText("= " + saldos[position]);
+                saldoTras.setText("= " + A1BASES.A54_Dinero.texto(saldos[position]));
             }
         }
 

@@ -83,11 +83,11 @@ public final class A29_AdministrarPlantillasDialogo {
             A27_Plantillas.Item m = porCuenta.get(d.cuentaId);
             String nombre = d.concepto;
             if (m == null) {
-                lineas.add("+ " + nombre + " " + d.signo + d.valor + " (nuevo)");
+                lineas.add("+ " + nombre + " " + d.signo + A54_Dinero.texto(d.valor) + " (nuevo)");
                 continue;
             }
             if (!m.signo.equals(d.signo) || Math.abs(m.valor) != d.valor) {
-                lineas.add("• " + nombre + ": " + m.signo + Math.abs(m.valor) + " → " + d.signo + d.valor);
+                lineas.add("• " + nombre + ": " + m.signo + A54_Dinero.texto(Math.abs(m.valor)) + " → " + d.signo + A54_Dinero.texto(d.valor));
             }
             String cm = m.concepto == null ? "" : m.concepto.trim();
             if (!cm.equalsIgnoreCase(d.concepto == null ? "" : d.concepto.trim())) {
@@ -251,7 +251,7 @@ public final class A29_AdministrarPlantillasDialogo {
         List<EditText> campos = new ArrayList<>();
         for (A27_Plantillas.Item it : items) {
             campos.add(campoTexto(raiz, (it.cuenta == null ? "(cuenta no existe)" : it.cuenta) +
-                    "  " + it.signo + it.valor, it.concepto == null ? "" : it.concepto));
+                    "  " + it.signo + A54_Dinero.texto(it.valor), it.concepto == null ? "" : it.concepto));
         }
         new AlertDialog.Builder(ctx)
                 .setTitle("Conceptos de \"" + p.nombre + "\"")

@@ -132,7 +132,7 @@ public class B11_DocumentCalculator {
         DiferenciaResult r = new DiferenciaResult();
         try {
             r.valorAc = (strFisico == null || strFisico.isEmpty())
-                    ? 0 : Integer.parseInt(strFisico);
+                    ? 0 : A1BASES.A54_Dinero.entero(strFisico);
 
             if (r.valorAc != 0) {
                 r.diferenciaAConciliar = sAcActual - r.valorAc;
@@ -241,9 +241,9 @@ public class B11_DocumentCalculator {
         int valorEntero = 0;
         try {
             if ("-".equals(signo)) {
-                valorEntero = Integer.parseInt("-" + valorStr);
+                valorEntero = A1BASES.A54_Dinero.entero("-" + valorStr);
             } else {
-                valorEntero = Integer.parseInt(valorStr);
+                valorEntero = A1BASES.A54_Dinero.entero(valorStr);
             }
         } catch (NumberFormatException e) {
             Log.e(TAG, "Valor inválido: " + valorStr, e);

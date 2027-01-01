@@ -214,7 +214,7 @@ public class SeeDocumentUnit {
     // Popula los campos de entrada con los datos del ítem seleccionado
     private void loadItemIntoFields(int position) {
         int valor = f1.listaDocumento_ArrayLTT.get(position).tipoT_5Value_Integer;
-        f1.valor_XEt.setText("" + (valor < 0 ? valor * -1 : valor));
+        f1.valor_XEt.setText(A1BASES.A54_Dinero.editable(Math.abs(valor)));
 
         f1.signo_XSp.setSelection(
                 f1.signos_ListString.indexOf(

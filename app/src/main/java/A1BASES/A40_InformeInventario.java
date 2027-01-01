@@ -126,7 +126,14 @@ public final class A40_InformeInventario {
 
     private static String precio(long costo, BigDecimal unidadesReales) {
         if (unidadesReales.signum() == 0) return "—";
-        return BigDecimal.valueOf(Math.abs(costo)).divide(unidadesReales.abs(), 3, RoundingMode.HALF_UP).toPlainString();
+        // ⭐ v48: costo en décimas de mil → precio en miles (punto decimal: así lo lee Excel)
+        return BigDecimal.valueOf(Math.abs(costo), 1).divide(unidadesReales.abs(), 3, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    /** ⭐ v48: precio para pantalla y PDF (coma decimal). */
+    private static String precioVisible(long costo, BigDecimal unidadesReales) {
+        if (unidadesReales.signum() == 0) return "—";
+        return A54_Dinero.precio(BigDecimal.valueOf(Math.abs(costo)).divide(unidadesReales.abs(), 4, RoundingMode.HALF_UP).doubleValue());
     }
 
     private static String fecha(int f) {
@@ -149,12 +156,12 @@ public final class A40_InformeInventario {
         for (Map.Entry<Long, List<Fila>> e : grupos.entrySet()) {
             long[] k = h.comparacionContableInventario(db, e.getKey());
             long dif = k[0] - k[1];
-            l.add(new Linea("G", new String[]{e.getValue().get(0).cuenta, "", String.valueOf(k[0]),
-                    dif == 0 ? "✓ cuadra" : "Dif. " + dif, k[2] > 0 ? k[2] + " 📦" : "", ""}, null));
+            l.add(new Linea("G", new String[]{e.getValue().get(0).cuenta, "", A54_Dinero.texto(k[0]),
+                    dif == 0 ? "✓ cuadra" : "Dif. " + A54_Dinero.texto(dif), k[2] > 0 ? k[2] + " 📦" : "", ""}, null));
             for (Fila f : e.getValue()) {
                 BigDecimal u = real(f.unidades, f.decimales);
                 l.add(new Linea("A", new String[]{"   " + nombreArticulo(f), u.toPlainString(),
-                        String.valueOf(f.costo), precio(f.costo, u), String.valueOf(f.movimientos), fecha(f.ultimo)}, f));
+                        A54_Dinero.texto(f.costo), precioVisible(f.costo, u), String.valueOf(f.movimientos), fecha(f.ultimo)}, f));
             }
         }
         return l;
@@ -190,12 +197,12 @@ public final class A40_InformeInventario {
                 totalM += f.movimientos;
                 ultimo = Math.max(ultimo, f.ultimo);
                 l.add(new Linea("A", new String[]{"   " + f.cuenta + " · " + nombreArticulo(f),
-                        u.toPlainString(), String.valueOf(f.costo), precio(f.costo, u),
+                        u.toPlainString(), A54_Dinero.texto(f.costo), precioVisible(f.costo, u),
                         String.valueOf(f.movimientos), fecha(f.ultimo)}, f));
             }
             if (g.size() > 1) {
-                l.add(new Linea("T", new String[]{"   Total", totalU.toPlainString(), String.valueOf(totalC),
-                        precio(totalC, totalU), String.valueOf(totalM), fecha(ultimo)}, null));
+                l.add(new Linea("T", new String[]{"   Total", totalU.toPlainString(), A54_Dinero.texto(totalC),
+                        precioVisible(totalC, totalU), String.valueOf(totalM), fecha(ultimo)}, null));
             }
         }
         return l;
@@ -526,7 +533,7 @@ public final class A40_InformeInventario {
                     String a1 = porArticulo ? grupo(f) : f.cuenta;
                     String a2 = porArticulo ? f.cuenta : f.articulo.trim();
                     saldos.filas.add(new String[]{a1, a2, f.unidad, u.toPlainString(),
-                            String.valueOf(f.costo), "—".equals(pr) ? "" : pr, String.valueOf(f.movimientos), iso(f.ultimo)});
+                            A54_Dinero.csv(f.costo), "—".equals(pr) ? "" : pr, String.valueOf(f.movimientos), iso(f.ultimo)});
                 }
                 try (Cursor c = db.rawQuery("SELECT " + A12_InventarioHelper.SQL_FECHA_LINEA + ", t.c1_Documento,"
                         + " cu.Cuenta, i.nombre, IFNULL(i.unidad, ''), IFNULL(i.decimales, 0), ti.unidades, ti.costo_total,"
@@ -551,7 +558,7 @@ public final class A40_InformeInventario {
                                 iso, iso.isEmpty() ? "" : iso.substring(0, 4),
                                 iso.isEmpty() ? "" : iso.substring(0, 7), c.getString(1),
                                 c.getString(4), u.signum() < 0 ? "Salida" : "Entrada",
-                                u.toPlainString(), String.valueOf(costo), "—".equals(pr) ? "" : pr, c.getString(8)});
+                                u.toPlainString(), A54_Dinero.csv(costo), "—".equals(pr) ? "" : pr, c.getString(8)});
                     }
                 }
             } finally {
