@@ -153,6 +153,14 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
 - **Orden:** (1) cierre 2026 en la app REAL, en miles, como está; (2) prueba completa en 'Balance prueba'; (3) solo cuando todo coincida, se pasa la app real.
 - **Saldos iniciales 2027 más reales:** tras el cierre y la migración, pantalla 'Ajustar saldos iniciales': Jorge escribe el saldo exacto al 31/12 (extracto/certificado) por cuenta; se corrige el doc 0 y la diferencia va a **'PAT Rentabilidad sana'** (cuenta de patrimonio de Jorge) para que la partida doble cuadre.
 
+### Avance de la prueba (1-ene-2027)
+- **Etapa 1 hecha, por probar** (rama `prueba-decimal`, commit 5ed08ca, build 251): app "Balance prueba" aislada, todavía en miles y BD v47.
+  - `gradle.properties › appPrueba=true` SOLO en `prueba-decimal` (en `pruebas`/`desarrollo` debe quedar false al fusionar). `A1BASES/A53_Entorno.java` centraliza carpeta, autoridad de archivos y ES_PRUEBA.
+  - Causa del aislamiento: las dos apps compartirían la carpeta `Balance` y las carpetas de Drive, cuya rotación borra copias. La prueba usa `Balance prueba`, prefijo PRUEBA, sin Drive/Sheets ni avisos; Respaldos › Restaurar (este equipo) lista también los de la app real y los .db de Descargas.
+  - Compilar: `gh workflow run build-apk.yml -R colombiaje/BalanceJava --ref prueba-decimal -f rama=prueba-decimal`. El APK también sale como build-N: decir siempre a Jorge cuál app es.
+- **Etapa 2 (siguiente):** BD v48 ×10 + escribir y ver con decimal en F1, F2, F3 y conciliación. Por confirmar con Jorge: punto con 3 dígitos ('19.824') y tolerancia de conciliación (`A41.TOLERANCIA` = 1 mil hoy).
+- En décimas de mil el int32 llega a ~$214.000 millones: no hace falta pasar a long para esta opción.
+
 ### Decisión (27-dic, Jorge)
 - 2026 se cierra en miles, sin cambios (renta AG 2026 se declara ago–oct 2027). Los certificados prevalecen y se cotejan por total (pregunta 1 respondida; `soporte_renta.valor_certificado` ya existe).
 - Efecto del redondeo en cifras sin certificado: ±$9.000 típico con 1.000 movimientos (máx. realista ~±$27.000); se ajusta a mano al declarar si hace falta.
