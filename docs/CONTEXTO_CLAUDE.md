@@ -154,11 +154,17 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
 - **Saldos iniciales 2027 más reales:** tras el cierre y la migración, pantalla 'Ajustar saldos iniciales': Jorge escribe el saldo exacto al 31/12 (extracto/certificado) por cuenta; se corrige el doc 0 y la diferencia va a **'PAT Rentabilidad sana'** (cuenta de patrimonio de Jorge) para que la partida doble cuadre.
 
 ### Avance de la prueba (1-ene-2027)
-- **Etapa 1 hecha, por probar** (rama `prueba-decimal`, commit 5ed08ca, build 251): app "Balance prueba" aislada, todavía en miles y BD v47.
+- **Etapa 1 PROBADA OK** (saldos iguales; rama `prueba-decimal`, commit 5ed08ca, build 251): app "Balance prueba" aislada, todavía en miles y BD v47.
   - `gradle.properties › appPrueba=true` SOLO en `prueba-decimal` (en `pruebas`/`desarrollo` debe quedar false al fusionar). `A1BASES/A53_Entorno.java` centraliza carpeta, autoridad de archivos y ES_PRUEBA.
   - Causa del aislamiento: las dos apps compartirían la carpeta `Balance` y las carpetas de Drive, cuya rotación borra copias. La prueba usa `Balance prueba`, prefijo PRUEBA, sin Drive/Sheets ni avisos; Respaldos › Restaurar (este equipo) lista también los de la app real y los .db de Descargas.
   - Compilar: `gh workflow run build-apk.yml -R colombiaje/BalanceJava --ref prueba-decimal -f rama=prueba-decimal`. El APK también sale como build-N: decir siempre a Jorge cuál app es.
-- **Etapa 2 (siguiente):** BD v48 ×10 + escribir y ver con decimal en F1, F2, F3 y conciliación. Por confirmar con Jorge: punto con 3 dígitos ('19.824') y tolerancia de conciliación (`A41.TOLERANCIA` = 1 mil hoy).
+- **Etapa 2 hecha, por probar** (rama `prueba-decimal`, commit 8e0b00e, build 253, BD v48):
+  - `A1BASES/A54_Dinero.java` = única puerta entre la cifra guardada (décimas de mil) y el texto: `texto` (pantalla), `editable` (campos), `leer`/`entero`/`largo` (entrada), `csv`/`deCsv`, `campo` (teclado). Su mapa `COLUMNAS` lo usan la migración y las exportaciones. Regla: nada de dinero se convierte a texto ni se lee fuera de esa clase.
+  - Decisiones de Jorge (1-ene): formato colombiano, coma decimal y punto de miles (19.824 = diecinueve mil… miles); conciliación cuadra con diferencia de hasta $100.
+  - Criterios de Claude: un punto con un solo dígito ('350.4') se entiende como decimal; dos decimales se rechazan; el ',0' no se muestra.
+  - ⚠ `foto_renta_anual.movimientos` es un CONTEO: no se multiplica (el inventario de abajo lo lista por error).
+  - CSV en miles con punto decimal (350.4): los viejos se leen igual, sin marcar unidad.
+- **Falta antes de pasar a la app real:** Sheets (A33/A36 leen y escriben `c5_Valor` en crudo; en la prueba está cerrado); redondeo a mil del formulario 210; unidades de inventario (siguen con punto decimal: preguntar); ensayo del cierre 2026; pantalla 'Ajustar saldos iniciales'.
 - En décimas de mil el int32 llega a ~$214.000 millones: no hace falta pasar a long para esta opción.
 
 ### Decisión (27-dic, Jorge)
