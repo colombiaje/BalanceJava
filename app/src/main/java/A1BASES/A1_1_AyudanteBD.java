@@ -230,6 +230,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // Constructor
     public A1_1_AyudanteBD(Context context, String name, Object o, int i) {
         super(context, balanceSqlite_String_PSF, null, version1BalanceSqlite_int_PSF);
+        A32_Respaldos.copiarAntesDelDecimal(context); // ⭐ (2-ene-2027) antes de que alguien abra la base
     }
 
     // ─────────────────────────────────────────────
@@ -4481,6 +4482,11 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         // transacción de onUpgrade: o queda completa o la base sigue como estaba.
         asegurarSaldoReal(db); // ⭐ (2-ene-2027, BD v49) antes de la 48: la tabla ya está en A54_Dinero.COLUMNAS
         if (oldVersion < 48) {
+            // Sin copia de la base en miles no se convierte: la transacción se deshace y queda como estaba.
+            if (A32_Respaldos.falloCopiaDecimal != null) {
+                throw new IllegalStateException("No se pudo copiar la base antes de pasarla a decimales: "
+                        + A32_Respaldos.falloCopiaDecimal);
+            }
             pasarADecimasDeMil(db);
         }
 

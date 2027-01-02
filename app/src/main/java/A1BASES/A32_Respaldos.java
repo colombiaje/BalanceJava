@@ -559,6 +559,55 @@ public class A32_Respaldos {
         return destino;
     }
 
+    /**
+     * ⭐ NUEVO (2-ene-2027, Jorge): una base en miles (BD ≤ v47) se convierte a décimas al abrirla y la
+     * versión anterior de la app ya no puede leerla. Antes de abrirla por primera vez se guarda una copia
+     * verificada "antes-del-decimal" (no entra en la rotación de las demás). Una sola vez por proceso; si
+     * la base ya está convertida no hace nada.
+     */
+    static volatile String falloCopiaDecimal = null;
+    private static boolean revisadoDecimal = false;
+
+    static synchronized void copiarAntesDelDecimal(Context context) {
+        if (revisadoDecimal || context == null) return;
+        revisadoDecimal = true;
+        File base = context.getDatabasePath(A1_1_AyudanteBD.balanceSqlite_String_PSF);
+        if (!base.exists() || base.length() == 0) return;
+        String error = null;
+        try {
+            SQLiteDatabase db = SQLiteDatabase.openDatabase(base.getAbsolutePath(), null,
+                    SQLiteDatabase.OPEN_READWRITE | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
+            try {
+                int version = db.getVersion();
+                if (version < 1 || version >= 48) return;
+                String nombre = equipo(context) + "_antes-del-decimal_v" + version + "_"
+                        + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".db";
+                // La carpeta de respaldos; si no se puede escribir, la interna de la app.
+                for (File carpeta : new File[]{carpetaLocal(), context.getFilesDir()}) {
+                    File destino = new File(carpeta, nombre);
+                    try {
+                        if (!carpeta.exists() && !carpeta.mkdirs()) throw new IllegalStateException("sin carpeta " + carpeta);
+                        copiarBase(context, db, destino);
+                        Revision rv = revisarCandidato(destino);
+                        if (!rv.ok || rv.version != version) throw new IllegalStateException("copia no válida: " + rv.mensaje);
+                        Log.w(TAG, "Copia antes del decimal: " + destino);
+                        return;
+                    } catch (Exception e) {
+                        destino.delete();
+                        error = e.getMessage();
+                        Log.e(TAG, "No se pudo copiar en " + carpeta, e);
+                    }
+                }
+            } finally {
+                db.close();
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "No se pudo revisar la base antes del decimal", e);
+            error = e.getMessage();
+        }
+        falloCopiaDecimal = error == null ? "error desconocido" : error;
+    }
+
     /** Revisión de un respaldo candidato antes de restaurarlo. */
     public static class Revision {
         public boolean ok;
