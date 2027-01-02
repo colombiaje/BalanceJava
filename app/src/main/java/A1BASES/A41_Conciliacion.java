@@ -53,7 +53,7 @@ public final class A41_Conciliacion {
     private static final String T = A1_1_AyudanteBD.TABLE_CONCILIACION;
     private static final String M = A1_1_AyudanteBD.TABLE_CONCILIACION_MARCAS;
     private static final String FECHA = A12_InventarioHelper.SQL_FECHA_LINEA; // usa el alias t
-    /** Diferencia (en miles) que se acepta como redondeo. */
+    /** Diferencia que se acepta como redondeo: 1 décima de mil = $100 (Jorge, 1-ene-2027; antes $1.000). */
     private static final long TOLERANCIA = 1;
 
     /** Una sola conexión para A41 (evita abrir una por cada consulta). */
@@ -73,12 +73,12 @@ public final class A41_Conciliacion {
 
     /** (30-nov) Saldo del banco ya escrito: no vacío y, si redondea a 0 mil, que sea un 0 exacto. */
     static boolean bancoEscrito(Long pesos) {
-        return pesos != null && (pesos == 0 || aMiles(pesos) != 0);
+        return pesos != null && (pesos == 0 || aDecimas(pesos) != 0);
     }
 
-    /** Pesos corrientes → miles, al mil más cercano con la mitad hacia arriba (10.500 → 11). */
-    static long aMiles(long pesosSinSigno) {
-        return (Math.abs(pesosSinSigno) + 500) / 1000;
+    /** ⭐ v48: pesos corrientes → décimas de mil, al $100 más cercano (10.550 → 10,6). */
+    static long aDecimas(long pesosSinSigno) {
+        return A54_Dinero.dePesos(pesosSinSigno);
     }
 
     static long libros(SQLiteDatabase db, long cuentaId, int corte) {
@@ -220,7 +220,7 @@ public final class A41_Conciliacion {
         if (Math.abs(dif) % 9 == 0) {
             long correcto = valor - dif;
             if (Long.signum(correcto) == Long.signum(valor) && esTransposicion(Math.abs(valor), Math.abs(correcto))) {
-                return "c3: ¿cifras intercambiadas? debería ser $ " + correcto;
+                return "c3: ¿cifras intercambiadas? debería ser $ " + A54_Dinero.texto(correcto);
             }
         }
         return null;
@@ -425,21 +425,21 @@ public final class A41_Conciliacion {
             long hoyLibros = libros(db, id, e.fechaUltima);
             if (hoyLibros != e.librosUltimo) {
                 cuadre = "⚠ Modificada después de conciliar al " + fecha(e.fechaUltima)
-                        + ": libros $ " + hoyLibros + " (eran $ " + e.librosUltimo + ")";
+                        + ": libros $ " + A54_Dinero.texto(hoyLibros) + " (eran $ " + A54_Dinero.texto(e.librosUltimo) + ")";
             } else {
                 // ⭐ (30-nov, Jorge) Valores del cuadre al frente de la fecha.
                 cuadre = "✓ Conciliada al " + fecha(e.fechaUltima)
-                        + " · Libros $ " + e.librosUltimo + " · Banco $ " + e.bancoUltimo
-                        + " · Dif. $ " + e.diferenciaAceptada
+                        + " · Libros $ " + A54_Dinero.texto(e.librosUltimo) + " · Banco $ " + A54_Dinero.texto(e.bancoUltimo)
+                        + " · Dif. $ " + A54_Dinero.texto(e.diferenciaAceptada)
                         + fechaHoraRegistro(db, id);
             }
         }
         if (!bancoEscrito(e.bancoPesos)) return cuadre;
-        long banco = e.signo * aMiles(e.bancoPesos);
+        long banco = e.signo * aDecimas(e.bancoPesos);
         long dif = libros(db, id, e.corte) - banco;
         String curso = Math.abs(dif) <= TOLERANCIA
                 ? "⏳ Al " + fecha(e.corte) + " cuadra (falta confirmar)"
-                : "⏳ Al " + fecha(e.corte) + " no cuadra: diferencia $ " + dif;
+                : "⏳ Al " + fecha(e.corte) + " no cuadra: diferencia $ " + A54_Dinero.texto(dif);
         return cuadre + "\n" + curso;
     }
 
@@ -585,7 +585,7 @@ public final class A41_Conciliacion {
         int relleno = (int) (10 * d);
         final int wFecha = (int) Math.ceil(Math.max(tp.measureText("00/00"), tp.measureText("Fecha"))) + relleno;
         final int wDoc = (int) Math.ceil(Math.max(tp.measureText("00000"), tp.measureText("Doc"))) + relleno;
-        final int wValor = (int) Math.ceil(Math.max(tp.measureText("$ -00000"), tp.measureText("Valor"))) + relleno;
+        final int wValor = (int) Math.ceil(Math.max(tp.measureText("$ -00.000,0"), tp.measureText("Valor"))) + relleno;
         final int wCb = (int) (40 * d);
 
         final List<Linea> datos = new ArrayList<>();
@@ -648,7 +648,7 @@ public final class A41_Conciliacion {
 
                 fe.setText(fechaFila(li.fecha, li.fecha)); // dd/mm
                 doc.setText(li.documento);
-                val.setText("$ " + li.valor);
+                val.setText("$ " + A54_Dinero.texto(li.valor));
                 val.setTextColor(Color.parseColor(li.valor < 0 ? "#D32F2F" : "#2E7D32"));
                 desc.setText(li.descripcion);
                 cb.setOnCheckedChangeListener(null);
@@ -764,7 +764,7 @@ public final class A41_Conciliacion {
                 ultimaCuentaId = e.cuentaId;
                 if (dialogo.isShowing()) dialogo.dismiss();
                 A1BASES.A47_Aviso.makeText(ctx, "✓ " + e.cuenta + ": conciliada al " + fecha(e.corte)
-                        + (dif != 0 ? " (redondeo $ " + dif + ")" : ""), Toast.LENGTH_LONG).show();
+                        + (dif != 0 ? " (redondeo $ " + A54_Dinero.texto(dif) + ")" : ""), Toast.LENGTH_LONG).show();
                 mostrar(ctx, acciones);
             } catch (Exception ex) {
                 e.cerrada = false;
@@ -786,15 +786,15 @@ public final class A41_Conciliacion {
             // ⭐ (30-nov, bug de Jorge) Menos de 500 pesos redondea a 0 mil: con libros en 0 el primer
             // dígito ya "cuadraba" y sacaba al usuario. Se toma como saldo aún sin escribir, salvo
             // un "0" exacto (banco en cero de verdad).
-            Long bancoMiles = !bancoEscrito(e.bancoPesos) ? null : e.signo * aMiles(e.bancoPesos);
+            Long bancoMiles = !bancoEscrito(e.bancoPesos) ? null : e.signo * aDecimas(e.bancoPesos);
             if (e.fechaUltima == null) {
                 ultima.setText("Nunca conciliada.");
             } else {
                 long libAntes = libros(db, e.cuentaId, e.fechaUltima);
-                String txt = "Último cuadre: " + fecha(e.fechaUltima) + " · libros $ " + e.librosUltimo
-                        + (e.diferenciaAceptada != 0 ? " · dif. aceptada $ " + e.diferenciaAceptada : "");
+                String txt = "Último cuadre: " + fecha(e.fechaUltima) + " · libros $ " + A54_Dinero.texto(e.librosUltimo)
+                        + (e.diferenciaAceptada != 0 ? " · dif. aceptada $ " + A54_Dinero.texto(e.diferenciaAceptada) : "");
                 if (libAntes != e.librosUltimo) {
-                    txt += "\n⚠ Los libros a esa fecha cambiaron: hoy suman $ " + libAntes
+                    txt += "\n⚠ Los libros a esa fecha cambiaron: hoy suman $ " + A54_Dinero.texto(libAntes)
                             + ". Se modificó algo ya conciliado.";
                 }
                 ultima.setText(txt);
@@ -802,7 +802,7 @@ public final class A41_Conciliacion {
             corteBt.setText("📅 Corte: " + fecha(e.corte));
             signoBt.setText(e.signo < 0 ? "−" : "+");
             int despues = lineasDespuesDelCorte(db, e.cuentaId, e.corte);
-            resumen.setText("Libros $ " + lib + "   ·   Banco " + (bancoMiles == null ? "—" : "$ " + bancoMiles)
+            resumen.setText("Libros $ " + A54_Dinero.texto(lib) + "   ·   Banco " + (bancoMiles == null ? "—" : "$ " + A54_Dinero.texto(bancoMiles))
                     + (despues > 0 ? "\n(" + despues + " línea(s) después del corte no cuentan)" : ""));
             boolean corteValido = e.fechaUltima == null || e.corte >= e.fechaUltima;
             if (!corteValido) {
@@ -817,10 +817,10 @@ public final class A41_Conciliacion {
                     estadoTv.setText("✓ Cuadra · se guarda en 2 s (sigue escribiendo si falta)");
                     estadoTv.setTextColor(Color.parseColor("#2E7D32"));
                 } else if (Math.abs(dif) <= TOLERANCIA) {
-                    estadoTv.setText("≈ Cuadra (redondeo $ " + dif + ") · se guarda en 2 s (sigue escribiendo si falta)");
+                    estadoTv.setText("≈ Cuadra (redondeo $ " + A54_Dinero.texto(dif) + ") · se guarda en 2 s (sigue escribiendo si falta)");
                     estadoTv.setTextColor(Color.parseColor("#2E7D32"));
                 } else {
-                    estadoTv.setText("⚠ Diferencia $ " + dif + "  (libros − banco)");
+                    estadoTv.setText("⚠ Diferencia $ " + A54_Dinero.texto(dif) + "  (libros − banco)");
                     estadoTv.setTextColor(Color.parseColor("#C62828"));
                 }
                 calc[0] = bancoMiles;
@@ -837,7 +837,7 @@ public final class A41_Conciliacion {
                     sinMarca += li.valor;
                 }
             }
-            marcasTv.setText("✓ " + n + "/" + datos.size() + " · $ " + conMarca + "   ·   Sin ✓ $ " + sinMarca);
+            marcasTv.setText("✓ " + n + "/" + datos.size() + " · $ " + A54_Dinero.texto(conMarca) + "   ·   Sin ✓ $ " + A54_Dinero.texto(sinMarca));
             boolean listo = corteValido && bancoMiles != null;
             conciliada.setVisibility(View.GONE);
             boolean cuadra = listo && Math.abs(lib - bancoMiles) <= TOLERANCIA;
@@ -1064,8 +1064,8 @@ public final class A41_Conciliacion {
     private static void confirmarCierre(Context ctx, SQLiteDatabase db, Estado e, long[] calc, boolean conDiferencia,
                                         AlertDialog dialogo, Acciones acciones) {
         long banco = calc[0], libros = calc[1], dif = calc[2];
-        String msg = "Corte " + fecha(e.corte) + "\nLibros $ " + libros + " · Banco $ " + banco
-                + "\nDiferencia $ " + dif
+        String msg = "Corte " + fecha(e.corte) + "\nLibros $ " + A54_Dinero.texto(libros) + " · Banco $ " + A54_Dinero.texto(banco)
+                + "\nDiferencia $ " + A54_Dinero.texto(dif)
                 + "\n\nLa cuenta queda conciliada con esta diferencia aceptada por causas externas."
                 + " Los ✓ se borran. Cuando quieras la vuelves a conciliar y la lista de cuentas"
                 + " muestra su estado.";
@@ -1169,8 +1169,8 @@ public final class A41_Conciliacion {
                         primeraNombre = nombre;
                     }
                     msg.append("\n• ").append(nombre).append(" (conciliada al ").append(fecha(fecha))
-                            .append("): libros a esa fecha pasan de $ ").append(en.getValue()[1])
-                            .append(" a $ ").append(ahora).append(".");
+                            .append("): libros a esa fecha pasan de $ ").append(A54_Dinero.texto(en.getValue()[1]))
+                            .append(" a $ ").append(A54_Dinero.texto(ahora)).append(".");
                 }
             }
         } catch (Exception ignored) { }
@@ -1235,10 +1235,10 @@ public final class A41_Conciliacion {
             Estado e = leerEstado(db, volverCuentaId, volverCuenta);
             long lib = libros(db, volverCuentaId, e.corte);
             if (bancoEscrito(e.bancoPesos)) {
-                long banco = e.signo * aMiles(e.bancoPesos);
-                datos = "\nLibros $ " + lib + "\nBanco $ " + banco + "\nDif. $ " + (lib - banco);
+                long banco = e.signo * aDecimas(e.bancoPesos);
+                datos = "\nLibros $ " + A54_Dinero.texto(lib) + "\nBanco $ " + A54_Dinero.texto(banco) + "\nDif. $ " + A54_Dinero.texto(lib - banco);
             } else {
-                datos = "\nLibros $ " + lib + "\nBanco —";
+                datos = "\nLibros $ " + A54_Dinero.texto(lib) + "\nBanco —";
             }
             datos += "\nCorte " + fecha(e.corte);
         } catch (Exception ignored) { }

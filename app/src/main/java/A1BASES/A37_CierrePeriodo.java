@@ -196,7 +196,7 @@ public final class A37_CierrePeriodo {
             todas.addAll(despues.keySet());
             for (Long id : todas) {
                 long a = antes.containsKey(id) ? antes.get(id) : 0L, d = despues.containsKey(id) ? despues.get(id) : 0L;
-                if (a != d) throw new IllegalStateException("El saldo de la cuenta " + id + " cambiaría de " + a + " a " + d + ".");
+                if (a != d) throw new IllegalStateException("El saldo de la cuenta " + id + " cambiaría de " + A54_Dinero.texto(a) + " a " + A54_Dinero.texto(d) + ".");
             }
             // Cotejo 2: historial de cada cuenta = su doc 0 nuevo (aviso, no deshace).
             try (Cursor c = db.rawQuery("SELECT c.Cuenta, (SELECT IFNULL(SUM(h.c5_Valor), 0) FROM "
@@ -205,7 +205,7 @@ public final class A37_CierrePeriodo {
                     + DOC + " = 0) FROM cuentas c WHERE c.con_historial = 1", null)) {
                 while (c.moveToNext()) {
                     if (c.getLong(1) != c.getLong(2)) {
-                        r.avisosHistorial.add(c.getString(0) + ": historial " + c.getLong(1) + " ≠ saldo inicial " + c.getLong(2));
+                        r.avisosHistorial.add(c.getString(0) + ": historial " + A54_Dinero.texto(c.getLong(1)) + " ≠ saldo inicial " + A54_Dinero.texto(c.getLong(2)));
                     }
                 }
             }

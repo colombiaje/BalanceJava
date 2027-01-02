@@ -157,7 +157,7 @@ public class A13_HistorialInventarioDialogo {
         sp.setAdapter(new android.widget.ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, nombres));
         sp.setSelection(preferida);
         TextView t = new TextView(context);
-        t.setText("Saldo contable " + k[0] + " y costo del inventario " + k[1] + ".\n\n"
+        t.setText("Saldo contable " + A54_Dinero.texto(k[0]) + " y costo del inventario " + A54_Dinero.texto(k[1]) + ".\n\n"
                 + "Se crea un documento con fecha de hoy:\n"
                 + "  • " + nombreCuenta + ": " + (-diferencia) + "\n"
                 + "  • contrapartida: " + diferencia + " (" + (diferencia > 0 ? "pérdida" : "ganancia")
@@ -221,12 +221,12 @@ public class A13_HistorialInventarioDialogo {
                 f.articulo != null ? f.articulo : "",
                 A12_InventarioHelper.formatear(f.unidades, f.decimales),
                 A12_InventarioHelper.formatear(f.saldoUnidadesDespues, f.decimales),
-                String.valueOf(f.costoMovimiento),
+                A54_Dinero.texto(f.costoMovimiento),
                 // ⭐ (26-nov, Jorge): siempre con 3 decimales (antes 3.7 en vez de 3.700).
-                String.format(java.util.Locale.US, "%.3f", f.precioInformativo),
-                String.valueOf(f.saldoCostoDespues),
+                A54_Dinero.precio(f.precioInformativo),
+                A54_Dinero.texto(f.saldoCostoDespues),
                 f.saldoUnidadesDespues > 0
-                        ? String.format(java.util.Locale.US, "%.3f", A12_InventarioHelper.precioPorUnidad(
+                        ? A54_Dinero.precio(A12_InventarioHelper.precioPorUnidad(
                                 f.saldoCostoDespues, f.saldoUnidadesDespues, f.decimales))
                         : "—"
         };

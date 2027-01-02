@@ -42,7 +42,7 @@ public class A15_DesgloseLiquidezDialogo {
         if (context == null) return;
 
         List<Linea> lineas = consultar(context);
-        DecimalFormat formato = new DecimalFormat("#,##0");
+        A54_Dinero.Formato formato = new A54_Dinero.Formato(); // ⭐ v48
 
         TableLayout tabla = new TableLayout(context);
         tabla.setPadding(12, 12, 12, 12);

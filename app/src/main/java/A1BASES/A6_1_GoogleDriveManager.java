@@ -97,6 +97,7 @@ public class A6_1_GoogleDriveManager {
 
     public void uploadFileToDrive() {
         guardarEnHistorialLocal();
+        if (A53_Entorno.ES_PRUEBA) return; // ⭐ (1-ene-2027) "Balance prueba" no usa Drive
         new UploadTask().execute();
     }
 
@@ -108,7 +109,7 @@ public class A6_1_GoogleDriveManager {
         try {
             java.io.File origen = new java.io.File(filePath, fileName);
             if (!origen.exists() || origen.length() == 0) return;
-            java.io.File carpeta = new java.io.File(android.os.Environment.getExternalStorageDirectory(), "Balance/Historial");
+            java.io.File carpeta = new java.io.File(android.os.Environment.getExternalStorageDirectory(), A53_Entorno.CARPETA + "/Historial");
             if (!carpeta.exists() && !carpeta.mkdirs()) return;
             String extension = esPdf(fileName) ? ".pdf" : ".csv";
             String base = fileName.replaceFirst("\\.(csv|pdf)$", "");

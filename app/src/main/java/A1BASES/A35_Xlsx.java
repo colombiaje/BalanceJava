@@ -37,6 +37,9 @@ public final class A35_Xlsx {
         // ⭐ (27-nov, Jorge): en informes (no en hojas que se traen de vuelta), los números con
         // punto decimal ("3.830") se escriben como número, para poder sumar y graficar.
         public boolean decimalesComoNumero = false;
+        // ⭐ (1-ene-2027, BD v48): lo mismo, pero solo en estas columnas (dinero en hojas que se
+        // traen de vuelta; las demás, p. ej. una descripción "3.5", siguen como texto).
+        public java.util.Set<Integer> columnasDecimales = new java.util.HashSet<>();
     }
 
     // Estilos (cellXfs): 0 normal · 1 encabezado · 2 dato fijo (azul rey) · 3 dato editable (fucsia)
@@ -185,7 +188,7 @@ public final class A35_Xlsx {
                             .append("\"><f>").append(xml(v)).append("</f></c>");
                 } else {
                     String val = v == null ? "" : v;
-                    if (h.decimalesComoNumero && esDecimal(val)) {
+                    if ((h.decimalesComoNumero || h.columnasDecimales.contains(c)) && esDecimal(val)) {
                         sb.append("<c r=\"").append(letra(c) + r).append("\" s=\"").append(estilo).append("\"><v>")
                                 .append(val).append("</v></c>");
                     } else {

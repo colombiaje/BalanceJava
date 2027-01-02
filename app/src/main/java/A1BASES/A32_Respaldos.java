@@ -59,7 +59,7 @@ public class A32_Respaldos {
     public static final String FOLDER_ID_BACKUPS = "1tUtI-92CwnalMn8nkeUOFWRclPFP4Aeg";
     public static final String FOLDER_ID_RESPALDOS_COMPLETOS = "1FmiaU_IbK5CtvYdiUc5t3q75-flefUpG";
 
-    public static final String CARPETA_LOCAL = "Balance/Respaldos completos";
+    public static final String CARPETA_LOCAL = A53_Entorno.CARPETA + "/Respaldos completos";
     public static final String CUENTA_GOOGLE = "colombiaje@gmail.com";
 
     // Tipos de respaldo (van en el nombre del archivo).
@@ -116,6 +116,7 @@ public class A32_Respaldos {
 
     /** Prefijo del equipo. Se fija la primera vez (tableta o teléfono) y queda guardado. */
     public static String equipo(Context context) {
+        if (A53_Entorno.ES_PRUEBA) return A53_Entorno.EQUIPO_PRUEBA; // ⭐ (1-ene-2027)
         SharedPreferences sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String guardado = sp.getString(CLAVE_EQUIPO, null);
         if (guardado != null && !guardado.trim().isEmpty()) {
@@ -419,6 +420,7 @@ public class A32_Respaldos {
 
     /** Sube la copia a "Respaldos completos" y rota por equipo y tipo. Devuelve {"ok"|"error", mensaje}. */
     private static String[] subirADrive(Context context, File archivo, String tipo, int maxCopias) {
+        if (A53_Entorno.ES_PRUEBA) return new String[]{"ok", A53_Entorno.SIN_DRIVE}; // ⭐ (1-ene-2027)
         try {
             Drive drive = servicioDrive(context);
 
@@ -473,6 +475,8 @@ public class A32_Respaldos {
 
     // (22-nov) visible en el paquete: también lo usa A33_Sheets.
     static Drive servicioDrive(Context context) {
+        // ⭐ (1-ene-2027) única puerta a Drive de respaldos y Sheets: cerrada en "Balance prueba".
+        if (A53_Entorno.ES_PRUEBA) throw new IllegalStateException(A53_Entorno.SIN_DRIVE);
         GoogleAccountCredential credencial = GoogleAccountCredential.usingOAuth2(
                 context, Collections.singleton(DriveScopes.DRIVE_FILE))
                 .setSelectedAccountName(CUENTA_GOOGLE);
@@ -504,6 +508,20 @@ public class A32_Respaldos {
             lista.addAll(Arrays.asList(archivos));
             Collections.sort(lista, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
         }
+        return lista;
+    }
+
+    /**
+     * ⭐ NUEVO (1-ene-2027, Jorge): los de esta app y, solo en "Balance prueba", también los de la
+     * app real y los .db de Descargas (se leen; nunca se modifican ni entran en la rotación).
+     */
+    public static List<File> respaldosParaRestaurar() {
+        List<File> lista = respaldosLocales();
+        for (File carpeta : A53_Entorno.carpetasSoloLectura()) {
+            File[] archivos = carpeta.listFiles((dir, n) -> n.endsWith(".db"));
+            if (archivos != null) lista.addAll(Arrays.asList(archivos));
+        }
+        Collections.sort(lista, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
         return lista;
     }
 
@@ -539,6 +557,55 @@ public class A32_Respaldos {
             servicioDrive(context).files().get(id).executeMediaAndDownloadTo(out);
         }
         return destino;
+    }
+
+    /**
+     * ⭐ NUEVO (2-ene-2027, Jorge): una base en miles (BD ≤ v47) se convierte a décimas al abrirla y la
+     * versión anterior de la app ya no puede leerla. Antes de abrirla por primera vez se guarda una copia
+     * verificada "antes-del-decimal" (no entra en la rotación de las demás). Una sola vez por proceso; si
+     * la base ya está convertida no hace nada.
+     */
+    static volatile String falloCopiaDecimal = null;
+    private static boolean revisadoDecimal = false;
+
+    static synchronized void copiarAntesDelDecimal(Context context) {
+        if (revisadoDecimal || context == null) return;
+        revisadoDecimal = true;
+        File base = context.getDatabasePath(A1_1_AyudanteBD.balanceSqlite_String_PSF);
+        if (!base.exists() || base.length() == 0) return;
+        String error = null;
+        try {
+            SQLiteDatabase db = SQLiteDatabase.openDatabase(base.getAbsolutePath(), null,
+                    SQLiteDatabase.OPEN_READWRITE | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
+            try {
+                int version = db.getVersion();
+                if (version < 1 || version >= 48) return;
+                String nombre = equipo(context) + "_antes-del-decimal_v" + version + "_"
+                        + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".db";
+                // La carpeta de respaldos; si no se puede escribir, la interna de la app.
+                for (File carpeta : new File[]{carpetaLocal(), context.getFilesDir()}) {
+                    File destino = new File(carpeta, nombre);
+                    try {
+                        if (!carpeta.exists() && !carpeta.mkdirs()) throw new IllegalStateException("sin carpeta " + carpeta);
+                        copiarBase(context, db, destino);
+                        Revision rv = revisarCandidato(destino);
+                        if (!rv.ok || rv.version != version) throw new IllegalStateException("copia no válida: " + rv.mensaje);
+                        Log.w(TAG, "Copia antes del decimal: " + destino);
+                        return;
+                    } catch (Exception e) {
+                        destino.delete();
+                        error = e.getMessage();
+                        Log.e(TAG, "No se pudo copiar en " + carpeta, e);
+                    }
+                }
+            } finally {
+                db.close();
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "No se pudo revisar la base antes del decimal", e);
+            error = e.getMessage();
+        }
+        falloCopiaDecimal = error == null ? "error desconocido" : error;
     }
 
     /** Revisión de un respaldo candidato antes de restaurarlo. */
@@ -933,7 +1000,7 @@ public class A32_Respaldos {
 
             @Override
             public void alTerminarDrive(boolean ok, String mensaje) {
-                sp.edit().putString(CLAVE_AUTO_DRIVE, ok ? "✓ subido" : "✗ " + mensaje).apply();
+                sp.edit().putString(CLAVE_AUTO_DRIVE, ok ? (A53_Entorno.ES_PRUEBA ? "— no se usa en la prueba" : "✓ subido") : "✗ " + mensaje).apply();
                 if (!ok) {
                     A1BASES.A47_Aviso.makeText(app, "✗ Respaldo automático: " + mensaje,
                             android.widget.Toast.LENGTH_LONG).show();
@@ -1073,7 +1140,7 @@ public class A32_Respaldos {
                 anotarSiEsMasNuevo(porTipo, tipo, f);
             }
         }
-        File[] csv = new File(Environment.getExternalStorageDirectory(), "Balance/Historial").listFiles();
+        File[] csv = new File(Environment.getExternalStorageDirectory(), A53_Entorno.CARPETA + "/Historial").listFiles();
         if (csv != null) {
             for (File f : csv) {
                 if (!f.getName().endsWith(".csv")) continue;
@@ -1136,7 +1203,7 @@ public class A32_Respaldos {
      */
     public static List<File> csvLocalesPorBase(String base) {
         List<File> lista = new ArrayList<>();
-        File raiz = new File(Environment.getExternalStorageDirectory(), "Balance");
+        File raiz = new File(Environment.getExternalStorageDirectory(), A53_Entorno.CARPETA);
         for (File carpeta : new File[]{raiz, new File(raiz, "Historial")}) {
             File[] archivos = carpeta.listFiles((d, n) -> n.contains(base) && n.endsWith(".csv"));
             if (archivos != null) lista.addAll(Arrays.asList(archivos));
@@ -1197,7 +1264,7 @@ public class A32_Respaldos {
      */
     public static File exportarTablaCsv(Context context, File db, String tabla) {
         final Context app = context.getApplicationContext();
-        File carpeta = new File(Environment.getExternalStorageDirectory(), "Balance");
+        File carpeta = new File(Environment.getExternalStorageDirectory(), A53_Entorno.CARPETA);
         String tipo = "export-" + tabla.replaceAll("[^A-Za-z0-9]", "");
         String sello = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
         File destino = new File(carpeta, equipo(app) + "_" + tipo + "_" + sello + ".csv");
@@ -1219,6 +1286,8 @@ public class A32_Respaldos {
              java.io.Writer w = new java.io.OutputStreamWriter(new FileOutputStream(destino),
                      java.nio.charset.StandardCharsets.UTF_8)) {
             String[] columnas = c.getColumnNames();
+            // ⭐ (1-ene-2027, BD v48) el dinero sale en miles (350.4), sea cual sea la versión del respaldo.
+            boolean decimas = base.getVersion() >= 48;
             for (int i = 0; i < columnas.length; i++) {
                 if (i > 0) w.write(',');
                 w.write(celdaCsv(columnas[i]));
@@ -1227,7 +1296,7 @@ public class A32_Respaldos {
             while (c.moveToNext()) {
                 for (int i = 0; i < columnas.length; i++) {
                     if (i > 0) w.write(',');
-                    w.write(c.isNull(i) ? "" : celdaCsv(c.getString(i)));
+                    w.write(c.isNull(i) ? "" : celdaCsv(decimas ? A54_Dinero.celdaCsv(c, i, tabla, columnas[i]) : c.getString(i)));
                 }
                 w.write('\n');
                 filas++;
@@ -1245,7 +1314,7 @@ public class A32_Respaldos {
     // carpeta con fecha: Balance/Exportaciones/<equipo>_export-todas_<fecha>/<tabla>.csv, y la
     // misma carpeta en Drive como hija de Backups. Se conservan las 5 más recientes por equipo.
     // ═════════════════════════════════════════════════════════════
-    public static final String CARPETA_EXPORTACIONES = "Balance/Exportaciones";
+    public static final String CARPETA_EXPORTACIONES = A53_Entorno.CARPETA + "/Exportaciones";
     public static final String TIPO_EXPORT_TODAS = "export-todas";
     private static final int MAX_EXPORT_TODAS = 5;
 
@@ -1312,6 +1381,7 @@ public class A32_Respaldos {
 
     /** Crea la carpeta en Drive (hija de Backups), sube cada CSV y rota a 5 por equipo. */
     private static String[] subirCarpetaADrive(Context context, File carpeta, String prefijo) {
+        if (A53_Entorno.ES_PRUEBA) return new String[]{"ok", A53_Entorno.SIN_DRIVE}; // ⭐ (1-ene-2027)
         try {
             Drive drive = servicioDrive(context);
             com.google.api.services.drive.model.File meta = new com.google.api.services.drive.model.File();

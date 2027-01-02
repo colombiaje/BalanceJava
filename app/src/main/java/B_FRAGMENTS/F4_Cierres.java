@@ -155,6 +155,12 @@ public class F4_Cierres extends Fragment {
             _6_opcionReporteRentaFiscal_XRb.setChecked(false);
             new A1BASES.A17_ReporteRentaDialogo().mostrar(getActivity(), FOLDER_ID_DRIVE);
         });
+        // ⭐ NUEVO (2-ene-2027, Jorge): saldos reales (extracto o certificado) al cierre del año.
+        RadioButton _7_opcionSaldosReales_XRb = view.findViewById(R.id._7_opcionSaldosReales_XRb);
+        _7_opcionSaldosReales_XRb.setOnClickListener(v -> {
+            _7_opcionSaldosReales_XRb.setChecked(false);
+            new A1BASES.A17_ReporteRentaDialogo().mostrarSaldosReales(getActivity(), FOLDER_ID_DRIVE);
+        });
         // (4-nov, Jorge) La antigua opción 7 (depurar saldos contrarios) quedó dentro del
         // recorrido guiado de la opción 6 (A17_ReporteRentaDialogo).
         _3_opcionTransaccionesAlgunasCuentas_XRb = view.findViewById(R.id._3_opcionTransaccionesAlgunasCuentas_XRb);
@@ -490,7 +496,7 @@ public class F4_Cierres extends Fragment {
                         + " (el año ya tenía saldos iniciales posteriores).";
             }
             cuentas = A1_1_AyudanteBD.tomarFotoRentaAnual(db, anio);
-            java.text.DecimalFormat formato = new java.text.DecimalFormat("#,##0");
+            A1BASES.A54_Dinero.Formato formato = new A1BASES.A54_Dinero.Formato();
             for (Object[] r : A1_1_AyudanteBD.resumenFotoRentaPorRenglon(db, anio)) {
                 resumen.append(r[0]).append(" ").append(r[1]).append(": $ ")
                         .append(formato.format((Long) r[2]))
@@ -547,7 +553,7 @@ public class F4_Cierres extends Fragment {
             long d = despues.containsKey(id) ? despues.get(id) : 0L;
             if (a == d) continue;
             distintas++;
-            if (distintas <= 10) dif.append("\n  cuenta ").append(id).append(": ").append(miles(a)).append(" → ").append(miles(d));
+            if (distintas <= 10) dif.append("\n  cuenta ").append(id).append(": ").append(A1BASES.A54_Dinero.texto(a)).append(" → ").append(A1BASES.A54_Dinero.texto(d));
         }
         if (distintas == 0) return "✓ Saldos cotejados: las " + cuentas.size() + " cuentas tienen el mismo saldo antes y después.";
         return "⚠ " + distintas + " cuenta(s) cambiaron de saldo (antes → después):" + dif
@@ -911,7 +917,7 @@ public class F4_Cierres extends Fragment {
         String csvCuentaId    = campoCsv(datos, indiceCsv("cuenta_id", 13));
         String csvTipoCtaId   = campoCsv(datos, indiceCsv("tipo_cuenta_id", 14));
         String csvTransId     = campoCsv(datos, indiceCsv("transaccion_id", 15));
-        if (csvDocumento == null || csvItemDoc == null || csvValor == null) {
+        if (csvDocumento == null || csvItemDoc == null || A1BASES.A54_Dinero.deCsv(csvValor) == null) {
             Log.e(TAG, "Línea sin Documento/Item/Valor, se omite");
             return RESULTADO_ERROR;
         }
@@ -924,7 +930,7 @@ public class F4_Cierres extends Fragment {
             // (1-nov, BD v22) c3_Cuenta retirada: el nombre del CSV (columna 3) solo se usa para
             // obtener cuenta_id cuando la línea no lo trae (ver más abajo).
             // (1-nov, BD v21) c4_Signo retirada: el signo sale del valor; la columna 4 del CSV se ignora.
-            valores.put("c5_Valor", csvValor);
+            valores.put("c5_Valor", A1BASES.A54_Dinero.deCsv(csvValor)); // ⭐ v48: el CSV va en miles
             valores.put("c6_Descripcion", csvDescripcion);
             valores.put("c7_FechaYhora", csvFechaYHora);
             valores.put("c8_FechaInicial", csvFechaIni);
@@ -1130,7 +1136,7 @@ public class F4_Cierres extends Fragment {
 
     // ⭐ NUEVO E0 (17-nov): archivo en la carpeta local "Balance".
     private File archivoLocalBalance(String nombreArchivo) {
-        return new File(Environment.getExternalStorageDirectory() + "/Balance/" + nombreArchivo);
+        return new File(Environment.getExternalStorageDirectory() + "/" + A1BASES.A53_Entorno.CARPETA + "/" + nombreArchivo);
     }
 
     // ⭐ NUEVO E0 (17-nov): true si el archivo existe y tiene contenido.

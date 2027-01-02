@@ -16,7 +16,7 @@ import A2QueryBD.A22_QueryManager;
 public class A6_3_CSVDriveUploader {
 
     private static final String TAG = "CSVDriveUploader";
-    private static final String CARPETA_BALANCE = "/Balance/";
+    private static final String CARPETA_BALANCE = "/" + A53_Entorno.CARPETA + "/";
 
     // Instancias
     A5_1_BackupManager a6_backupManager;

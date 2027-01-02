@@ -637,7 +637,8 @@ public class B12_DocumentPersistence {
     public void digitarFisicoVsSaldoConciliacion() {
         try {
             String strFisico = f1.inputPhysicalVsAccounting_XEt.getText().toString();
-            f1.$valorAc = strFisico.isEmpty() ? 0 : Integer.parseInt(strFisico);
+            Long fisicoLeido = A1BASES.A54_Dinero.leer(strFisico); // ⭐ v48: a medio escribir ("19.82") cuenta como vacío
+            f1.$valorAc = fisicoLeido == null ? 0 : fisicoLeido.intValue();
 
             // ⭐ CORREGIDO (29-oct): el refresco de $sAc (saldo contable vigente) vivía DESPUÉS
             // del cálculo de Dif. más abajo — Dif. siempre se calculaba con el saldo del cálculo
@@ -663,7 +664,7 @@ public class B12_DocumentPersistence {
 
             if (f1.$valorAc != 0) {
                 f1.$diferenciaAConciliar_Integer = f1.$sAc - f1.$valorAc;
-                f1.diferenciaAConciliar_XTv.setText("Dif.\n" + f1.$diferenciaAConciliar_Integer);
+                f1.diferenciaAConciliar_XTv.setText("Dif.\n" + A1BASES.A54_Dinero.texto(f1.$diferenciaAConciliar_Integer));
             } else {
                 f1.$diferenciaAConciliar_Integer = 0;
                 f1.diferenciaAConciliar_XTv.setText("");
@@ -672,7 +673,7 @@ public class B12_DocumentPersistence {
             f1.$dAc = f1.$sAc - f1.$valorAc;
             f1.sumarItemListaDocumento();
             f1.$adicionesAc = f1.$netoMC + f1.$dAc;
-            f1.saldoCuentaAconciliar_XTv.setText("Saldo:\n" + f1.$sAc);
+            f1.saldoCuentaAconciliar_XTv.setText("Saldo:\n" + A1BASES.A54_Dinero.texto(f1.$sAc));
 
             if (f1.$mTP == 0 && f1.$mTN == 0) {
                 f1.$quedaPorRegistrar = f1.$dAc;
@@ -682,7 +683,7 @@ public class B12_DocumentPersistence {
                         + (f1.$mTN * (-1) - f1.$mCN * (-1));
             }
 
-            f1.controlACeroTotales_XTv.setText("" + f1.$netoT);
+            f1.controlACeroTotales_XTv.setText(A1BASES.A54_Dinero.texto(f1.$netoT));
 
             if (f1.enModoModificacion) {
                 f1.actualizarUIModificacion(); // ⭐ (14-nov) en lugar del botón flotante
@@ -754,7 +755,7 @@ public class B12_DocumentPersistence {
             }
             boolean sinCuenta = cuenta.isEmpty() || "1 No conciliar".equals(cuenta);
             Integer fisico = null;
-            try { if (!strFisico.isEmpty()) fisico = Integer.parseInt(strFisico); } catch (NumberFormatException ignorada) { }
+            try { if (!strFisico.isEmpty()) fisico = A1BASES.A54_Dinero.entero(strFisico); } catch (NumberFormatException ignorada) { }
             if (sinCuenta || fisico == null) {
                 if ((borrarSiFisicoVacio || sinCuenta) && idx >= 0) {
                     lista.remove(idx);
@@ -937,6 +938,10 @@ public class B12_DocumentPersistence {
             A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta el valor", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (A1BASES.A54_Dinero.leer(f1.valor_XEt.getText().toString()) == null) { // ⭐ v48
+            A1BASES.A47_Aviso.makeText(f1.getActivity(), A1BASES.A54_Dinero.AYUDA, Toast.LENGTH_LONG).show();
+            return;
+        }
         if (f1.signo_XSp.getSelectedItem().toString().isEmpty()) {
             A1BASES.A47_Aviso.makeText(f1.getActivity(), "Falta el signo", Toast.LENGTH_SHORT).show();
             return;
@@ -1043,7 +1048,7 @@ public class B12_DocumentPersistence {
         f1.copiarDesripcionAnterior_String = nuevoItem.tipoTget_6DescripcionMetodoEnA5();
         f1.copiarCuentaSpinnerAnterior_String = nuevoItem.tipoTget_3CuentaMetodoEnA5();
         Integer valorAnterior = nuevoItem.tipoTget_5ValorMetodoEnA5();
-        f1.copiarValorAnterior_String = valorAnterior == null ? "" : String.valueOf(Math.abs(valorAnterior));
+        f1.copiarValorAnterior_String = valorAnterior == null ? "" : A1BASES.A54_Dinero.editable(Math.abs(valorAnterior));
         // Lo borrado pertenecía al registro que se acaba de agregar: en el siguiente, el toque
         // corto en un campo vacío debe traer el registro anterior, no lo de aquel.
         f1.borradoPorCampo.clear();
@@ -1393,8 +1398,7 @@ public class B12_DocumentPersistence {
         // mismo color de texto ya usado en el formulario para lo no editable.
         EditText unidadesEt = new EditText(f1.getActivity());
         unidadesEt.setHint("Unidades");
-        unidadesEt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
-                | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL); // ⭐ (26-nov, BD v33) decimales
+        A1BASES.A54_Dinero.campo(unidadesEt, false); // ⭐ (26-nov, BD v33) decimales; (1-ene-2027) con coma
         unidadesEt.setPadding(padCeldaPx, padCeldaPx, padCeldaPx, padCeldaPx);
         unidadesEt.setBackgroundColor(Color.parseColor("#F4D7F5"));
         unidadesEt.setTextColor(Color.parseColor("#425DF6"));
@@ -1405,7 +1409,7 @@ public class B12_DocumentPersistence {
         // actualizarMatriz más abajo) a partir del costo promedio ponderado vigente.
         EditText valorTotalEt = new EditText(f1.getActivity());
         valorTotalEt.setHint("Valor total");
-        valorTotalEt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        A1BASES.A54_Dinero.campoDinero(valorTotalEt, true);
         valorTotalEt.setPadding(padCeldaPx, padCeldaPx, padCeldaPx, padCeldaPx);
         valorTotalEt.setBackgroundColor(Color.parseColor("#F4D7F5"));
         valorTotalEt.setTextColor(Color.parseColor("#425DF6"));
@@ -1506,7 +1510,7 @@ public class B12_DocumentPersistence {
                 long saldoAntValor = saldoAntes[1];
 
                 saldoAntUnidadesTv.setText(A12_InventarioHelper.formatear(saldoAntUnidades, dec));
-                saldoAntValorTv.setText(String.valueOf(saldoAntValor));
+                saldoAntValorTv.setText(A1BASES.A54_Dinero.texto(saldoAntValor));
                 saldoAntPrecioTv.setText(saldoAntUnidades > 0
                         ? formatearPrecioInformativo((double) saldoAntValor * f / (double) saldoAntUnidades)
                         : "—");
@@ -1529,7 +1533,7 @@ public class B12_DocumentPersistence {
                     if (esSalida) valorTotalEt.setText("");
                     precioMovimientoTv.setText("—");
                     nuevoSaldoUnidadesTv.setText(A12_InventarioHelper.formatear(saldoAntUnidades, dec));
-                    nuevoSaldoValorTv.setText(String.valueOf(saldoAntValor));
+                    nuevoSaldoValorTv.setText(A1BASES.A54_Dinero.texto(saldoAntValor));
                     nuevoSaldoPrecioTv.setText(saldoAntPrecioTv.getText());
                     return;
                 }
@@ -1542,14 +1546,14 @@ public class B12_DocumentPersistence {
                         long costoSalida = inventarioHelper.calcularCostoSalida(dbParaCalculos, itemId, unidades);
                         movUnidadesConSigno = -unidades;
                         movValorConSigno = -costoSalida;
-                        valorTotalEt.setText("-" + costoSalida);
+                        valorTotalEt.setText(A1BASES.A54_Dinero.editable(-costoSalida));
                         precioMovimientoTv.setText(
                                 formatearPrecioInformativo((double) costoSalida * f / (double) unidades));
                     } catch (IllegalStateException e) {
                         valorTotalEt.setText("");
                         precioMovimientoTv.setText("—");
                         nuevoSaldoUnidadesTv.setText(A12_InventarioHelper.formatear(saldoAntUnidades, dec));
-                        nuevoSaldoValorTv.setText(String.valueOf(saldoAntValor));
+                        nuevoSaldoValorTv.setText(A1BASES.A54_Dinero.texto(saldoAntValor));
                         nuevoSaldoPrecioTv.setText(saldoAntPrecioTv.getText());
                         errorTv.setText(e.getMessage());
                         errorTv.setVisibility(View.VISIBLE);
@@ -1559,14 +1563,14 @@ public class B12_DocumentPersistence {
                     String valorTexto = valorTotalEt.getText().toString().trim();
                     long valorTotal;
                     try {
-                        valorTotal = valorTexto.isEmpty() ? 0 : Long.parseLong(valorTexto);
+                        valorTotal = valorTexto.isEmpty() ? 0 : A1BASES.A54_Dinero.largo(valorTexto);
                     } catch (NumberFormatException e) {
                         valorTotal = 0;
                     }
                     if (valorTotal <= 0) {
                         precioMovimientoTv.setText("—");
                         nuevoSaldoUnidadesTv.setText(A12_InventarioHelper.formatear(saldoAntUnidades, dec));
-                        nuevoSaldoValorTv.setText(String.valueOf(saldoAntValor));
+                        nuevoSaldoValorTv.setText(A1BASES.A54_Dinero.texto(saldoAntValor));
                         nuevoSaldoPrecioTv.setText(saldoAntPrecioTv.getText());
                         return;
                     }
@@ -1579,7 +1583,7 @@ public class B12_DocumentPersistence {
                 long nuevoSaldoUnidades = saldoAntUnidades + movUnidadesConSigno;
                 long nuevoSaldoValor = saldoAntValor + movValorConSigno;
                 nuevoSaldoUnidadesTv.setText(A12_InventarioHelper.formatear(nuevoSaldoUnidades, dec));
-                nuevoSaldoValorTv.setText(String.valueOf(nuevoSaldoValor));
+                nuevoSaldoValorTv.setText(A1BASES.A54_Dinero.texto(nuevoSaldoValor));
                 nuevoSaldoPrecioTv.setText(nuevoSaldoUnidades > 0
                         ? formatearPrecioInformativo((double) nuevoSaldoValor * f / (double) nuevoSaldoUnidades)
                         : "—");
@@ -1612,7 +1616,7 @@ public class B12_DocumentPersistence {
             if (!esSalidaExistente) {
                 // Salida: valorTotalEt la calcula actualizarMatriz (queda deshabilitada) — no
                 // hace falta (ni conviene) prellenarla a mano.
-                valorTotalEt.setText(String.valueOf(Math.abs(itemExistente.tipoTget_5ValorMetodoEnA5())));
+                valorTotalEt.setText(A1BASES.A54_Dinero.editable(Math.abs(itemExistente.tipoTget_5ValorMetodoEnA5())));
             }
         }
         // ⭐ (11-dic, Jorge) el valor se escribe en F1 ANTES de elegir la cuenta: en una entrada nueva
@@ -1620,7 +1624,7 @@ public class B12_DocumentPersistence {
         final String valorDelFormulario = f1.valor_XEt.getText().toString().replace("-", "").trim();
         if (posicionAEditar == null && valorTotalEt.getText().toString().trim().isEmpty()) {
             try {
-                if (Long.parseLong(valorDelFormulario) > 0) valorTotalEt.setText(valorDelFormulario);
+                if (A1BASES.A54_Dinero.largo(valorDelFormulario) > 0) valorTotalEt.setText(valorDelFormulario);
             } catch (NumberFormatException ignorada) { /* vacío o no numérico: se deja en blanco */ }
         }
 
@@ -1762,7 +1766,7 @@ public class B12_DocumentPersistence {
                                 items.get(posicionSeleccionada).decimales);
                     } catch (IllegalArgumentException e) {
                         A1BASES.A47_Aviso.makeText(f1.getActivity(), e.getMessage(),
-                                Toast.LENGTH_SHORT).show();
+                                Toast.LENGTH_LONG).show();
                         return;
                     }
                     if (unidadesMagnitud <= 0) {
@@ -1796,7 +1800,7 @@ public class B12_DocumentPersistence {
                             return;
                         }
                         try {
-                            valorTotalMagnitud = Math.abs(Long.parseLong(valorTexto));
+                            valorTotalMagnitud = Math.abs(A1BASES.A54_Dinero.largo(valorTexto));
                         } catch (NumberFormatException e) {
                             A1BASES.A47_Aviso.makeText(f1.getActivity(), "Valor total inválido",
                                     Toast.LENGTH_SHORT).show();
@@ -1832,7 +1836,7 @@ public class B12_DocumentPersistence {
                             numeroItemEnDocumento,
                             cuentaAlItemList,
                             signoDelDialogo,
-                            String.valueOf(valorTotalMagnitud),
+                            A1BASES.A54_Dinero.editable(valorTotalMagnitud),
                             descripcionDelDialogo,
                             A99_MetodosVarios.stringFechaYHora,
                             f1.DateOfDocument_Integer,
@@ -1859,7 +1863,7 @@ public class B12_DocumentPersistence {
                         String escrito = valorDelFormulario.isEmpty() ? "" : " (en el formulario habías escrito "
                                 + valorDelFormulario + ")";
                         A1BASES.A47_Aviso.makeText(f1.getActivity(), "📦 Salida registrada: el valor contable es "
-                                + valorTotalMagnitud + ", calculado por el inventario" + escrito + ".",
+                                + A1BASES.A54_Dinero.texto(valorTotalMagnitud) + ", calculado por el inventario" + escrito + ".",
                                 Toast.LENGTH_LONG).show();
                     }
                 }));
@@ -1890,7 +1894,7 @@ public class B12_DocumentPersistence {
     // evitar que un locale con coma decimal (como es-CO) produzca "7,7" en vez de "7.7".
     // ⭐ (26-nov, Jorge): siempre con 3 decimales, igual que el historial de inventario.
     private static String formatearPrecioInformativo(double valor) {
-        return String.format(java.util.Locale.US, "%.3f", valor);
+        return A1BASES.A54_Dinero.precio(valor); // ⭐ v48
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -2094,7 +2098,7 @@ public class B12_DocumentPersistence {
 
         f1.guardarParaDeshacer(); // ⭐ (14-nov, Jorge) copia antes de modificar el ítem
         try {
-            Integer valorNuevo = Integer.parseInt(
+            Integer valorNuevo = A1BASES.A54_Dinero.entero(
                     f1.valor_XEt.getText().toString().trim());
             String signoNuevo = f1.signo_XSp.getSelectedItem().toString();
             if ("-".equals(signoNuevo)) valorNuevo = valorNuevo * -1;
@@ -2169,7 +2173,7 @@ public class B12_DocumentPersistence {
 
         } catch (NumberFormatException e) {
             A1BASES.A47_Aviso.makeText(f1.getActivity(),
-                    "Error: El valor debe ser un número válido", Toast.LENGTH_SHORT).show();
+                    A1BASES.A54_Dinero.AYUDA, Toast.LENGTH_LONG).show();
             f1.valor_XEt.requestFocus();
         } catch (Exception e) {
             A1BASES.A47_Aviso.makeText(f1.getActivity(),

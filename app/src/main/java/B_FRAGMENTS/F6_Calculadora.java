@@ -590,7 +590,7 @@ public class F6_Calculadora extends DialogFragment {
      * Actualiza el TextView con el display actual
      */
     private void actualizarDisplay() {
-        resultado_XTv.setText(displayActual);
+        resultado_XTv.setText(displayActual.replace('.', ',')); // ⭐ v48: coma decimal, como en toda la app
     }
 
     /**

@@ -361,7 +361,7 @@ public class A21_OptimizedQuery {
                         cursor.getString(0), // c1_Documento
                         cursor.getString(1), // c2_ItemDoc
                         cursor.getString(2), // c3_Cuenta
-                        cursor.getString(3), // c5_Valor
+                        A1BASES.A54_Dinero.texto(cursor.getLong(3)), // c5_Valor (⭐ v48)
                         cursor.getString(4), // tipo_cuenta guardado en la transacción (nombre)
                         cursor.getString(5)  // tipo_cuenta correcto (según cuentas, nombre)
                 });

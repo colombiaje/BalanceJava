@@ -108,7 +108,7 @@ public final class A28_AsistentePlantillasDialogo {
         int conInventario = 0;
         for (String[] c : cuentas) {
             if ("1".equals(c[3])) conInventario++;
-            detalle.append("• ").append(c[0]).append("  ").append(c[1]).append("\n");
+            detalle.append("• ").append(c[0]).append("  ").append(A54_Dinero.texto(Long.parseLong(c[1]))).append("\n");
         }
         if (conInventario > 0) {
             detalle.append("\nLas cuentas con inventario no entran en la plantilla (").append(conInventario).append(").");

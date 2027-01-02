@@ -67,7 +67,8 @@ public class D_F3_1_AdaptadorTransaccionesInformes extends ArrayAdapter<A3_2_Tip
         //vTlistItem_5.setText(" $ "+vTlistItem_4.getText().toString()+" "+ Integer.toString(registroTD.tipoTget_5ValorMetodoEnA5()));
         // ⭐ (28-nov, Jorge): con separador de miles y negativos en rojo.
         int valor = registroTD.tipoTget_5ValorMetodoEnA5();
-        vTlistItem_5.setText("$ " + String.format(new java.util.Locale("es", "CO"), "%,d", valor));
+        vTlistItem_5.setText("$ " + A1BASES.A54_Dinero.texto(valor));
+        A1BASES.A54_Dinero.letra(vTlistItem_5, android.util.TypedValue.COMPLEX_UNIT_SP, 15, 11);
         vTlistItem_5.setTextColor(android.graphics.Color.parseColor(valor < 0 ? "#C62828" : "#263238"));
         // ⭐ CAMBIO — v11 tanda 3 (parte B): esta columna (la única realmente visible de las 3
         // pantallas de lista — 70dp de ancho) mostraba Grupo1; ahora muestra el nombre de
@@ -157,7 +158,7 @@ public class D_F3_1_AdaptadorTransaccionesInformes extends ArrayAdapter<A3_2_Tip
                 // este mismo cambio. Null-safe (a diferencia de Grupo1/Grupo2, tipo_cuenta_nombre
                 // puede no estar asignado).
                 if (listaDelaCopia.tipoT_3Accout_String.toLowerCase().contains(textoLower)
-                        || String.valueOf(listaDelaCopia.tipoT_5Value_Integer).toLowerCase().contains(textoLower)
+                        || (A1BASES.A54_Dinero.texto(listaDelaCopia.tipoT_5Value_Integer) + " " + A1BASES.A54_Dinero.csv(listaDelaCopia.tipoT_5Value_Integer).replace('.', ',')).contains(textoLower)
                         || (listaDelaCopia.tipoT_17TipoCuentaNombre_String != null
                             && listaDelaCopia.tipoT_17TipoCuentaNombre_String.toLowerCase().contains(textoLower))) {
 

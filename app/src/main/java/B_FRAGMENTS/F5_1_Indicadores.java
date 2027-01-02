@@ -158,9 +158,11 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
         a22QueryManager = new A22_QueryManager(getActivity());
 
         // Cargar presupuesto guardado
-        presupuestoTotal = sharedPreferences.getInt(KEY_PRESUPUESTO, PRESUPUESTO_DEFAULT);
-        editPresupuestoTotal_XEt.setText(String.valueOf(presupuestoTotal));
-        editPresupuestoTotal_XEt.setInputType(InputType.TYPE_CLASS_NUMBER);
+        // ⭐ v48: en décimas de mil. Clave nueva; si no existe, se parte del guardado en miles.
+        presupuestoTotal = sharedPreferences.getInt(KEY_PRESUPUESTO + "_decimas",
+                sharedPreferences.getInt(KEY_PRESUPUESTO, PRESUPUESTO_DEFAULT) * A1BASES.A54_Dinero.ESCALA);
+        editPresupuestoTotal_XEt.setText(A1BASES.A54_Dinero.editable(presupuestoTotal));
+        A1BASES.A54_Dinero.campoDinero(editPresupuestoTotal_XEt, false);
 
         // Eventos
         salidaEsteFragment_XBt.setOnClickListener(v -> dismiss());
@@ -252,16 +254,16 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
         try {
             String inputPresupuesto = editPresupuestoTotal_XEt.getText().toString().trim();
             if (!inputPresupuesto.isEmpty()) {
-                presupuestoTotal = Integer.parseInt(inputPresupuesto);
+                presupuestoTotal = A1BASES.A54_Dinero.entero(inputPresupuesto);
 
                 SharedPreferences.Editor editor = sharedPreferences.edit();
-                editor.putInt(KEY_PRESUPUESTO, presupuestoTotal);
+                editor.putInt(KEY_PRESUPUESTO + "_decimas", presupuestoTotal);
                 editor.apply();
 
                 calcularIndicadores();
                 asignarValoresALosIndicadores();
 
-                A1BASES.A47_Aviso.makeText(getActivity(), "Presupuesto guardado: $" + presupuestoTotal,
+                A1BASES.A47_Aviso.makeText(getActivity(), "Presupuesto guardado: $" + A1BASES.A54_Dinero.texto(presupuestoTotal),
                         Toast.LENGTH_SHORT).show();
             } else {
                 A1BASES.A47_Aviso.makeText(getActivity(), "Ingrese un valor válido",
@@ -417,20 +419,20 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
             float presupuestoTranscurrido = promDiarioBase * diasTranscurridosReales;
             float presupuestoPorTranscurrir = promDiarioBase * diasRestantes;
 
-            valorPresupuestoTranscurrido_XTv.setText(df.format(presupuestoTranscurrido));
-            valorPresupuestoDiario_XTv.setText(df.format(promDiarioBase));
-            valorPresupuestoPorTranscurrir_XTv.setText(df.format(presupuestoPorTranscurrir));
-            valorPresupuestoMesTotal_XTv.setText(String.valueOf(presupuestoTotal));
+            valorPresupuestoTranscurrido_XTv.setText(A1BASES.A54_Dinero.texto(Math.round(presupuestoTranscurrido)));
+            valorPresupuestoDiario_XTv.setText(A1BASES.A54_Dinero.texto(Math.round(promDiarioBase)));
+            valorPresupuestoPorTranscurrir_XTv.setText(A1BASES.A54_Dinero.texto(Math.round(presupuestoPorTranscurrir)));
+            valorPresupuestoMesTotal_XTv.setText(A1BASES.A54_Dinero.texto(presupuestoTotal));
 
             // ───────── Fila "Depurado" ─────────
             float depuradoDiario = (diasTranscurridosReales > 0) ? (float) vrSaldoDepurado / diasTranscurridosReales : 0;
             float depuradoPorTranscurrir = depuradoDiario * diasRestantes;
             float depuradoMesProyectado = vrSaldoDepurado + depuradoPorTranscurrir;
 
-            valorDepuradoTranscurrido_XTv.setText(String.valueOf(vrSaldoDepurado));
-            valorDepuradoDiario_XTv.setText(df.format(depuradoDiario));
-            valorDepuradoPorTranscurrir_XTv.setText(df.format(depuradoPorTranscurrir));
-            valorDepuradoMesProyectado_XTv.setText(String.valueOf(Math.round(depuradoMesProyectado)));
+            valorDepuradoTranscurrido_XTv.setText(A1BASES.A54_Dinero.texto(vrSaldoDepurado));
+            valorDepuradoDiario_XTv.setText(A1BASES.A54_Dinero.texto(Math.round(depuradoDiario)));
+            valorDepuradoPorTranscurrir_XTv.setText(A1BASES.A54_Dinero.texto(Math.round(depuradoPorTranscurrir)));
+            valorDepuradoMesProyectado_XTv.setText(A1BASES.A54_Dinero.texto(Math.round(depuradoMesProyectado)));
 
             // ───────── Fila "Vs Presupuesto" (Depurado) — color-only, sin texto de Estado ─────────
             asignarValorConColor(valorVsDepuradoTranscurrido_XTv,
@@ -447,10 +449,10 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
             float contablePorTranscurrir = contableDiario * diasRestantes;
             float contableMesProyectado = vrSaldoContable + contablePorTranscurrir;
 
-            valorContableTranscurrido_XTv.setText(String.valueOf(vrSaldoContable));
-            valorContableDiario_XTv.setText(df.format(contableDiario));
-            valorContablePorTranscurrir_XTv.setText(df.format(contablePorTranscurrir));
-            valorContableMesProyectado_XTv.setText(String.valueOf(Math.round(contableMesProyectado)));
+            valorContableTranscurrido_XTv.setText(A1BASES.A54_Dinero.texto(vrSaldoContable));
+            valorContableDiario_XTv.setText(A1BASES.A54_Dinero.texto(Math.round(contableDiario)));
+            valorContablePorTranscurrir_XTv.setText(A1BASES.A54_Dinero.texto(Math.round(contablePorTranscurrir)));
+            valorContableMesProyectado_XTv.setText(A1BASES.A54_Dinero.texto(Math.round(contableMesProyectado)));
 
             // ───────── Fila "Vs Presupuesto" (Contable) — color-only, sin texto de Estado ─────────
             asignarValorConColor(valorVsContableTranscurrido_XTv,
@@ -463,10 +465,10 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
                     Math.round(contableMesProyectado - presupuestoTotal), colorAzul, colorRojo);
 
             // Balance General
-            valorActivoExigible_XTv.setText(String.valueOf(sumaActivo));
-            valorPasivoExigible_XTv.setText(String.valueOf(sumaPasivo));
+            valorActivoExigible_XTv.setText(A1BASES.A54_Dinero.texto(sumaActivo));
+            valorPasivoExigible_XTv.setText(A1BASES.A54_Dinero.texto(sumaPasivo));
             int diferenciaExigible = sumaActivo + sumaPasivo;
-            valorAhorroODeuda_XTv.setText(String.valueOf(diferenciaExigible));
+            valorAhorroODeuda_XTv.setText(A1BASES.A54_Dinero.texto(diferenciaExigible));
 
             // ⭐ NUEVO (31-oct, pedido de Jorge): Disponible inmediato = saldo de las cuentas con
             // liquidez "Inmediata" (heredada del tipo de cuenta). En su propio try para que un
@@ -476,7 +478,7 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
                         A1_1_AyudanteBD.version1BalanceSqlite_int_PSF).getReadableDatabase();
                 try {
                     Long inmediata = A1_1_AyudanteBD.sumarSaldosPorLiquidez(dbLiq).get("Inmediata");
-                    valorDisponibleInmediato_XTv.setText(String.valueOf(inmediata != null ? inmediata : 0L));
+                    valorDisponibleInmediato_XTv.setText(A1BASES.A54_Dinero.texto(inmediata != null ? inmediata : 0L));
                 } catch (Exception eLiq) {
                     Log.e("F5_Indicadores", "No se pudo calcular Disponible inmediato: " + eLiq.getMessage());
                 } finally {
@@ -501,7 +503,7 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
      * o azul si está dentro de presupuesto (<= 0). Reemplaza la antigua fila de "Estado".
      */
     private void asignarValorConColor(TextView tv, int valorRedondeado, int colorAzul, int colorRojo) {
-        tv.setText(String.valueOf(valorRedondeado));
+        tv.setText(A1BASES.A54_Dinero.texto(valorRedondeado));
         tv.setTextColor(valorRedondeado > 0 ? colorRojo : colorAzul);
     }
 
@@ -509,7 +511,7 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
      * Igual que el anterior, pero para valores diarios formateados con decimales.
      */
     private void asignarValorConColor(TextView tv, DecimalFormat df, float valorParaColor, int colorAzul, int colorRojo) {
-        tv.setText(df.format(valorParaColor));
+        tv.setText(A1BASES.A54_Dinero.texto(Math.round(valorParaColor)));
         tv.setTextColor(valorParaColor > 0 ? colorRojo : colorAzul);
     }
 

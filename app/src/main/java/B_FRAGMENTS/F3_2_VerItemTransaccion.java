@@ -725,7 +725,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                             + (omitidas > 0 ? " (" + omitidas + " omitidas: mantén presionado 📋 para restaurarlas)" : ""),
                     0));
         }
-        return "$ " + saldoCuentaPendientes + (pendientes.isEmpty() ? " ✓0📦" : " · " + pendientes.size() + "📦");
+        return "$ " + A1BASES.A54_Dinero.texto(saldoCuentaPendientes) + (pendientes.isEmpty() ? " ✓0📦" : " · " + pendientes.size() + "📦");
     }
 
     private String armarGemela(ArrayList<A3_2_TipoTransaccionesGetsYSets> lista) {
@@ -746,7 +746,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
             for (A3_2_TipoTransaccionesGetsYSets t : lista) saldoContable += t.tipoTget_5ValorMetodoEnA52();
             if (soloPeriodoAbierto) {
                 avisoGemela = "☑ Solo período abierto (la contable, con su doc 0). Toca el saldo para ver el historial 🔒.";
-                return "$ " + saldoContable + " ☑";
+                return "$ " + A1BASES.A54_Dinero.texto(saldoContable) + " ☑";
             }
             long saldoGemela = 0;
             java.util.Iterator<A3_2_TipoTransaccionesGetsYSets> it = lista.iterator();
@@ -796,9 +796,9 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
             // ⭐ (23-nov): el cuadro del saldo es de 100 dp: ahí va corto; el detalle, en un aviso.
             boolean cuadra = saldoGemela == saldoContable;
             avisoGemela = "Con historial: " + lineasCerradas + " líneas 🔒 de períodos cerrados (solo lectura) + período abierto. "
-                    + (cuadra ? "✓ El saldo es igual al de la contable." : "⚠ La contable dice $ " + saldoContable + ".")
+                    + (cuadra ? "✓ El saldo es igual al de la contable." : "⚠ La contable dice $ " + A1BASES.A54_Dinero.texto(saldoContable) + ".")
                     + " Toca el saldo para ver solo el período abierto.";
-            return "$ " + saldoGemela + (cuadra ? " 🔒" : " ⚠");
+            return "$ " + A1BASES.A54_Dinero.texto(saldoGemela) + (cuadra ? " 🔒" : " ⚠");
         } catch (Exception e) {
             Log.e("F3_2", "Historial: " + e.getMessage(), e);
             return null;
@@ -1097,7 +1097,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
 
             // Definir el archivo PDF
             String nombreCarpetaDestino_String = "Pdfs";
-            String directorioDestino_String = Environment.getExternalStorageDirectory().getPath() + "/Balance/";
+            String directorioDestino_String = Environment.getExternalStorageDirectory().getPath() + "/" + A1BASES.A53_Entorno.CARPETA + "/";
             String rutaDestinoYnombreCarpetaDestino_String = directorioDestino_String + nombreCarpetaDestino_String;
             File rutaFinalArchivo_File = new File(rutaDestinoYnombreCarpetaDestino_String);
             pdfFile = new File(rutaFinalArchivo_File, "Informe por cuenta.pdf");
@@ -1148,8 +1148,8 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
 
         String[][] data = {
                 {"Cuenta", receivedAccount},
-                {"Saldo final: $", "" + sumaPorCuenta_int},
-                {"Verificadas", chequeadas + "/" + total + " ($ " + sumaVerificadas + ")"},
+                {"Saldo final: $", "" + A1BASES.A54_Dinero.texto(sumaPorCuenta_int)},
+                {"Verificadas", chequeadas + "/" + total + " ($ " + A1BASES.A54_Dinero.texto(sumaVerificadas) + ")"},
                 {"Fecha y hora del informe:", "" + fechaYHora_String},
         };
         a5_templatePDF.createSimpleTable(data);
@@ -1281,7 +1281,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
             c5_Valor_XTv.setText("");
             dynamic$Valores();
             if (c3_Cuenta_XTv.getText() != null && !c3_Cuenta_XTv.getText().toString().trim().equals("")) {
-                c5_Valor_XTv.append("$ " + sumaPorCuenta_int);
+                c5_Valor_XTv.append("$ " + A1BASES.A54_Dinero.texto(sumaPorCuenta_int));
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -1312,8 +1312,8 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
         if (c3_Cuenta_XTv.getText() != null && !c3_Cuenta_XTv.getText().toString().trim().equals("")) {
             c5_0_Valor_XTv.setText("");
             c5_Valor_XTv.setText("");
-            c5_0_Valor_XTv.append("$ " + sumaPorCuentaYFecha_int);
-            c5_Valor_XTv.append("$ " + sumaPorCuenta_int);
+            c5_0_Valor_XTv.append("$ " + A1BASES.A54_Dinero.texto(sumaPorCuentaYFecha_int));
+            c5_Valor_XTv.append("$ " + A1BASES.A54_Dinero.texto(sumaPorCuenta_int));
         }
 
     }
@@ -1321,9 +1321,9 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
     //Foco?? pendiente de clasificar
     /*public void restoreBackupCSVInAddNewViewsValues () {
         String rutaYnombreArchivo1 = Environment.getExternalStorageDirectory().getPath() +
-                "/Balance/" + "115 Backup of the update and delete document’s header.csv";
+                "/" + A1BASES.A53_Entorno.CARPETA + "/" + "115 Backup of the update and delete document’s header.csv";
         String rutaYnombreArchivo2 = Environment.getExternalStorageDirectory().getPath()
-                + "/Balance/" + "116 Backup of the update and delete document’s records.csv";
+                + "/" + A1BASES.A53_Entorno.CARPETA + "/" + "116 Backup of the update and delete document’s records.csv";
         File archivo1 = new File(rutaYnombreArchivo1);
         File archivo2 = new File(rutaYnombreArchivo2);
         if (archivo1.exists() && archivo2.exists()) {
@@ -1355,7 +1355,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                 String.valueOf(transaccion.tipoT_8DateOfDocument_Integer),
                 transaccion.tipoT_1NumberDocument_String,
                 transaccion.tipoT_6Description_String,
-                String.valueOf(transaccion.tipoT_5Value_Integer)
+                A1BASES.A54_Dinero.texto(transaccion.tipoT_5Value_Integer)
         };
     }
 
@@ -1378,7 +1378,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                         String.valueOf(t.tipoTget_8FechaInicialMetodoEnA52()),
                         t.tipoTget_1DocumentoMetodoEnA52(),
                         t.tipoTget_6DescripcionMetodoEnA52(),
-                        String.valueOf(t.tipoTget_5ValorMetodoEnA52()),
+                        A1BASES.A54_Dinero.texto(t.tipoTget_5ValorMetodoEnA52()),
                         t.isChecked() ? "✓" : ""
                 });
             }
@@ -1410,10 +1410,10 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
         String[][] data = {
                 {"Cuenta", receivedAccount},
                 {"Del Periodo", "" + integerFecha1 + " al " + integerFecha2},
-                {"Saldo anterior del periodo: $", "" + saldoAnterior_int},
-                {"Movimiento: $", "" + sumaPorCuentaYFecha_int},
-                {"Saldo final: $", "" + sumaPorCuenta_int},
-                {"Verificadas", chequeadas + "/" + total + " ($ " + sumaVerificadas + ")"},
+                {"Saldo anterior del periodo: $", "" + A1BASES.A54_Dinero.texto(saldoAnterior_int)},
+                {"Movimiento: $", "" + A1BASES.A54_Dinero.texto(sumaPorCuentaYFecha_int)},
+                {"Saldo final: $", "" + A1BASES.A54_Dinero.texto(sumaPorCuenta_int)},
+                {"Verificadas", chequeadas + "/" + total + " ($ " + A1BASES.A54_Dinero.texto(sumaVerificadas) + ")"},
                 {"Fecha y hora del informe:", "" + fechaYHora_String},
         };
         a5_templatePDF.createSimpleTable(data);
@@ -1459,7 +1459,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                         String.valueOf(t.tipoTget_8FechaInicialMetodoEnA52()),
                         t.tipoTget_1DocumentoMetodoEnA52(),
                         t.tipoTget_6DescripcionMetodoEnA52(),
-                        String.valueOf(t.tipoTget_5ValorMetodoEnA52()),
+                        A1BASES.A54_Dinero.texto(t.tipoTget_5ValorMetodoEnA52()),
                         t.isChecked() ? "✓" : ""
                 });
             }
@@ -1486,13 +1486,13 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                 contenidoCuentaPdf_XTv.append("  " + transaccion.tipoTget_8FechaInicialMetodoEnA5());
                 contenidoCuentaPdf_XTv.append("  " + transaccion.tipoTget_1DocumentoMetodoEnA5());
                 contenidoCuentaPdf_XTv.append("  " + transaccion.tipoTget_6DescripcionMetodoEnA5());
-                contenidoCuentaPdf_XTv.append(" $ " + transaccion.tipoTget_5ValorMetodoEnA5() + "\n");
+                contenidoCuentaPdf_XTv.append(" $ " + A1BASES.A54_Dinero.texto(transaccion.tipoTget_5ValorMetodoEnA5()) + "\n");
             }
 
             //consultasClass.consultarSumaTransacciones(receivedAccount, "c3_Cuenta");
             contenidoCuentaPdf_XTv.append(".............................................................................." + "\n" + "\n" +
                     // "Saldo final de la cuenta: ....... $ " + consultasClass.suma$TransaccionesCuenta_int);
-                    "Saldo final de la cuenta: ....... $ " + sumaPorCuenta_int);
+                    "Saldo final de la cuenta: ....... $ " + A1BASES.A54_Dinero.texto(sumaPorCuenta_int));
 
         } catch (Exception e) {
             // Manejo de error
@@ -1521,7 +1521,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
                     String.valueOf(transaccionesFiltradasPorCuentaYRangoFecha_Result_ArrayLTT.get(x).tipoT_8DateOfDocument_Integer),
                     transaccionesFiltradasPorCuentaYRangoFecha_Result_ArrayLTT.get(x).tipoT_1NumberDocument_String,
                     transaccionesFiltradasPorCuentaYRangoFecha_Result_ArrayLTT.get(x).tipoT_6Description_String,
-                    String.valueOf(transaccionesFiltradasPorCuentaYRangoFecha_Result_ArrayLTT.get(x).tipoT_5Value_Integer)
+                    A1BASES.A54_Dinero.texto(transaccionesFiltradasPorCuentaYRangoFecha_Result_ArrayLTT.get(x).tipoT_5Value_Integer)
             });
         }
         return rows;
@@ -1534,7 +1534,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
 
         contenidoCuentaPdf_XTv.append("Estado de cuenta de: " + receivedAccount + "\n" + "\n" +
                 "Fecha: " + A99_MetodosVarios.stringFechaYHora + "\n" +
-                "Saldo anterior $ : " + saldoAnterior_int + "\n" +
+                "Saldo anterior $ : " + A1BASES.A54_Dinero.texto(saldoAnterior_int) + "\n" +
                 "................................................................................." + "\n" + "\n");
 
         for (int i = 0; i < transaccionesFiltradasPorCuentaYRangoFecha_Result_ArrayLTT.size(); i++) {
@@ -1543,8 +1543,8 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
         }
 
         contenidoCuentaPdf_XTv.append(".............................................................................." + "\n" + "\n" +
-                "Movimiento en el periodo $ : " + sumaPorCuentaYFecha_int + "\n" + "\n" +
-                "Saldo final de la cuenta: ....... $ " + sumaPorCuenta_int);
+                "Movimiento en el periodo $ : " + A1BASES.A54_Dinero.texto(sumaPorCuentaYFecha_int) + "\n" + "\n" +
+                "Saldo final de la cuenta: ....... $ " + A1BASES.A54_Dinero.texto(sumaPorCuenta_int));
 
     }
 
@@ -1561,9 +1561,9 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
         String[][] data = {
                 {"Cuenta", receivedAccount},
                 {"Del Periodo", "" + integerFecha1 + " al " + integerFecha2},
-                {"Saldo anterior del periodo: $", "" + saldoAnterior_int},
-                {"Movimiento: $", "" + sumaPorCuentaYFecha_int},
-                {"Saldo final: $", "" + sumaPorCuenta_int},
+                {"Saldo anterior del periodo: $", "" + A1BASES.A54_Dinero.texto(saldoAnterior_int)},
+                {"Movimiento: $", "" + A1BASES.A54_Dinero.texto(sumaPorCuentaYFecha_int)},
+                {"Saldo final: $", "" + A1BASES.A54_Dinero.texto(sumaPorCuenta_int)},
                 {"Fecha y hora del informe:", "" + fechaYHora_String},
         };
         a5_templatePDF.createSimpleTable(data);
@@ -1593,7 +1593,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
     //Compartir con otras apps
 
     public void compartirPDFConTablaCuenta (String nombreArchivo, String asunto, String[] destinatarios) {
-        String directorio_String = Environment.getExternalStorageDirectory().getPath() + "/Balance/Pdfs/";
+        String directorio_String = Environment.getExternalStorageDirectory().getPath() + "/" + A1BASES.A53_Entorno.CARPETA + "/Pdfs/";
         File filePath = new File(directorio_String, nombreArchivo);
 
         if (!filePath.exists()) {
@@ -1601,7 +1601,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
             return;
         }
 
-        Uri uri = FileProvider.getUriForFile(requireContext(), "com.jj.appbalancev31.fileprovider", filePath);
+        Uri uri = FileProvider.getUriForFile(requireContext(), A1BASES.A53_Entorno.AUTORIDAD_ARCHIVOS, filePath);
 
         // **Opción 1: Compartir en WhatsApp**
         Intent whatsappIntent = new Intent(Intent.ACTION_SEND);
@@ -1709,7 +1709,7 @@ public class F3_2_VerItemTransaccion extends DialogFragment {
             int sumaValores = adaptadorTransaccionesCuentaYoFecha.getSumaValoresChecked();
 
             contadorVerificadas_XTv.setText("✓: Verificadas " + chequeadas + "/" + total);
-            sumaVerificadas_XTv.setText("Por $" + sumaValores);
+            sumaVerificadas_XTv.setText("Por $" + A1BASES.A54_Dinero.texto(sumaValores));
         }
     }
 

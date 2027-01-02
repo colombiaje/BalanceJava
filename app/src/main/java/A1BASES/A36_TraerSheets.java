@@ -465,8 +465,8 @@ public class A36_TraerSheets {
                     f[k] = s[k];                          // solo cambió la hoja
                 } else {
                     error(a, n, "conflicto en " + nombreFila.apply(id) + ", " + legibleCampo(cols.get(k))
-                            + ": en la app ahora es \"" + ap[k] + "\" y en la hoja \"" + s[k]
-                            + "\" (antes \"" + b[k] + "\").");
+                            + ": en la app ahora es \"" + visible(cols.get(k), ap[k]) + "\" y en la hoja \"" + visible(cols.get(k), s[k])
+                            + "\" (antes \"" + visible(cols.get(k), b[k]) + "\").");
                 }
             }
             if (!java.util.Arrays.equals(f, ap)) cambiadas.add(id);
@@ -537,6 +537,27 @@ public class A36_TraerSheets {
         }
     }
 
+    /**
+     * ⭐ NUEVO (1-ene-2027, BD v48): el Valor de la hoja (miles con decimal) pasa a décimas de mil
+     * al leerlo; desde ahí todo el análisis trabaja en la misma unidad que la base. Si no es una
+     * cifra válida se deja como vino, entre comillas angulares, para que la validación la muestre.
+     */
+    private static String valorDeHoja(String s) {
+        if (s.isEmpty()) return s;
+        Long v = A54_Dinero.deHoja(s);
+        return v == null ? "«" + s + "»" : String.valueOf(v);
+    }
+
+    /** Décimas de mil (como se analizan) → como se ve en la app. */
+    private static String valorVisible(String s) {
+        Long v = entero(s);
+        return v == null ? s : A54_Dinero.texto(v);
+    }
+
+    private static String visible(String columna, String s) {
+        return "c5_Valor".equals(columna) ? valorVisible(s) : s;
+    }
+
     private static String texto(Cursor c, int i) {
         return c.isNull(i) ? "" : c.getString(i);
     }
@@ -583,6 +604,7 @@ public class A36_TraerSheets {
             int n = i + 1;
             String[] s = new String[8];
             for (int k = 0; k < 8; k++) s[k] = v(fila, col, COLS_TRANS[k]);
+            s[3] = valorDeHoja(s[3]); // ⭐ v48
             String idTxt = v(fila, col, "transaccion_id");
             if (idTxt.isEmpty()) {
                 nuevas.add(s);
@@ -641,9 +663,9 @@ public class A36_TraerSheets {
         for (long x : sumaAntes.values()) totalAntes += x;
         for (long x : sumaDespues.values()) totalDespues += x;
         if (totalDespues != 0) {
-            a.errores.add("La hoja no queda cuadrada: todas las transacciones sumarían " + totalDespues
+            a.errores.add("La hoja no queda cuadrada: todas las transacciones sumarían " + A54_Dinero.texto(totalDespues)
                     + " (los positivos deben igualar a los negativos"
-                    + (totalAntes != 0 ? "; en la app suman " + totalAntes : "") + ").");
+                    + (totalAntes != 0 ? "; en la app suman " + A54_Dinero.texto(totalAntes) : "") + ").");
         }
         Set<String> tocados = new HashSet<>();
         for (Long id : cambiadas) { tocados.add(app.get(id)[0]); tocados.add(fin.get(id)[0]); }
@@ -655,8 +677,8 @@ public class A36_TraerSheets {
             long antes = sumaAntes.containsKey(doc) ? sumaAntes.get(doc) : 0L;
             long despues = sumaDespues.containsKey(doc) ? sumaDespues.get(doc) : 0L;
             if (despues != 0 && despues != antes) {
-                a.errores.add("El documento " + doc + " no queda en cero: sus valores sumarían " + despues
-                        + " (los positivos deben igualar a los negativos" + (antes != 0 ? "; antes sumaba " + antes : "") + ").");
+                a.errores.add("El documento " + doc + " no queda en cero: sus valores sumarían " + A54_Dinero.texto(despues)
+                        + " (los positivos deben igualar a los negativos" + (antes != 0 ? "; antes sumaba " + A54_Dinero.texto(antes) : "") + ").");
             }
         }
         if (!a.errores.isEmpty()) return;
@@ -669,7 +691,7 @@ public class A36_TraerSheets {
             for (int k = 0; k < 8; k++) {
                 if (ant[k].equals(f[k])) continue;
                 ponerTransaccion(cv, COLS_TRANS[k], f[k]);
-                String antTxt = ant[k], nuevoTxt = f[k];
+                String antTxt = visible(COLS_TRANS[k], ant[k]), nuevoTxt = visible(COLS_TRANS[k], f[k]);
                 if (k == 2) {
                     Long cuenta = entero(f[2]);
                     antTxt = nombre(cuentas, ant[2]);
@@ -692,13 +714,13 @@ public class A36_TraerSheets {
         for (String[] f : nuevas) {
             a.inserciones.add(valoresTransaccion(f, tipoDeCuenta.get(entero(f[2]))));
             a.nuevas++;
-            cambio(a, "Nueva: doc " + f[0] + "-" + f[1] + " · " + cuentas.get(entero(f[2])) + " · " + f[3]);
+            cambio(a, "Nueva: doc " + f[0] + "-" + f[1] + " · " + cuentas.get(entero(f[2])) + " · " + valorVisible(f[3]));
         }
         for (Long id : borrar) {
             String[] f = app.get(id);
             a.borrados.add(id);
             a.borradas++;
-            cambio(a, "Borrada id " + id + ": doc " + f[0] + "-" + f[1] + " · " + nombre(cuentas, f[2]) + " · " + f[3]);
+            cambio(a, "Borrada id " + id + ": doc " + f[0] + "-" + f[1] + " · " + nombre(cuentas, f[2]) + " · " + valorVisible(f[3]));
         }
         a.sinCambio = Math.max(0, fin.size() - a.modificadas);
     }
@@ -713,7 +735,7 @@ public class A36_TraerSheets {
         if (cambia[2] && (cuenta == null || !cuentas.containsKey(cuenta))) {
             error(a, n, "cuenta_id \"" + f[2] + "\" no existe (búscalo en Catálogos).");
         }
-        if (entero(f[3]) == null) error(a, n, "el Valor \"" + f[3] + "\" debe ser un número entero, sin puntos ni comas.");
+        if (entero(f[3]) == null) error(a, n, "el Valor " + (f[3].isEmpty() ? "está vacío" : f[3] + " no es válido") + ": va en miles con un solo decimal (ej. 350,4).");
         if (cambia[4] && f[4].isEmpty()) error(a, n, "falta la Descripción.");
         if (cambia[5] && f[5].isEmpty()) error(a, n, "falta la Fecha y hora.");
         if (cambia[6] && !f[6].isEmpty() && !"0".equals(f[6]) && (entero(f[6]) == null || f[6].length() != 8)) {
@@ -992,7 +1014,7 @@ public class A36_TraerSheets {
         for (int i = 1; i < filas.size(); i++) {
             String[] fila = filas.get(i);
             if (vacia(fila)) continue;
-            String valor = v(fila, col, "c5_Valor");
+            String valor = valorDeHoja(v(fila, col, "c5_Valor")); // ⭐ v48: décimas de mil
             if (valor.isEmpty() || "0".equals(valor)) {
                 a.sinCambio++;
                 continue;
@@ -1001,9 +1023,10 @@ public class A36_TraerSheets {
             int erroresAntes = a.errores.size();
             String[] nuevo = new String[8];
             for (int k = 0; k < 8; k++) nuevo[k] = v(fila, col, COLS_TRANS[k]);
+            nuevo[3] = valor;
             Long cuenta = entero(nuevo[2]);
             if (cuenta == null || !cuentas.containsKey(cuenta)) error(a, n, "cuenta_id \"" + nuevo[2] + "\" no existe.");
-            if (entero(valor) == null) error(a, n, "el Valor \"" + valor + "\" debe ser un número entero, sin puntos ni comas.");
+            if (entero(valor) == null) error(a, n, "el Valor " + valor + " no es válido: va en miles con un solo decimal (ej. 350,4).");
             if (nuevo[0].isEmpty() || nuevo[1].isEmpty()) error(a, n, "faltan el Documento o el Ítem documento.");
             if (nuevo[4].isEmpty()) error(a, n, "falta la Descripción.");
             if (nuevo[5].isEmpty()) error(a, n, "falta la Fecha y hora.");
@@ -1019,11 +1042,11 @@ public class A36_TraerSheets {
             a.inserciones.add(valoresTransaccion(nuevo, tipoDeCuenta.get(cuenta)));
             a.nuevas++;
             sumaSaldos += entero(valor);
-            cambio(a, "Saldo inicial: " + cuentas.get(cuenta) + " · " + valor);
+            cambio(a, "Saldo inicial: " + cuentas.get(cuenta) + " · " + valorVisible(valor));
         }
         // ⭐ (22-nov, Jorge): partida doble, los saldos nuevos deben sumar cero.
         if (a.nuevas > 0 && sumaSaldos != 0) {
-            a.errores.add("Los saldos nuevos suman " + sumaSaldos
+            a.errores.add("Los saldos nuevos suman " + A54_Dinero.texto(sumaSaldos)
                     + ": deben sumar 0 (los positivos deben igualar a los negativos).");
         }
     }

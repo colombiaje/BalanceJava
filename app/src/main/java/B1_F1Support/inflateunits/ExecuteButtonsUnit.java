@@ -100,7 +100,7 @@ public class ExecuteButtonsUnit {
         java.util.LinkedHashMap<String, Integer> veces = new java.util.LinkedHashMap<>();
         for (A1BASES.A3_2_TipoTransaccionesGetsYSets p : f1.listaDocumento_ArrayLTT) {
             String clave = String.valueOf(p.tipoTget_3CuentaMetodoEnA5()).trim()
-                    + " · " + p.tipoTget_5ValorMetodoEnA5()
+                    + " · " + A1BASES.A54_Dinero.texto(p.tipoTget_5ValorMetodoEnA5())
                     + " · " + String.valueOf(p.tipoTget_6DescripcionMetodoEnA5()).trim();
             Integer n = veces.get(clave);
             veces.put(clave, n == null ? 1 : n + 1);

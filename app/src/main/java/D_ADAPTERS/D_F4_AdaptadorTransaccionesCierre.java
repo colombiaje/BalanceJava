@@ -53,7 +53,7 @@ public class D_F4_AdaptadorTransaccionesCierre extends ArrayAdapter<A3_2_TipoTra
         vTlistItem_2.setText(registroTD.tipoTget_2ItemDocMetodoEnA5());
         vTlistItem_3.setText(" "+registroTD.tipoTget_3CuentaMetodoEnA5());
         vTlistItem_4.setText(" "+registroTD.tipoTget_4MasMenosMetodoEnA5());
-        vTlistItem_5.setText(" $ "+Integer.toString(registroTD.tipoTget_5ValorMetodoEnA5()));
+        vTlistItem_5.setText(" $ " + A1BASES.A54_Dinero.texto(registroTD.tipoTget_5ValorMetodoEnA5()));
         vTlistItem_6.setText(" "+registroTD.tipoTget_6DescripcionMetodoEnA5());
         vTlistItem_7.setText(" "+registroTD.tipoTget_7FechaYHoraMetodoEnA5());
         vTlistItem_8.setText(" "+ Integer.toString( registroTD.tipoTget_8FechaInicialMetodoEnA5()));

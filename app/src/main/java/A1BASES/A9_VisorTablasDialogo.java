@@ -515,7 +515,10 @@ public class A9_VisorTablasDialogo extends DialogFragment {
                 tieneDatos = true;
                 TableRow row = new TableRow(getContext());
                 for (int i = 0; i < cols.length; i++) {
-                    row.addView(crearCelda(c.getString(i), false, idx));
+                    // ⭐ v48: el dinero se ve en miles, como en el resto de la app
+                    String v = c.isNull(i) ? null : !A54_Dinero.esColumna(tablaTarget, cols[i]) ? c.getString(i)
+                            : c.getType(i) == Cursor.FIELD_TYPE_FLOAT ? A54_Dinero.precio(c.getDouble(i)) : A54_Dinero.texto(c.getLong(i));
+                    row.addView(crearCelda(v, false, idx));
                 }
                 tabla.addView(row);
             }

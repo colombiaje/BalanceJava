@@ -203,9 +203,9 @@ public class A16_ConfiguracionRentaDialogo {
     private void elegirPlantilla(Context context, Runnable alCambiar) {
         List<File> plantillas = new ArrayList<>();
         File[] carpetas = {
-                new File(Environment.getExternalStorageDirectory(), "Balance"),
+                new File(Environment.getExternalStorageDirectory(), A53_Entorno.CARPETA),
                 context.getExternalFilesDir(null) == null ? null
-                        : new File(context.getExternalFilesDir(null), "Balance")};
+                        : new File(context.getExternalFilesDir(null), A53_Entorno.CARPETA)};
         for (File carpeta : carpetas) {
             if (carpeta == null || !carpeta.isDirectory()) continue;
             File[] archivos = carpeta.listFiles((dir, nombre) -> nombre.toLowerCase().endsWith(".csv"));

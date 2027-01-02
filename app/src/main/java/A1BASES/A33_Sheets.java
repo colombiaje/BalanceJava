@@ -377,10 +377,10 @@ public class A33_Sheets {
             con.editable.add(false);
             con.editable.add(false);
             con.formulas.add(1);
-            con.filas.add(new String[]{"Suma neta", "SUM(" + d + ")"});
-            con.filas.add(new String[]{"Suma positivos", "SUMIF(" + d + ",\">0\")"});
-            con.filas.add(new String[]{"Suma negativos", "SUMIF(" + d + ",\"<0\")"});
-            con.filas.add(new String[]{"Comprobación (positivos + negativos, debe dar 0)", "B3+B4"});
+            con.filas.add(new String[]{"Suma neta", "ROUND(SUM(" + d + "),1)"});
+            con.filas.add(new String[]{"Suma positivos", "ROUND(SUMIF(" + d + ",\">0\"),1)"});
+            con.filas.add(new String[]{"Suma negativos", "ROUND(SUMIF(" + d + ",\"<0\"),1)"});
+            con.filas.add(new String[]{"Comprobación (positivos + negativos, debe dar 0)", "ROUND(B3+B4,1)"});
             libro.add(con);
         }
         libro.add(nombres);
@@ -433,8 +433,8 @@ public class A33_Sheets {
                 else if (k.getLong(7) > 0) borrar = "No · historial";
                 else if (k.getLong(8) > 0) borrar = "No · inventario";
                 else borrar = "Sí";
-                ctx.put(k.getString(0), new String[]{k.getString(1), k.getString(2),
-                        k.isNull(3) ? "" : k.getString(3), k.getString(4), k.getString(5), borrar});
+                ctx.put(k.getString(0), new String[]{A54_Dinero.csv(k.getLong(1)), k.getString(2),
+                        k.isNull(3) ? "" : k.getString(3), A54_Dinero.csv(k.getLong(4)), k.getString(5), borrar});
             }
         }
         // Las referencias fijas viejas salen: ahora van por fórmula al final.
@@ -461,6 +461,8 @@ public class A33_Sheets {
         // Columnas que se calculan con fórmula (las de contexto son valores).
         for (int k = 0; k <= 6; k++) h.formulas.add(base + k);
         h.formulas.add(base + 12);
+        h.columnasDecimales.add(base + 7);  // ⭐ (BD v48) Saldo
+        h.columnasDecimales.add(base + 10); // y Saldo inicial
         String lTipo = A35_Xlsx.letra(h.columnas.indexOf("tipo_cuenta_id"));
         String lRenglon = A35_Xlsx.letra(h.columnas.indexOf("renglon_renta_id"));
         String lSoporte = A35_Xlsx.letra(h.columnas.indexOf("Tipo de soporte"));
@@ -533,10 +535,14 @@ public class A33_Sheets {
             for (String col : cols) {
                 h.columnas.add(col);
                 h.editable.add(editables != null && editables.contains(col));
+                // ⭐ (1-ene-2027, BD v48): el dinero va a la hoja en miles con decimal (350.4).
+                if (NOMBRE_LEGIBLE.get("c5_Valor").equals(col)) h.columnasDecimales.add(h.columnas.size() - 1);
             }
             while (c.moveToNext()) {
                 String[] fila = new String[cols.length];
-                for (int i = 0; i < cols.length; i++) fila[i] = c.isNull(i) ? "" : c.getString(i);
+                for (int i = 0; i < cols.length; i++) {
+                    fila[i] = c.isNull(i) ? "" : h.columnasDecimales.contains(i) ? A54_Dinero.csv(c.getLong(i)) : c.getString(i);
+                }
                 h.filas.add(fila);
             }
         }

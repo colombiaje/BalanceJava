@@ -243,7 +243,8 @@ public class A12_InventarioHelper {
         if (unidadesVendidas > saldoAntes.unidadesTotal) {
             throw new IllegalStateException(
                     "No hay saldo suficiente del artículo " + itemId + ": disponible " +
-                            saldoAntes.unidadesTotal + ", solicitado " + unidadesVendidas + ".");
+                            formatear(saldoAntes.unidadesTotal, decimalesDe(db, itemId)) + ", solicitado "
+                            + formatear(unidadesVendidas, decimalesDe(db, itemId)) + ".");
         }
 
         boolean agotaElSaldo = unidadesVendidas == saldoAntes.unidadesTotal;
@@ -489,7 +490,7 @@ public class A12_InventarioHelper {
         if (!pendientes.isEmpty() && pendientes.get(0).transaccionId != linea.transaccionId) {
             LineaPendiente p = pendientes.get(0);
             return "Primero va la línea más antigua: documento " + p.documento + " del " + p.fecha
-                    + " por " + p.valor + ". El repaso va del más antiguo al más reciente, para que el"
+                    + " por " + A54_Dinero.texto(p.valor) + ". El repaso va del más antiguo al más reciente, para que el"
                     + " costo promedio quede bien.";
         }
         try (Cursor c = db.rawQuery("SELECT MAX(" + SQL_FECHA_LINEA + ") FROM transacciones_inventario ti"
@@ -671,7 +672,7 @@ public class A12_InventarioHelper {
         if (texto == null || texto.trim().isEmpty()) throw new IllegalArgumentException("Escribe las unidades.");
         java.math.BigDecimal n;
         try {
-            n = new java.math.BigDecimal(texto.trim().replace(',', '.'));
+            n = new java.math.BigDecimal(A54_Dinero.unidadesEscritas(texto, decimales));
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Las unidades no son un número válido.");
         }
@@ -684,10 +685,10 @@ public class A12_InventarioHelper {
         return n.movePointRight(decimales).longValueExact();
     }
 
-    /** Unidades internas → texto, con los decimales del artículo (ej. 3830 con 3 → "3.830"). */
+    /** Unidades internas → texto, con los decimales del artículo (ej. 3830 con 3 → "3,830"). */
     public static String formatear(long interno, int decimales) {
-        if (decimales <= 0) return String.valueOf(interno);
-        return java.math.BigDecimal.valueOf(interno, decimales).toPlainString();
+        // ⭐ (1-ene-2027, Jorge) coma decimal y punto de miles, como el dinero.
+        return A54_Dinero.unidades(java.math.BigDecimal.valueOf(interno, Math.max(0, decimales)));
     }
 
     /** Precio informativo por unidad REAL (no interna), con 3 decimales. */
@@ -774,7 +775,7 @@ public class A12_InventarioHelper {
             if (c.moveToFirst()) nombre = c.getString(0);
         }
         String descripcion = AJUSTE_COSTO + " " + nombre + ": " + (diferencia > 0 ? "pérdida" : "ganancia")
-                + " en cambio realizada (contable " + k[0] + " → costo " + k[1] + ")";
+                + " en cambio realizada (contable " + A54_Dinero.texto(k[0]) + " → costo " + A54_Dinero.texto(k[1]) + ")";
         java.util.Date ya = new java.util.Date();
         String ahora = new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.US).format(ya);
         int hoy = Integer.parseInt(new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(ya));

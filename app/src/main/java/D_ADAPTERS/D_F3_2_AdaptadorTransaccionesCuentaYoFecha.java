@@ -89,8 +89,9 @@ public class D_F3_2_AdaptadorTransaccionesCuentaYoFecha extends RecyclerView.Ada
         holder.c1_documento_XTv.setText(registroTD.tipoTget_1DocumentoMetodoEnA52());
 
         Integer valor = registroTD.tipoTget_5ValorMetodoEnA52();
-        String valorTexto = (valor != null) ? " $ " + valor : " $ 0";
+        String valorTexto = (valor != null) ? " $ " + A1BASES.A54_Dinero.texto(valor) : " $ 0";
         holder.c5_Valor_XTv.setText(valorTexto);
+        A1BASES.A54_Dinero.letra(holder.c5_Valor_XTv, android.util.TypedValue.COMPLEX_UNIT_SP, 14, 9);
 
         if (valor != null && valor > 0) {
             holder.c5_Valor_XTv.setTextColor(Color.parseColor("#006400"));
@@ -161,7 +162,7 @@ public class D_F3_2_AdaptadorTransaccionesCuentaYoFecha extends RecyclerView.Ada
         StringBuilder datosCopiar = new StringBuilder();
         for (A3_2_TipoTransaccionesGetsYSets item : filasSeleccionadas) {
             datosCopiar.append("Documento: ").append(item.tipoTget_1DocumentoMetodoEnA52())
-                    .append("\nValor: ").append(item.tipoTget_5ValorMetodoEnA52())
+                    .append("\nValor: ").append(A1BASES.A54_Dinero.texto(item.tipoTget_5ValorMetodoEnA52()))
                     .append("\nDescripción: ").append(item.tipoTget_6DescripcionMetodoEnA52())
                     .append("\nFecha Inicial: ").append(item.tipoTget_8FechaInicialMetodoEnA52())
                     .append("\n-----------------------\n");
@@ -265,7 +266,9 @@ public class D_F3_2_AdaptadorTransaccionesCuentaYoFecha extends RecyclerView.Ada
                     String descripcion = item.tipoTget_6DescripcionMetodoEnA52() != null ?
                             item.tipoTget_6DescripcionMetodoEnA52().toLowerCase() : "";
 
-                    String valor = String.valueOf(item.tipoTget_5ValorMetodoEnA52());
+                    // ⭐ v48: se busca como se ve ("19.824,5") o sin puntos ("19824,5")
+                    String valor = A1BASES.A54_Dinero.texto(item.tipoTget_5ValorMetodoEnA52()) + " "
+                            + A1BASES.A54_Dinero.editable(item.tipoTget_5ValorMetodoEnA52());
                     String fecha = String.valueOf(item.tipoTget_8FechaInicialMetodoEnA52());
 
                     boolean coincideTexto = documento.contains(patronBusqueda) ||

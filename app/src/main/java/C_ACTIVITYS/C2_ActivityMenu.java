@@ -68,6 +68,8 @@ public class C2_ActivityMenu extends AppCompatActivity {
         }
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
+        // ⭐ (1-ene-2027, Jorge): barra naranja para no confundir "Balance prueba" con la app real.
+        if (A1BASES.A53_Entorno.ES_PRUEBA) toolbar.setBackgroundColor(0xFFE65100);
 
         DrawerLayout drawer = findViewById(R.id.drawer_layout);
         NavigationView navigationView = findViewById(R.id.nav_view);
@@ -149,6 +151,7 @@ public class C2_ActivityMenu extends AppCompatActivity {
 
     }
     public void _123_solicitudIniciarSesiónEnDrive () {
+        if (A1BASES.A53_Entorno.ES_PRUEBA) return; // ⭐ (1-ene-2027) "Balance prueba" no usa Drive
         GoogleSignInOptions signInOptions = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                 .requestEmail()
                 .requestScopes(new Scope(DriveScopes.DRIVE_FILE))

@@ -63,7 +63,7 @@ public final class A38_InventarioPendienteDialogo {
 
         TextView info = new TextView(ctx);
         info.setText("Documento " + linea.documento + " · " + linea.fecha + "\n" + linea.descripcion
-                + "\nValor de la línea: " + linea.valor + "  →  " + (salida ? "SALIDA" : "ENTRADA"));
+                + "\nValor de la línea: " + A54_Dinero.texto(linea.valor) + "  →  " + (salida ? "SALIDA" : "ENTRADA"));
         info.setTextColor(Color.parseColor("#1F3FA6"));
         info.setTextSize(15);
         caja.addView(info);
@@ -86,7 +86,7 @@ public final class A38_InventarioPendienteDialogo {
         lUni.setText("Unidades");
         caja.addView(lUni);
         EditText unidades = new EditText(ctx);
-        unidades.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        A54_Dinero.campo(unidades, false); // ⭐ (1-ene-2027) coma decimal
         unidades.setHint("Cantidad (sin signo)");
         caja.addView(unidades);
 
@@ -107,7 +107,7 @@ public final class A38_InventarioPendienteDialogo {
                 long[] s = helper.obtenerSaldoUnidadesYCosto(dbl, it.itemId);
                 int dec = it.decimales;
                 StringBuilder t = new StringBuilder("\nSaldo anterior: " + A12_InventarioHelper.formatear(s[0], dec)
-                        + " unidades · $ " + s[1]);
+                        + " unidades · $ " + A54_Dinero.texto(s[1]));
                 long u = 0;
                 String txt = unidades.getText().toString().trim();
                 if (!txt.isEmpty()) {
@@ -122,12 +122,12 @@ public final class A38_InventarioPendienteDialogo {
                     try {
                         costo = salida ? -helper.calcularCostoSalida(dbl, it.itemId, u) : Math.abs(linea.valor);
                         t.append("\nEste movimiento: ").append(A12_InventarioHelper.formatear(salida ? -u : u, dec))
-                                .append(" unidades · $ ").append(costo);
+                                .append(" unidades · $ ").append(A54_Dinero.texto(costo));
                         t.append("\nNuevo saldo: ").append(A12_InventarioHelper.formatear(s[0] + (salida ? -u : u), dec))
-                                .append(" unidades · $ ").append(s[1] + costo);
+                                .append(" unidades · $ ").append(A54_Dinero.texto(s[1] + costo));
                         if (salida && costo != linea.valor) {
-                            t.append("\n(El costo de la salida es ").append(-costo).append("; la línea dice ")
-                                    .append(-linea.valor).append(". La línea no se cambia.)");
+                            t.append("\n(El costo de la salida es ").append(A54_Dinero.texto(-costo)).append("; la línea dice ")
+                                    .append(A54_Dinero.texto(-linea.valor)).append(". La línea no se cambia.)");
                         }
                     } catch (IllegalStateException e) {
                         t.append("\n⚠ ").append(e.getMessage());
@@ -164,7 +164,7 @@ public final class A38_InventarioPendienteDialogo {
                 dbo.close();
             }
             List<String> opciones = new ArrayList<>();
-            opciones.add("Omitir solo esta línea (" + linea.valor + ")");
+            opciones.add("Omitir solo esta línea (" + A54_Dinero.texto(linea.valor) + ")");
             if (anteriores > 0) opciones.add("Omitir las " + anteriores + " pendientes más antiguas que esta");
             new AlertDialog.Builder(ctx)
                     .setTitle("Omitir líneas")

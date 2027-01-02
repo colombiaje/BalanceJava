@@ -56,7 +56,7 @@ public class A5_1_BackupManager {
      */
     public static boolean backupRenglonesRentaCSV(Context context, String nombreArchivo) {
         if (!Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) return false;
-        File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/Balance/" + nombreArchivo);
+        File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/" + nombreArchivo);
         A1_1_AyudanteBD ayudante = new A1_1_AyudanteBD(context, balanceSqlite_String_PSF, null, version1BalanceSqlite_int_PSF);
         SQLiteDatabase db = ayudante.getReadableDatabase();
         try (OutputStreamWriter salida = new OutputStreamWriter(new FileOutputStream(archivo, false))) {
@@ -91,7 +91,7 @@ public class A5_1_BackupManager {
      */
     public static boolean backupFotoRentaCSV(Context context, String nombreArchivo) {
         if (!Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) return false;
-        File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/Balance/" + nombreArchivo);
+        File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/" + nombreArchivo);
         A1_1_AyudanteBD ayudante = new A1_1_AyudanteBD(context, balanceSqlite_String_PSF, null, version1BalanceSqlite_int_PSF);
         SQLiteDatabase db = ayudante.getReadableDatabase();
         try (OutputStreamWriter salida = new OutputStreamWriter(new FileOutputStream(archivo, false))) {
@@ -103,7 +103,7 @@ public class A5_1_BackupManager {
                     StringBuilder linea = new StringBuilder();
                     for (int i = 0; i < c.getColumnCount(); i++) {
                         if (i > 0) linea.append(",");
-                        linea.append(c.isNull(i) ? "" : textoCsv(c.getString(i)));
+                        linea.append(textoCsv(A54_Dinero.celdaCsv(c, i, A1_1_AyudanteBD.TABLE_FOTO_RENTA_ANUAL, c.getColumnName(i)))); // ⭐ v48
                     }
                     salida.write(linea.append("\n").toString());
                 }
@@ -133,7 +133,7 @@ public class A5_1_BackupManager {
             StringBuilder nombre = new StringBuilder(A9_2_BackupFile.CSV_AJUSTES_RENTA.getBaseNameConEquipo());
             for (Integer anio : A1_1_AyudanteBD.aniosConAjusteRenta(db)) nombre.append("_").append(anio);
             nombre.append(A9_2_BackupFile.CSV_AJUSTES_RENTA.getFileType().getExtension());
-            File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/Balance/" + nombre);
+            File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/" + nombre);
             try (OutputStreamWriter salida = new OutputStreamWriter(new FileOutputStream(archivo, false))) {
                 salida.write(String.join(",", A1_1_AyudanteBD.COLUMNAS_AJUSTE_RENTA) + ","
                         + A1_1_AyudanteBD.COLUMNA_CONTRAPARTIDAS_CSV + "\n");
@@ -143,7 +143,7 @@ public class A5_1_BackupManager {
                         StringBuilder linea = new StringBuilder();
                         for (int i = 0; i < c.getColumnCount(); i++) {
                             if (i > 0) linea.append(",");
-                            linea.append(c.isNull(i) ? "" : textoCsv(c.getString(i)));
+                            linea.append(textoCsv(A54_Dinero.celdaCsv(c, i, A1_1_AyudanteBD.TABLE_AJUSTE_RENTA, c.getColumnName(i)))); // ⭐ v48
                         }
                         salida.write(linea.append("\n").toString());
                     }
@@ -173,7 +173,7 @@ public class A5_1_BackupManager {
             StringBuilder nombre = new StringBuilder(A9_2_BackupFile.CSV_SOPORTES_RENTA.getBaseNameConEquipo());
             for (Integer anio : A1_1_AyudanteBD.aniosConSoportes(db)) nombre.append("_").append(anio);
             nombre.append(A9_2_BackupFile.CSV_SOPORTES_RENTA.getFileType().getExtension());
-            File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/Balance/" + nombre);
+            File archivo = new File(Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/" + nombre);
             try (OutputStreamWriter salida = new OutputStreamWriter(new FileOutputStream(archivo, false))) {
                 salida.write(A1_1_AyudanteBD.ENCABEZADO_SOPORTES_CSV + "\n");
                 for (String[] f : A1_1_AyudanteBD.filasSoportesCsv(db)) {
@@ -203,7 +203,7 @@ public class A5_1_BackupManager {
 
         if (Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
             try {
-                String rutaDestino = Environment.getExternalStorageDirectory().getPath() + "/Balance/";
+                String rutaDestino = Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/";
                 String rutaDestinoYNombreArchivo = rutaDestino + nombreArchivo;
                 File archivo = new File(rutaDestinoYNombreArchivo);
 
@@ -335,7 +335,7 @@ public class A5_1_BackupManager {
 
             if (Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
                 try {
-                    String rutaDestino_String = Environment.getExternalStorageDirectory().getPath() + "/Balance/";
+                    String rutaDestino_String = Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/";
                     String rutaDestinoYNombreArchivo_String = rutaDestino_String + nombreArchivoBackupTransacciones_String;
                     File archivo_File = new File(rutaDestinoYNombreArchivo_String);
                     File temporal_File = new File(rutaDestinoYNombreArchivo_String + ".tmp");
@@ -391,7 +391,7 @@ public class A5_1_BackupManager {
                                 TransaccionX.tipoTget_1DocumentoMetodoEnA5() + "," +
                                         TransaccionX.tipoTget_2ItemDocMetodoEnA5() + "," +
                                         // (1-nov) c3, c4, c10..c13 ya no van (ver ENCABEZADO_CSV_TRANSACCIONES).
-                                        TransaccionX.tipoTget_5ValorMetodoEnA5() + "," +
+                                        A54_Dinero.csv(TransaccionX.tipoTget_5ValorMetodoEnA5()) + "," +
                                         // ⭐ E0 (17-nov): una coma en la descripción corría la fila
                                         // de columnas y se perdía al restaurar; se cambia por espacio.
                                         textoCsv(TransaccionX.tipoTget_6DescripcionMetodoEnA5()) + "," +
@@ -462,7 +462,7 @@ public class A5_1_BackupManager {
             try {
 
                 //Ruta y archivo_File
-                String rutaDestino_String = Environment.getExternalStorageDirectory().getPath() + "/Balance/";
+                String rutaDestino_String = Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/";
                 String rutaDestinoYNombreArchivo_String = rutaDestino_String+nombreArchivoResumenPorCuenta;
                 File archivo_File = new File(rutaDestinoYNombreArchivo_String);
 
@@ -562,7 +562,7 @@ public class A5_1_BackupManager {
                         escrituraDeArchivo_FileWriter.append("0000");escrituraDeArchivo_FileWriter.append(","); //1 documento
                         escrituraDeArchivo_FileWriter.append(String.valueOf(siguienteItemDocCero));escrituraDeArchivo_FileWriter.append(","); //2 item documento
                         siguienteItemDocCero++;
-                        escrituraDeArchivo_FileWriter.append(String.valueOf(transacciones_Cursor.getInt(2)));escrituraDeArchivo_FileWriter.append(",");//5 valor
+                        escrituraDeArchivo_FileWriter.append(A54_Dinero.csv(transacciones_Cursor.getLong(2)));escrituraDeArchivo_FileWriter.append(",");//5 valor
                         escrituraDeArchivo_FileWriter.append("Saldo inicial por cierre total");escrituraDeArchivo_FileWriter.append(",");// 6 descripcion
                         escrituraDeArchivo_FileWriter.append(stringFechaYHora );escrituraDeArchivo_FileWriter.append(","); // 7 fecha y hora
                         escrituraDeArchivo_FileWriter.append(""+dateCurrent_ArrayInteger[5]);escrituraDeArchivo_FileWriter.append(","); // 8 fecha inicial
@@ -615,7 +615,7 @@ public class A5_1_BackupManager {
             try {
 
                 // Ruta y archivo
-                String rutaDestino = Environment.getExternalStorageDirectory().getPath() + "/Balance/";
+                String rutaDestino = Environment.getExternalStorageDirectory().getPath() + "/" + A53_Entorno.CARPETA + "/";
                 String rutaDestinoYNombreArchivo = rutaDestino + nombreArchivoResumenPorCuenta;
                 File archivo = new File(rutaDestinoYNombreArchivo);
 
@@ -705,7 +705,7 @@ public class A5_1_BackupManager {
                         escrituraDeArchivo.append("0000"); escrituraDeArchivo.append(","); // 1 documento
                         escrituraDeArchivo.append(String.valueOf(siguienteItemDocCero)); escrituraDeArchivo.append(","); // 2 item documento
                         siguienteItemDocCero++;
-                        escrituraDeArchivo.append(String.valueOf(transaccionesCursor.getInt(2))); escrituraDeArchivo.append(","); // 5 valor
+                        escrituraDeArchivo.append(A54_Dinero.csv(transaccionesCursor.getLong(2))); escrituraDeArchivo.append(","); // 5 valor
                         escrituraDeArchivo.append("Saldo inicial por cierre de algunas cuentas"); escrituraDeArchivo.append(","); // 6 descripcion
                         escrituraDeArchivo.append(stringFechaYHora); escrituraDeArchivo.append(","); // 7 fecha y hora
                         escrituraDeArchivo.append("" + dateCurrent_ArrayInteger[5]); escrituraDeArchivo.append(","); // 8 fecha inicial

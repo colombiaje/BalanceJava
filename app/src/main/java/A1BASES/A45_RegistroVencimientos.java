@@ -188,9 +188,9 @@ public class A45_RegistroVencimientos {
         Long sugerido = v.valorAPagar();
         if (sugerido != null) {
             String origen = v.valorFactura != null ? "de la factura" : "estimado";
-            if (conPago) e1.setText(String.valueOf(sugerido));
-            if (conTraslado) eT.setText(String.valueOf(sugerido));
-            TextView nota = etiqueta(ctx, "💲 Valor " + origen + ": $ " + sugerido + ". Puedes corregirlo"
+            if (conPago) e1.setText(A54_Dinero.editable(sugerido));
+            if (conTraslado) eT.setText(A54_Dinero.editable(sugerido));
+            TextView nota = etiqueta(ctx, "💲 Valor " + origen + ": $ " + A54_Dinero.texto(sugerido) + ". Puedes corregirlo"
                     + (dos ? " (es el total: repártelo entre las dos cuentas)." : "."), (int) (6 * d));
             nota.setTextColor(android.graphics.Color.parseColor("#1F3FA6"));
             caja.addView(nota, 0);
@@ -209,7 +209,7 @@ public class A45_RegistroVencimientos {
         dlg.setOnShowListener(x -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b -> {
             long vt = conTraslado ? valor(eT) : 0, v1 = conPago ? valor(e1) : 0, v2 = dos ? valor(e2) : 0;
             if ((conTraslado && vt <= 0) || (conPago && v1 <= 0) || v2 < 0) {
-                A1BASES.A47_Aviso.makeText(ctx, "Escribe valores mayores que cero.", Toast.LENGTH_SHORT).show();
+                A1BASES.A47_Aviso.makeText(ctx, "Escribe valores mayores que cero (ej. 350,4).", Toast.LENGTH_SHORT).show();
                 return;
             }
             if (vt > Integer.MAX_VALUE || v1 + v2 > Integer.MAX_VALUE) {
@@ -232,14 +232,14 @@ public class A45_RegistroVencimientos {
 
     private static EditText campoValor(Context ctx) {
         EditText e = new EditText(ctx);
-        e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        A54_Dinero.campoDinero(e, false); // ⭐ v48
         e.setHint("0");
         return e;
     }
 
     private static long valor(EditText e) {
         try {
-            return Long.parseLong(e.getText().toString().trim());
+            return A54_Dinero.largo(e.getText().toString());
         } catch (Exception ex) {
             return -1;
         }
