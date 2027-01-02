@@ -906,7 +906,7 @@ public final class A42_Vencimientos {
     /** ⭐ (20-dic) Pide un valor (vacío = sin valor). */
     static void pedirValor(Context ctx, String titulo, Long actual, AlValor alAceptar) {
         EditText et = new EditText(ctx);
-        A54_Dinero.campo(et, false); // ⭐ v48
+        A54_Dinero.campoDinero(et, false); // ⭐ v48
         et.setHint("Vacío = sin valor");
         if (actual != null) et.setText(A54_Dinero.editable(actual));
         new AlertDialog.Builder(ctx)

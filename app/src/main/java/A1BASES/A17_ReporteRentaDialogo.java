@@ -914,6 +914,18 @@ public class A17_ReporteRentaDialogo {
         return porValor ? a.valorReporte + escrito : escrito;
     }
 
+    private boolean cifraMalEscrita(List<EditText> campos) {
+        for (EditText e : campos) {
+            String t = e.getText().toString().trim();
+            if (!t.isEmpty() && !"-".equals(t) && leerValor(t) == null) {
+                A47_Aviso.makeText(context, A54_Dinero.AYUDA, Toast.LENGTH_LONG).show();
+                e.requestFocus();
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static Long leerValor(String texto) {
         if (texto == null) return null;
         return A54_Dinero.leer(texto); // ⭐ v48: coma decimal, punto de miles
@@ -1030,7 +1042,7 @@ public class A17_ReporteRentaDialogo {
         Spinner modo = spinnerEntrada(modos, form.porValor ? 1 : 0);
         raiz.addView(modo);
         EditText valor = campoEntrada("", form.valor);
-        A54_Dinero.campo(valor, true);
+        A54_Dinero.campoDinero(valor, true);
         raiz.addView(valor);
         EditText descripcion = campoEntrada("Explicación breve del ajuste", form.descripcion);
         raiz.addView(descripcion);
@@ -1082,7 +1094,7 @@ public class A17_ReporteRentaDialogo {
             ct.setTextColor(COLOR_CONTRAPARTIDA);
             Spinner sp = spinnerEntrada(nombres, posCuenta);
             EditText ev = campoEntrada("valor", texto);
-            A54_Dinero.campo(ev, false);
+            A54_Dinero.campoDinero(ev, false);
             ev.setGravity(Gravity.END);
             Button x = botonVerde();
             x.setText("✕");
@@ -1732,7 +1744,7 @@ public class A17_ReporteRentaDialogo {
             f.addView(nombreYSoporte);
             f.addView(celda(formato.format(c.valorReporte), false, true));
             EditText e = campoEntrada("valor", c.certificado == null ? "" : A54_Dinero.editable(c.certificado));
-            A54_Dinero.campo(e, true);
+            A54_Dinero.campoDinero(e, true);
             e.setGravity(Gravity.END);
             f.addView(e);
             TextView dif = celda("", false, true);
@@ -1756,7 +1768,7 @@ public class A17_ReporteRentaDialogo {
             recalcular.run();
             ajustar.setOnClickListener(v -> {
                 Long valor = leerValor(e.getText().toString());
-                if (valor == null) return;
+                if (valor == null || cifraMalEscrita(campos)) return;
                 guardar[0].run();
                 dialogo[0].dismiss();
                 Formulario form = new Formulario();
@@ -1784,7 +1796,10 @@ public class A17_ReporteRentaDialogo {
         };
         raiz.addView(botones(new String[]{"Guardar", "Pantalla anterior"},
                 new Runnable[]{
-                        () -> { guardar[0].run(); dialogo[0].dismiss(); pantallaSoportes(); },
+                        () -> {
+                            if (cifraMalEscrita(campos)) return;
+                            guardar[0].run(); dialogo[0].dismiss(); pantallaSoportes();
+                        },
                         () -> { dialogo[0].dismiss(); pantallaSoportes(); }}));
         dialogo[0] = dialogo("Renta fiscal " + nombreAnio() + " soporte", raiz);
     }

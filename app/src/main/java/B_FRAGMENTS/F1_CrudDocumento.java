@@ -592,8 +592,8 @@ public class F1_CrudDocumento extends DialogFragment implements A8_CalculadoraCa
         }
 
         // ⭐ (1-ene-2027, BD v48) teclado numérico con coma y punto
-        A1BASES.A54_Dinero.campo(valor_XEt, true);
-        A1BASES.A54_Dinero.campo(inputPhysicalVsAccounting_XEt, false);
+        A1BASES.A54_Dinero.campoDinero(valor_XEt, true);
+        A1BASES.A54_Dinero.campoDinero(inputPhysicalVsAccounting_XEt, false);
         A1BASES.A54_Dinero.letraAlEscribir(valor_XEt, 22, 5);
         A1BASES.A54_Dinero.letraAlEscribir(inputPhysicalVsAccounting_XEt, 14, 7);
         setupCampoConCalculadora(valor_XEt);

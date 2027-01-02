@@ -8,6 +8,7 @@ import android.text.method.DigitsKeyListener;
 import android.util.TypedValue;
 import android.widget.EditText;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -20,8 +21,8 @@ import java.util.Map;
  *
  *   En la base y en los cálculos: entero en DÉCIMAS DE MIL (350,4 → 3504; precisión $100).
  *   En pantalla: formato colombiano, coma decimal y punto de miles (19.824,5). El ",0" no se escribe.
- *   Al escribir: coma decimal y punto de miles. Un punto con UN dígito después (350.4) no puede
- *     ser separador de miles: se entiende como decimal. Más de un decimal no se acepta.
+ *   Al escribir: el decimal va SOLO con coma; el punto es siempre de miles (Jorge, 1-ene-2027).
+ *     "350.4" no se acepta (ni en dinero ni en unidades), y más de un decimal tampoco.
  *   En los CSV: miles con punto decimal (350.4). Un CSV viejo en miles enteros (350) se lee igual.
  *
  * Regla: ningún valor en décimas se convierte a texto ni se lee de texto fuera de esta clase.
@@ -123,6 +124,10 @@ public final class A54_Dinero {
             }
             return t.replace(".", "");
         }
+        if (t.indexOf('.') >= 0) { // ⭐ (1-ene-2027, Jorge) "100.6": el decimal va solo con coma
+            throw new IllegalArgumentException("El punto es para los miles; el decimal va con coma"
+                    + (t.matches("\\d+\\.\\d+") ? ": " + t.replace('.', ',') : "."));
+        }
         return t;
     }
 
@@ -154,10 +159,6 @@ public final class A54_Dinero {
         if (coma >= 0) {
             entera = t.substring(0, coma);
             decimal = t.substring(coma + 1);
-        } else if (t.matches("\\d*\\.\\d?")) { // "350.4" (y "350." mientras escribe)
-            int p = t.indexOf('.');
-            entera = t.substring(0, p);
-            decimal = t.substring(p + 1);
         }
         if (entera.isEmpty() && !decimal.isEmpty()) entera = "0";
         if (!entera.matches("\\d+|\\d{1,3}(\\.\\d{3})+") || !decimal.matches("\\d?0*")) return null;
@@ -186,6 +187,29 @@ public final class A54_Dinero {
         e.setKeyListener(DigitsKeyListener.getInstance(conSigno ? "0123456789.,-" : "0123456789.,"));
         e.setRawInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL
                 | (conSigno ? InputType.TYPE_NUMBER_FLAG_SIGNED : 0));
+    }
+
+    /**
+     * Igual, para dinero: si tras una pausa lo escrito no es una cifra válida ("350.4", "350,45"),
+     * avisa. Sin esto, los campos que calculan en vivo (Físico) lo tomarían como vacío en silencio.
+     */
+    public static void campoDinero(EditText e, boolean conSigno) {
+        if (e == null) return;
+        campo(e, conSigno);
+        Runnable revisar = () -> {
+            String t = e.getText().toString();
+            if (e.isAttachedToWindow() && e.hasFocus() && t.matches(".*\\d.*") && leer(t) == null) {
+                A47_Aviso.makeText(e.getContext(), AYUDA, Toast.LENGTH_LONG).show();
+            }
+        };
+        e.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) {
+                e.removeCallbacks(revisar);
+                e.postDelayed(revisar, 1500);
+            }
+        });
     }
 
     /**

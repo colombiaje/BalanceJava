@@ -232,7 +232,7 @@ public class A45_RegistroVencimientos {
 
     private static EditText campoValor(Context ctx) {
         EditText e = new EditText(ctx);
-        A54_Dinero.campo(e, false); // ⭐ v48
+        A54_Dinero.campoDinero(e, false); // ⭐ v48
         e.setHint("0");
         return e;
     }

@@ -1409,7 +1409,7 @@ public class B12_DocumentPersistence {
         // actualizarMatriz más abajo) a partir del costo promedio ponderado vigente.
         EditText valorTotalEt = new EditText(f1.getActivity());
         valorTotalEt.setHint("Valor total");
-        A1BASES.A54_Dinero.campo(valorTotalEt, true);
+        A1BASES.A54_Dinero.campoDinero(valorTotalEt, true);
         valorTotalEt.setPadding(padCeldaPx, padCeldaPx, padCeldaPx, padCeldaPx);
         valorTotalEt.setBackgroundColor(Color.parseColor("#F4D7F5"));
         valorTotalEt.setTextColor(Color.parseColor("#425DF6"));

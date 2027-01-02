@@ -162,7 +162,7 @@ public class F5_1_Indicadores extends DialogFragment implements DialogInterface.
         presupuestoTotal = sharedPreferences.getInt(KEY_PRESUPUESTO + "_decimas",
                 sharedPreferences.getInt(KEY_PRESUPUESTO, PRESUPUESTO_DEFAULT) * A1BASES.A54_Dinero.ESCALA);
         editPresupuestoTotal_XEt.setText(A1BASES.A54_Dinero.editable(presupuestoTotal));
-        A1BASES.A54_Dinero.campo(editPresupuestoTotal_XEt, false);
+        A1BASES.A54_Dinero.campoDinero(editPresupuestoTotal_XEt, false);
 
         // Eventos
         salidaEsteFragment_XBt.setOnClickListener(v -> dismiss());
