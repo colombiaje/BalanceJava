@@ -561,7 +561,7 @@ public class A17_ReporteRentaDialogo {
         raiz.addView(botonInfo("Depurar saldos contrarios",
                 "Cuentas con saldo contrario a su tipo (ej.: un banco sobregirado). Cada una trae un renglón "
                         + "sugerido (la decisión del año anterior o el de naturaleza contraria); puede cambiarlo. "
-                        + "Solo cambia el renglón donde se declara, no el saldo. Se guarda al pasar a un comparativo."));
+                        + "Solo cambia el renglón donde se declara, no el saldo. Toque \"Guardar depuración\" para que el reporte lo tome; también se guarda al pasar a un comparativo."));
         List<Spinner> selectores = new ArrayList<>();
         if (contrarias.isEmpty()) {
             raiz.addView(texto("Ninguna cuenta terminó el año con saldo contrario.", false));
@@ -579,25 +579,74 @@ public class A17_ReporteRentaDialogo {
             selectores.add(selector);
         }
         AlertDialog[] dialogo = new AlertDialog[1];
-        Runnable guardar = () -> guardarDecisiones(contrarias, selectores, idsRenglon);
-        raiz.addView(botones(
-                new String[]{"Comparativo actual", "Comparativo entre años", "Pantalla anterior"},
-                new Runnable[]{
-                        () -> { guardar.run(); dialogo[0].dismiss(); pantallaAnterior = this::pantallaDepuracion; pantallaComparativoActual(); },
-                        () -> { guardar.run(); dialogo[0].dismiss(); pantallaAnterior = this::pantallaDepuracion; pantallaComparativoAnios(); },
-                        // ⭐ (9-nov, Jorge) volver al Detalle (sin guardar los cambios de esta pantalla)
-                        () -> { dialogo[0].dismiss(); pantallaDetalle(); }}));
-        dialogo[0] = dialogo("Renta fiscal " + nombreAnio() + " depuración", raiz);
+        // ⭐ (2-ene-2027, Jorge) Causa raíz: lo elegido (o sugerido) solo se guardaba al pasar a un comparativo;
+        // con "Pantalla anterior" o la ✕ se perdía sin avisar y el reporte seguía igual.
+        List<Integer> iniciales = new ArrayList<>();
+        for (Spinner sel : selectores) iniciales.add(sel.getSelectedItemPosition());
+        java.util.function.BooleanSupplier sinGuardar = () -> {
+            for (int i = 0; i < contrarias.size(); i++) {
+                if (!String.valueOf(contrarias.get(i)[6]).startsWith("decidido")
+                        || selectores.get(i).getSelectedItemPosition() != iniciales.get(i)) return true;
+            }
+            return false;
+        };
+        java.util.function.BooleanSupplier guardar = () -> guardarDecisiones(contrarias, selectores, idsRenglon);
+        Runnable alDetalle = () -> { dialogo[0].dismiss(); pantallaDetalle(); };
+        Runnable guardarYVolver = () -> {
+            if (!guardar.getAsBoolean()) return;
+            alDetalle.run();
+            A47_Aviso.makeText(context, "✓ Depuración guardada", Toast.LENGTH_SHORT).show();
+        };
+        java.util.function.Consumer<Runnable> salir = destino -> {
+            if (!sinGuardar.getAsBoolean()) {
+                destino.run();
+                return;
+            }
+            mostrarRegistrado(new AlertDialog.Builder(context)
+                    .setCustomTitle(tituloCentrado("Depuración sin guardar"))
+                    .setMessage("Hay saldos contrarios con el renglón elegido o sugerido, pero sin guardar. "
+                            + "Si sale así, el reporte no cambia.")
+                    .setPositiveButton("Guardar", (d, w) -> guardarYVolver.run())
+                    .setNegativeButton("Salir sin guardar", (d, w) -> destino.run())
+                    .setNeutralButton("Seguir aquí", null));
+        };
+        List<String> textos = new ArrayList<>();
+        List<Runnable> acciones = new ArrayList<>();
+        if (!contrarias.isEmpty()) {
+            textos.add("✓ Guardar depuración");
+            acciones.add(guardarYVolver);
+        }
+        textos.add("Comparativo actual");
+        acciones.add(() -> {
+            if (!guardar.getAsBoolean()) return;
+            dialogo[0].dismiss();
+            pantallaAnterior = this::pantallaDepuracion;
+            pantallaComparativoActual();
+        });
+        textos.add("Comparativo entre años");
+        acciones.add(() -> {
+            if (!guardar.getAsBoolean()) return;
+            dialogo[0].dismiss();
+            pantallaAnterior = this::pantallaDepuracion;
+            pantallaComparativoAnios();
+        });
+        textos.add("Pantalla anterior");
+        acciones.add(() -> salir.accept(alDetalle));
+        raiz.addView(botones(textos.toArray(new String[0]), acciones.toArray(new Runnable[0])));
+        dialogo[0] = dialogo("Renta fiscal " + nombreAnio() + " depuración", raiz,
+                () -> salir.accept(() -> dialogo[0].dismiss()));
+        dialogo[0].setCancelable(false); // se sale con la ✕ o "Pantalla anterior", que preguntan si falta guardar
     }
 
-    private void guardarDecisiones(List<Object[]> contrarias, List<Spinner> selectores, List<Long> idsRenglon) {
-        if (contrarias.isEmpty()) return;
+    /** @return false si no se pudo guardar (ya avisó). */
+    private boolean guardarDecisiones(List<Object[]> contrarias, List<Spinner> selectores, List<Long> idsRenglon) {
+        if (contrarias.isEmpty()) return true;
         if (!conFoto) {
             for (int i = 0; i < contrarias.size(); i++) {
                 int pos = selectores.get(i).getSelectedItemPosition();
                 if (pos >= 0 && pos < idsRenglon.size()) decisionesMemoria.put((Long) contrarias.get(i)[0], idsRenglon.get(pos));
             }
-            return;
+            return true;
         }
         SQLiteDatabase db = abrir();
         try {
@@ -615,6 +664,7 @@ public class A17_ReporteRentaDialogo {
         } catch (Exception e) {
             Log.e(TAG, "No se pudieron guardar las decisiones: " + e.getMessage(), e);
             A1BASES.A47_Aviso.makeText(context, "Error al guardar las decisiones: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            return false;
         } finally {
             db.close();
         }
@@ -624,6 +674,7 @@ public class A17_ReporteRentaDialogo {
         if (A5_1_BackupManager.backupFotoRentaCSV(context, nombreFoto) && folderIdDrive != null) {
             A6_3_CSVDriveUploader.subirArchivoCuentasExistenteADrive(context, nombreFoto, folderIdDrive);
         }
+        return true;
     }
 
     // ── 2b. Ajustes posteriores al cierre (R6) ──────────────────────────
