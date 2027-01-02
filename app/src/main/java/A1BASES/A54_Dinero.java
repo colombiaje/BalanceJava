@@ -268,6 +268,19 @@ public final class A54_Dinero {
         }
     }
 
+    /**
+     * ⭐ (1-ene-2027) Valor de una hoja de Google → décimas de mil; null si no es válido.
+     * Google exporta la cifra según el idioma de la hoja: "350,4" en español o "350.4" en inglés.
+     * Por eso aquí, y solo aquí, también vale el punto con un dígito. "19.824" son miles; lo que
+     * tenga más de un decimal no se acepta.
+     */
+    static Long deHoja(String valor) {
+        if (valor == null) return null;
+        String t = valor.replace("$", "").replace(" ", "").replace("\u00a0", "").trim();
+        if (t.matches("[-+]?(\\d+|\\d{1,3}(,\\d{3})+)\\.\\d")) t = t.replace(",", "").replace('.', ',');
+        return leer(t);
+    }
+
     /** Celda de una tabla de la base (v48 o posterior) para CSV: dinero en miles; lo demás, igual. */
     static String celdaCsv(Cursor c, int i, String tabla, String columna) {
         if (c.isNull(i)) return "";
