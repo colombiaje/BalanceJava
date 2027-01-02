@@ -1682,6 +1682,42 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         return java.util.Calendar.getInstance().before(limite) ? actual - 1 : actual;
     }
 
+    /** ⭐ (2-ene-2027) Cuándo se tomó la foto del año (d/m/aaaa hh:mm), o null. */
+    public static String fechaFotoRenta(SQLiteDatabase db, int anio) {
+        try (Cursor c = db.rawQuery("SELECT MAX(fecha_foto) FROM " + TABLE_FOTO_RENTA_ANUAL + " WHERE anio_fiscal = ?",
+                new String[]{String.valueOf(anio)})) {
+            String f = c.moveToFirst() ? c.getString(0) : null;
+            if (f == null || !f.matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}.*")) return f;
+            return Integer.parseInt(f.substring(8, 10)) + "/" + Integer.parseInt(f.substring(5, 7)) + "/"
+                    + f.substring(0, 4) + " " + f.substring(11, 16);
+        }
+    }
+
+    /**
+     * ⭐ (2-ene-2027) ¿El año ya se cerró en los libros? El cierre borra sus documentos y deja saldos
+     * iniciales (documento 0) con fecha posterior a su fin: desde ahí ya no se puede calcular ni
+     * volver a tomar su foto.
+     */
+    public static boolean anioCerradoEnLibros(SQLiteDatabase db, int anio) {
+        try (Cursor c = db.rawQuery("SELECT 1 FROM transacciones t WHERE CAST(t.c1_Documento AS INTEGER) = 0 AND "
+                + FECHA_EFECTIVA_RENTA + " > " + limitesAnioFiscal(db, anio)[1] + " LIMIT 1", null)) {
+            return c.moveToFirst();
+        }
+    }
+
+    /** ⭐ (2-ene-2027) Cuentas cuyo saldo en la foto ya no es el de los libros a esa fecha. */
+    public static java.util.List<String> cuentasDistintasDeLaFoto(SQLiteDatabase db, int anio) {
+        java.util.Map<Long, Object[]> libros = new java.util.HashMap<>();
+        for (Object[] r : saldosCrudosDelAnio(db, anio)) libros.put((Long) r[0], r);
+        java.util.TreeSet<String> distintas = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (Object[] f : filasFotoRenta(db, anio)) {
+            Object[] r = libros.remove((Long) f[0]);
+            if ((Long) f[3] != (r == null ? 0L : (long) (Long) r[3])) distintas.add(String.valueOf(f[1]));
+        }
+        for (Object[] r : libros.values()) if ((Long) r[3] != 0L) distintas.add(String.valueOf(r[1]));
+        return new java.util.ArrayList<>(distintas);
+    }
+
     public static boolean existeFotoRenta(SQLiteDatabase db, int anio) {
         return android.database.DatabaseUtils.queryNumEntries(db, TABLE_FOTO_RENTA_ANUAL,
                 "anio_fiscal = ?", new String[]{String.valueOf(anio)}) > 0;
@@ -1703,6 +1739,12 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         int filas = 0;
         db.beginTransaction();
         try {
+            // ⭐ (2-ene-2027) Al volver a tomarla, la depuración ya decidida se conserva en las cuentas que
+            // sigan con saldo contrario y en el mismo renglón: {cuenta → {renglón asignado, efectivo}}.
+            java.util.Map<Long, long[]> decididas = new java.util.HashMap<>();
+            for (Object[] f : filasFotoRenta(db, anio)) {
+                if (f[6] != null && f[2] != null && f[5] != null) decididas.put((Long) f[0], new long[]{(Long) f[2], (Long) f[5]});
+            }
             db.delete(TABLE_FOTO_RENTA_ANUAL, "anio_fiscal = ?", new String[]{String.valueOf(anio)});
             Cursor c = db.rawQuery(SQL_SALDOS_RENTA_POR_CUENTA, new String[]{fin, inicio, fin});
             try {
@@ -1722,6 +1764,13 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                     } else {
                         cv.put("renglon_asignado_id", c.getLong(4));
                         cv.put("renglon_efectivo_id", c.getLong(4));
+                    }
+                    long[] decidida = decididas.get(c.getLong(0));
+                    boolean contraria = ("DEUDORA".equals(c.getString(3)) && saldo < 0)
+                            || ("ACREEDORA".equals(c.getString(3)) && saldo > 0);
+                    if (decidida != null && contraria && !c.isNull(4) && decidida[0] == c.getLong(4)) {
+                        cv.put("renglon_efectivo_id", decidida[1]);
+                        cv.put("decision", DECISION_DEPURACION_CONFIRMADA);
                     }
                     cv.put("saldo", saldo);
                     cv.put("movimientos", movimientos);
