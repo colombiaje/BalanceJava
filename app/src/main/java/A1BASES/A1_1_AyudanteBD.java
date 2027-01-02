@@ -1578,8 +1578,10 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                 " WHERE anio_fiscal = ? ORDER BY cuenta_nombre COLLATE NOCASE", new String[]{String.valueOf(anio)});
         try {
             while (c.moveToNext()) {
-                lista.add(new Object[]{c.getLong(0), c.getString(1), c.isNull(2) ? null : c.getLong(2),
-                        c.getLong(3), c.getString(4), c.isNull(5) ? null : c.getLong(5), c.getString(6)});
+                Long asignado = c.isNull(2) ? null : c.getLong(2);
+                boolean sinDecidir = DECISION_DEPURACION_SUGERIDA.equals(c.getString(6));
+                lista.add(new Object[]{c.getLong(0), c.getString(1), asignado, c.getLong(3), c.getString(4),
+                        sinDecidir ? asignado : c.isNull(5) ? null : (Long) c.getLong(5), sinDecidir ? null : c.getString(6)});
             }
         } finally {
             c.close();
@@ -1771,15 +1773,6 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                     if (decidida != null && contraria && !c.isNull(4) && decidida[0] == c.getLong(4)) {
                         cv.put("renglon_efectivo_id", decidida[1]);
                         cv.put("decision", DECISION_DEPURACION_CONFIRMADA);
-                    } else if (contraria && !c.isNull(4)) {
-                        // ⭐ (2-ene-2027, Jorge) Una contraria sin decidir ya no se queda en su renglón original:
-                        // va al sugerido (como el año anterior o naturaleza contraria). Se cambia en Revisar depuración.
-                        Long sugerido = (Long) sugerenciaDepuracion(db, anio, c.getLong(0),
-                                naturalezaDeRenglon(db, c.getLong(4)))[0];
-                        if (sugerido != null) {
-                            cv.put("renglon_efectivo_id", sugerido);
-                            cv.put("decision", DECISION_DEPURACION_SUGERIDA);
-                        }
                     }
                     cv.put("saldo", saldo);
                     cv.put("movimientos", movimientos);
@@ -1935,7 +1928,8 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     //  usuario cambia renglon_efectivo_id de la foto y queda registrada en "decision".
     // ─────────────────────────────────────────────
     public static final String DECISION_DEPURACION_CONFIRMADA = "confirmada";
-    public static final String DECISION_DEPURACION_SUGERIDA = "sugerida"; // la puso la foto, sin revisar
+    // Solo en fotos tomadas con los builds 258–260, que movían solas las contrarias: se lee como sin decidir.
+    private static final String DECISION_DEPURACION_SUGERIDA = "sugerida";
 
     /**
      * Cuentas con saldo contrario en la foto del año:

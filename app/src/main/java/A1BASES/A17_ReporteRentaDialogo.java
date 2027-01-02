@@ -229,6 +229,29 @@ public class A17_ReporteRentaDialogo {
         }
     }
 
+    /** ¿Saldo contrario a su tipo, en un renglón depurable y sin decisión? (f = fila de filasFotoRenta) */
+    private boolean contrariaSinDecidir(SQLiteDatabase db, Object[] f, long ajuste) {
+        return f[6] == null && f[2] != null && esContrario((String) f[4], (Long) f[3] + ajuste)
+                && esNaturalezaDepurable(A1_1_AyudanteBD.naturalezaDeRenglon(db, (Long) f[2]));
+    }
+
+    /** ⭐ (2-ene-2027, Jorge) Contrarias que siguen en su renglón original: se depuran a mano, pero se avisa. */
+    private List<String> contrariasPendientes() {
+        List<String> pendientes = new ArrayList<>();
+        if (!conFoto) return pendientes;
+        SQLiteDatabase db = abrir();
+        try {
+            Map<Long, Long> ajustes = ajustesPorCuenta(db, anio);
+            for (Object[] f : A1_1_AyudanteBD.filasFotoRenta(db, anio)) {
+                long ajuste = cero(ajustes.get((Long) f[0]));
+                if (contrariaSinDecidir(db, f, ajuste)) pendientes.add(f[1] + " ($ " + formato.format((Long) f[3] + ajuste) + ")");
+            }
+        } finally {
+            db.close();
+        }
+        return pendientes;
+    }
+
     /** ⭐ (2-ene-2027, Jorge) Toma la foto sin cerrar ni borrar nada, con confirmación. */
     private void confirmarTomarFoto(AlertDialog pantalla) {
         int fin;
@@ -264,10 +287,10 @@ public class A17_ReporteRentaDialogo {
                 grabarFoto(db, true);
                 despues = calcular(db, anio, true, true);
                 for (Object[] f : A1_1_AyudanteBD.filasFotoRenta(db, anio)) {
-                    if (f[6] == null) continue;
+                    if (f[6] == null && !contrariaSinDecidir(db, f, 0)) continue;
                     contrarias.add(new String[]{String.valueOf(f[1]), formato.format((Long) f[3]),
                             A1_1_AyudanteBD.etiquetaRenglon(db, (Long) f[2]), A1_1_AyudanteBD.etiquetaRenglon(db, (Long) f[5]),
-                            A1_1_AyudanteBD.DECISION_DEPURACION_SUGERIDA.equals(f[6]) ? "sugerido" : "ya confirmado"});
+                            f[6] == null ? null : "ya decidido"});
                 }
             } finally {
                 db.endTransaction(); // sin setTransactionSuccessful: se deshace
@@ -283,7 +306,7 @@ public class A17_ReporteRentaDialogo {
         LinearLayout raiz = contenedor();
         raiz.addView(botonInfo("Tomar foto de renta", "Guarda los saldos al " + fechaLegible(fin) + " para la renta. No cierra "
                 + "el año ni borra transacciones, y puede repetirla si después corrige algo.\n\nLas cuentas con saldo contrario "
-                + "pasan al renglón sugerido; lo que usted confirmó antes se conserva si la cuenta sigue contraria."));
+                + "se quedan en su renglón hasta que usted las cambie en \"Depurar saldos contrarios\"; lo que ya decidió se conserva."));
         raiz.addView(texto("Todavía no se ha guardado nada. Revise y elija arriba.", true));
         if (!ajustes.isEmpty()) {
             StringBuilder m = new StringBuilder("⚠ Hay ajustes de la foto anterior. Si los conserva, se suman a la foto nueva "
@@ -298,7 +321,9 @@ public class A17_ReporteRentaDialogo {
         raiz.addView(texto(contrarias.isEmpty() ? "Ninguna cuenta tiene saldo contrario."
                 : "Cuentas con saldo contrario (" + contrarias.size() + ")", true));
         for (String[] c : contrarias) {
-            raiz.addView(texto("• " + c[0] + "  $ " + c[1] + ":  de  " + c[2] + "  a  " + c[3] + "  (" + c[4] + ")", false));
+            raiz.addView(texto("• " + c[0] + "  $ " + c[1] + ":  " + (c[4] == null
+                    ? "⚠ sin decidir, se queda en  " + c[2] + "  hasta que la depure"
+                    : "de  " + c[2] + "  a  " + c[3] + "  (" + c[4] + ")"), false));
         }
         List<FilaComp> filas = new ArrayList<>();
         int cambios = 0;
@@ -422,11 +447,16 @@ public class A17_ReporteRentaDialogo {
                         : "El año " + anio + " todavía no tiene foto: estos son los saldos con los datos de hoy. ")
                         + (ajustes ? "Incluye los ajustes posteriores al cierre (foto + ajustes); la foto no cambia. " : "")
                         + (depurada
-                        ? "Los saldos contrarios están en el renglón sugerido o decidido. Para cambiarlo, "
+                        ? "Los saldos contrarios están en el renglón decidido. Para cambiarlo, "
                         + "\"Revisar depuración\"."
                         : "Cada cuenta está en su renglón original. Un saldo contrario (ej.: un banco "
                         + "sobregirado) resta dentro de su renglón; se corrige en \"Depurar saldos contrarios\".")));
         agregarEstadoFoto(raiz);
+        List<String> pendientes = contrariasPendientes();
+        if (!pendientes.isEmpty()) {
+            raiz.addView(alerta("⚠ Saldo contrario sin depurar: " + String.join(", ", pendientes)
+                    + ". Elija su renglón en \"Depurar saldos contrarios\".", false));
+        }
         if (datos.hayAlerta) {
             raiz.addView(texto("⚠ Saldo contrario por un ajuste: depúrelo en \"Revisar depuración\".", false));
         }
@@ -434,7 +464,8 @@ public class A17_ReporteRentaDialogo {
         AlertDialog[] dialogo = new AlertDialog[1];
         List<String> textos = new ArrayList<>();
         List<Runnable> acciones = new ArrayList<>();
-        textos.add(hayDepuracion() ? "Revisar depuración" : "Depurar saldos contrarios");
+        textos.add(!pendientes.isEmpty() ? "⚠ Depurar saldos contrarios (" + pendientes.size() + ")"
+                : hayDepuracion() ? "Revisar depuración" : "Depurar saldos contrarios");
         acciones.add(() -> { dialogo[0].dismiss(); pantallaDepuracion(); });
         if (conFoto) {
             // ⭐ (7-nov, R6) Ajustes a este año cerrado, registrados después del cierre.
@@ -491,8 +522,7 @@ public class A17_ReporteRentaDialogo {
                     String motivo;
                     if (f[6] != null && f[5] != null) {
                         propuesto = (Long) f[5];
-                        motivo = A1_1_AyudanteBD.DECISION_DEPURACION_SUGERIDA.equals(f[6])
-                                ? "sugerido al tomar la foto" : "decidido";
+                        motivo = "decidido";
                     } else {
                         Object[] s = A1_1_AyudanteBD.sugerenciaDepuracion(db, anio, (Long) f[0], nat);
                         propuesto = (Long) s[0];
