@@ -167,7 +167,7 @@ Pégalo, o adjúntalo, al inicio del chat nuevo. El código vive en GitHub: **co
 - **Ajuste: renglones OK; unidades con coma corregidas después** (commit d04d7a6, build 254):
   - Unidades de inventario con coma decimal y punto de miles (`A54_Dinero.unidades` / `unidadesEscritas`); en artículos de 3 decimales '40.010' sin coma se rechaza por ambiguo.
   - Formulario 210: se redondea al mil el total de cada RENGLÓN, no cada cuenta (art. 577 E.T.; Concepto DIAN 23890 de 1988); los calculados salen de los renglones redondeados.
-- **Falta antes de pasar a la app real (orden aprobado por Jorge):** Sheets (A33/A36 leen y escriben `c5_Valor` en crudo; en la prueba está cerrado); ensayo del cierre 2026; pantalla 'Ajustar saldos iniciales'.
+- **Falta antes de pasar a la app real (orden aprobado por Jorge):** Sheets YA PROGRAMADO (commit a599ee9, build 256) y SIN PROBAR en vivo: Jorge decidió (1-ene) probarlo al pasar a la app real, con respaldo antes (enviar transacciones y cuentas, corregir un valor con decimal, traer, revisar vista previa; y la plantilla de saldos). `A54_Dinero.deHoja` lee el Valor; dentro de A36 todo va en décimas. Siguiente: ensayo del cierre 2026; pantalla 'Ajustar saldos iniciales'.
 - En décimas de mil el int32 llega a ~$214.000 millones: no hace falta pasar a long para esta opción.
 
 ### Decisión (27-dic, Jorge)
