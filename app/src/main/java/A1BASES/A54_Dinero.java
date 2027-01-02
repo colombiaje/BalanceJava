@@ -35,6 +35,15 @@ public final class A54_Dinero {
 
     public static final String AYUDA = "Valor no válido: coma para el decimal (uno solo) y punto para los miles, ej. 19.824,5";
 
+    /** Motivo corto si la cifra está mal escrita, para mostrarlo en su renglón; null si está bien o vacía. */
+    public static String error(String texto) {
+        String t = texto == null ? "" : texto.trim();
+        if (t.isEmpty() || "-".equals(t) || leer(t) != null) return null;
+        if (t.matches("-?\\d+\\.\\d")) return "¿" + t.replace('.', ',') + "?";
+        if (t.matches("-?[\\d.]*\\d[.,]\\d{2,}")) return "un solo decimal, con coma";
+        return "coma decimal, punto de miles";
+    }
+
     /** Columnas de dinero en miles hasta la BD v47 y en décimas de mil desde la v48. */
     static final Map<String, String[]> COLUMNAS = new LinkedHashMap<>();
     static {

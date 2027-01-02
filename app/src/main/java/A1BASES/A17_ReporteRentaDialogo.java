@@ -1176,16 +1176,57 @@ public class A17_ReporteRentaDialogo {
         return porValor ? a.valorReporte + escrito : escrito;
     }
 
+    private static final int ROJO_ERROR = Color.parseColor("#B71C1C");
+
     private boolean cifraMalEscrita(List<EditText> campos) {
+        EditText primera = null;
+        int mal = 0;
         for (EditText e : campos) {
-            String t = e.getText().toString().trim();
-            if (!t.isEmpty() && !"-".equals(t) && leerValor(t) == null) {
-                A47_Aviso.makeText(context, A54_Dinero.AYUDA, Toast.LENGTH_LONG).show();
-                e.requestFocus();
-                return true;
-            }
+            if (A54_Dinero.error(e.getText().toString()) == null) continue;
+            if (primera == null) primera = e;
+            mal++;
         }
-        return false;
+        if (primera == null) return false;
+        A47_Aviso.makeText(context, (mal == 1 ? "Hay 1 cifra mal escrita, marcada" : "Hay " + mal + " cifras mal escritas, marcadas")
+                + " con ⚠ en su renglón.\n" + A54_Dinero.AYUDA, Toast.LENGTH_LONG).show();
+        primera.requestFocus();
+        return true;
+    }
+
+    /**
+     * ⭐ (2-ene-2027, Jorge) En una tabla larga la cifra mal escrita se marca en su propio renglón, no solo al
+     * guardar: al salir del campo, o casi un segundo después de dejar de escribir (para no avisar a mitad
+     * de "1.375"). recalcular pinta la fila y usa errorEnSuRenglon para la columna de la diferencia.
+     */
+    private static void avisarEnSuRenglon(EditText e, Runnable recalcular) {
+        Runnable revisar = () -> {
+            e.setTag(null);
+            recalcular.run();
+        };
+        e.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence x, int a, int b, int k) {}
+            @Override public void onTextChanged(CharSequence x, int a, int b, int k) {}
+            @Override public void afterTextChanged(Editable x) {
+                e.setTag("escribiendo");
+                recalcular.run();
+                e.removeCallbacks(revisar);
+                e.postDelayed(revisar, 900);
+            }
+        });
+        e.setOnFocusChangeListener((v, conFoco) -> {
+            if (conFoco) return;
+            e.removeCallbacks(revisar);
+            revisar.run();
+        });
+    }
+
+    /** "⚠ motivo" si la cifra está mal escrita ("" si no, o si se está escribiendo); resalta la fila. */
+    private static String errorEnSuRenglon(EditText e) {
+        String error = e.getTag() != null ? null : A54_Dinero.error(e.getText().toString());
+        if (e.getParent() instanceof View) {
+            ((View) e.getParent()).setBackgroundColor(error == null ? Color.TRANSPARENT : Color.parseColor("#FFE0B2"));
+        }
+        return error == null ? "" : "⚠ " + error;
     }
 
     private static Long leerValor(String texto) {
@@ -1815,7 +1856,7 @@ public class A17_ReporteRentaDialogo {
             }
             Long real = reales.get((Long) c[0]);
             EditText e = campoEntrada("valor", real == null ? "" : A54_Dinero.editable(presentado(c, real)));
-            A54_Dinero.campoDinero(e, true);
+            A54_Dinero.campo(e, true); // el aviso va en su renglón (avisarEnSuRenglon)
             e.setGravity(Gravity.END);
             f.addView(e);
             TextView dif = celda("", false, true);
@@ -1828,14 +1869,18 @@ public class A17_ReporteRentaDialogo {
         raiz.addView(t);
 
         Runnable recalcular = () -> {
-            int escritas = 0, distintas = 0;
+            int escritas = 0, distintas = 0, mal = 0;
             long suma = 0;
             for (int i = 0; i < campos.size(); i++) {
                 Long v = leerValor(campos.get(i).getText().toString());
                 Object[] c = editables.get(i);
                 TextView dif = difs.get(i);
+                errorEnSuRenglon(campos.get(i)); // quita o pone el resaltado de la fila
                 if (v == null) {
-                    dif.setText("");
+                    String error = errorEnSuRenglon(campos.get(i));
+                    if (!error.isEmpty()) mal++;
+                    dif.setText(error);
+                    dif.setTextColor(ROJO_ERROR);
                     continue;
                 }
                 escritas++;
@@ -1846,14 +1891,10 @@ public class A17_ReporteRentaDialogo {
                 suma += presentado(c, d);
             }
             total.setText("Con saldo real: " + escritas + " de " + campos.size() + " · con diferencia: " + distintas
-                    + " · efecto en el patrimonio: $ " + formato.format(suma));
+                    + " · efecto en el patrimonio: $ " + formato.format(suma)
+                    + (mal == 0 ? "" : "\n⚠ Cifras mal escritas: " + mal));
         };
-        android.text.TextWatcher alEscribir = new android.text.TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void afterTextChanged(android.text.Editable s) { recalcular.run(); }
-        };
-        for (EditText e : campos) e.addTextChangedListener(alEscribir);
+        for (EditText e : campos) avisarEnSuRenglon(e, recalcular);
         recalcular.run();
 
         java.util.function.BooleanSupplier guardar = () -> {
@@ -2316,7 +2357,7 @@ public class A17_ReporteRentaDialogo {
             f.addView(nombreYSoporte);
             f.addView(celda(formato.format(c.valorReporte), false, true));
             EditText e = campoEntrada("valor", c.certificado == null ? "" : A54_Dinero.editable(c.certificado));
-            A54_Dinero.campoDinero(e, true);
+            A54_Dinero.campo(e, true); // el aviso va en su renglón (avisarEnSuRenglon)
             e.setGravity(Gravity.END);
             f.addView(e);
             TextView dif = celda("", false, true);
@@ -2328,15 +2369,12 @@ public class A17_ReporteRentaDialogo {
             Runnable recalcular = () -> {
                 Long v = leerValor(e.getText().toString());
                 long d = v == null ? 0 : v - c.valorReporte;
-                dif.setText(v == null ? "" : firmado(d));
-                dif.setTextColor(Color.parseColor(d == 0 ? "#1B5E20" : "#B71C1C"));
+                String error = errorEnSuRenglon(e);
+                dif.setText(v == null ? error : firmado(d));
+                dif.setTextColor(v == null ? ROJO_ERROR : Color.parseColor(d == 0 ? "#1B5E20" : "#B71C1C"));
                 ajustar.setVisibility(v != null && d != 0 ? View.VISIBLE : View.INVISIBLE);
             };
-            e.addTextChangedListener(new TextWatcher() {
-                @Override public void beforeTextChanged(CharSequence x, int a, int b, int k) {}
-                @Override public void onTextChanged(CharSequence x, int a, int b, int k) {}
-                @Override public void afterTextChanged(Editable x) { recalcular.run(); }
-            });
+            avisarEnSuRenglon(e, recalcular);
             recalcular.run();
             ajustar.setOnClickListener(v -> {
                 Long valor = leerValor(e.getText().toString());
