@@ -178,7 +178,9 @@ public class A17_ReporteRentaDialogo {
                 anio = fotos.get(0);
                 conFoto = true;
             } else {
-                anio = actual;
+                // ⭐ (2-ene-2027) Al empezar el año se declara el que acaba de terminar, si sigue en libros.
+                int propuesto = A1_1_AyudanteBD.anioFiscalPropuestoParaFoto(db);
+                anio = A1_1_AyudanteBD.anioCerradoEnLibros(db, propuesto) ? actual : propuesto;
                 conFoto = false;
             }
             // ⭐ (7-nov, R6) ¿Ya se guardó en F1 el documento de alguna sesión de ajuste?
@@ -195,7 +197,127 @@ public class A17_ReporteRentaDialogo {
     }
 
     private String nombreAnio() {
-        return anio + (conFoto ? " foto" : " sin cierre");
+        return anio + (conFoto ? " foto" : " sin foto");
+    }
+
+    // ── 0. La foto (2-ene-2027, Jorge) ──────────────────────────────────
+    // Causa raíz: el reporte mostraba una foto vieja sin decir su fecha, y solo el cierre (que borra
+    // el año) podía tomar otra. Orden: revisión final → foto → (si se quiere) cierre.
+
+    /** Fecha de la foto y, si los libros cambiaron después, el aviso. */
+    private void agregarEstadoFoto(LinearLayout raiz) {
+        SQLiteDatabase db = abrir();
+        try {
+            if (!conFoto) {
+                raiz.addView(texto("Sin foto: saldos con los datos de hoy. Cuando termine la revisión del año, tome la foto.", false));
+                return;
+            }
+            boolean cerrado = A1_1_AyudanteBD.anioCerradoEnLibros(db, anio);
+            raiz.addView(texto("Foto tomada el " + A1_1_AyudanteBD.fechaFotoRenta(db, anio)
+                    + (cerrado ? " · año cerrado" : ""), true));
+            if (cerrado) return;
+            List<String> distintas = A1_1_AyudanteBD.cuentasDistintasDeLaFoto(db, anio);
+            if (!distintas.isEmpty()) {
+                raiz.addView(alerta("⚠ FOTO DESACTUALIZADA: " + distintas.size() + (distintas.size() == 1 ? " cuenta tiene" : " cuentas tienen")
+                        + " hoy otro saldo en los libros a " + fechaLegible(A1_1_AyudanteBD.limitesAnioFiscal(db, anio)[1])
+                        + ". Tome la foto de nuevo antes de usar este reporte.\n"
+                        + String.join(", ", distintas.subList(0, Math.min(6, distintas.size())))
+                        + (distintas.size() > 6 ? "…" : ""), false));
+            }
+        } finally {
+            db.close();
+        }
+    }
+
+    /** ⭐ (2-ene-2027, Jorge) Toma la foto sin cerrar ni borrar nada, con confirmación. */
+    private void confirmarTomarFoto(AlertDialog pantalla) {
+        int fin;
+        boolean cerrado;
+        List<Object[]> ajustes;
+        SQLiteDatabase db = abrir();
+        try {
+            fin = A1_1_AyudanteBD.limitesAnioFiscal(db, anio)[1];
+            cerrado = A1_1_AyudanteBD.anioCerradoEnLibros(db, anio);
+            ajustes = A1_1_AyudanteBD.ajustesRentaDelAnio(db, anio);
+        } finally {
+            db.close();
+        }
+        String impedimento = cerrado ? "El año " + anio + " ya se cerró en los libros: sus documentos no están y una foto "
+                + "nueva saldría sin saldos. Se conserva la que hay."
+                : A37_CierrePeriodo.hoy() < fin ? "El año " + anio + " termina el " + fechaLegible(fin)
+                + ". La foto se puede tomar desde ese día." : null;
+        if (impedimento != null) {
+            mostrarRegistrado(new AlertDialog.Builder(context)
+                    .setCustomTitle(tituloCentrado("No se puede tomar la foto")).setMessage(impedimento)
+                    .setPositiveButton("Entendido", null));
+            return;
+        }
+        StringBuilder m = new StringBuilder("Guarda los saldos al " + fechaLegible(fin) + " para la renta. No cierra el año ni borra "
+                + "transacciones, y puede repetirla si después corrige algo."
+                + (conFoto ? "\n\nReemplaza la foto anterior. La depuración se conserva en las cuentas que sigan con saldo contrario." : ""));
+        AlertDialog.Builder b = new AlertDialog.Builder(context)
+                .setCustomTitle(tituloCentrado("Tomar foto de renta " + anio))
+                .setNegativeButton("Cancelar", null);
+        if (ajustes.isEmpty()) {
+            b.setPositiveButton("Tomar foto", (d, w) -> tomarFoto(pantalla, false));
+        } else {
+            m.append("\n\n⚠ Hay ajustes de una foto anterior. Si los conserva, se suman a la foto nueva:\n");
+            for (Object[] r : ajustes) {
+                m.append("\n• Sesión ").append(r[0]).append(" · ").append(r[4]).append(": ")
+                        .append(formato.format((Long) r[7])).append(" · ").append(r[8]);
+            }
+            m.append("\n\nQuitarlos no toca los documentos contables.");
+            b.setPositiveButton("Foto y quitar ajustes", (d, w) -> tomarFoto(pantalla, true));
+            b.setNeutralButton("Foto y conservarlos", (d, w) -> tomarFoto(pantalla, false));
+        }
+        mostrarRegistrado(b.setMessage(m.toString()));
+    }
+
+    private void tomarFoto(AlertDialog pantalla, boolean quitarAjustes) {
+        A32_Respaldos.Resultado punto = A32_Respaldos.puntoDeRestauracion(context, "antes-foto-renta");
+        if (!punto.ok) {
+            mostrarRegistrado(new AlertDialog.Builder(context).setCustomTitle(tituloCentrado("No se hizo ningún cambio"))
+                    .setMessage("No se pudo hacer el respaldo previo:\n\n" + punto.mensaje).setPositiveButton("Entendido", null));
+            return;
+        }
+        SQLiteDatabase db = abrir();
+        try {
+            db.beginTransaction();
+            try {
+                int cuentas = A1_1_AyudanteBD.tomarFotoRentaAnual(db, anio);
+                if (cuentas == 0) throw new IllegalStateException("el año " + anio + " no tiene saldos");
+                for (Map.Entry<Long, Long> e : decisionesMemoria.entrySet()) {
+                    if (e.getValue() != null) A1_1_AyudanteBD.guardarDecisionDepuracion(db, anio, e.getKey(), e.getValue());
+                }
+                if (quitarAjustes) {
+                    for (Object[] r : A1_1_AyudanteBD.ajustesRentaDelAnio(db, anio)) {
+                        A1_1_AyudanteBD.quitarSesionAjuste(db, (Integer) r[0]);
+                    }
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "No se pudo tomar la foto: " + e.getMessage(), e);
+            mostrarRegistrado(new AlertDialog.Builder(context).setCustomTitle(tituloCentrado("No se tomó la foto"))
+                    .setMessage("No cambió nada: " + e.getMessage()).setPositiveButton("Entendido", null));
+            return;
+        } finally {
+            db.close();
+        }
+        decisionesMemoria.clear();
+        conFoto = true;
+        String nombreFoto = A9_2_BackupFile.CSV_FOTO_RENTA_ANUAL.getBaseNameConEquipo()
+                + (hayDepuracion() ? "_depurada" : "_sin_depurar")
+                + A9_2_BackupFile.CSV_FOTO_RENTA_ANUAL.getFileType().getExtension();
+        if (A5_1_BackupManager.backupFotoRentaCSV(context, nombreFoto) && folderIdDrive != null) {
+            A6_3_CSVDriveUploader.subirArchivoCuentasExistenteADrive(context, nombreFoto, folderIdDrive);
+        }
+        if (quitarAjustes) respaldarAjustes();
+        pantalla.dismiss();
+        pantallaDetalle();
+        A47_Aviso.makeText(context, "✓ Foto de renta " + anio + " tomada", Toast.LENGTH_LONG).show();
     }
 
     /** ⭐ (7-nov, R6) ¿Hay documentos marcados como ajuste de este año? (solo con foto). */
@@ -241,14 +363,15 @@ public class A17_ReporteRentaDialogo {
         LinearLayout raiz = contenedor();
         raiz.addView(botonInfo(depurada ? (ajustes ? "Detalle depurado y ajustado" : "Detalle depurado") : "Detalle sin depurar",
                 (conFoto
-                        ? "Los saldos congelados en el cierre del año " + anio + ". "
-                        : "El año " + anio + " todavía no tiene cierre: estos son los saldos con los datos de hoy. ")
+                        ? "Los saldos congelados en la foto del año " + anio + ". "
+                        : "El año " + anio + " todavía no tiene foto: estos son los saldos con los datos de hoy. ")
                         + (ajustes ? "Incluye los ajustes posteriores al cierre (foto + ajustes); la foto no cambia. " : "")
                         + (depurada
                         ? "Los saldos contrarios están en el renglón decidido. Para cambiarlo, "
                         + "\"Revisar depuración\"."
                         : "Cada cuenta está en su renglón original. Un saldo contrario (ej.: un banco "
                         + "sobregirado) resta dentro de su renglón; se corrige en \"Depurar saldos contrarios\".")));
+        agregarEstadoFoto(raiz);
         if (datos.hayAlerta) {
             raiz.addView(texto("⚠ Saldo contrario por un ajuste: depúrelo en \"Revisar depuración\".", false));
         }
@@ -266,6 +389,8 @@ public class A17_ReporteRentaDialogo {
             textos.add("Checklist de soportes");
             acciones.add(() -> { dialogo[0].dismiss(); pantallaSoportes(); });
         }
+        textos.add(conFoto ? "Tomar foto de nuevo" : "Tomar foto de renta");
+        acciones.add(() -> confirmarTomarFoto(dialogo[0]));
         textos.add("Ver resumen");
         acciones.add(() -> verResumen(datos));
         textos.add("Exportar y salir");
@@ -2422,12 +2547,26 @@ public class A17_ReporteRentaDialogo {
     // ── Exportar ────────────────────────────────────────────────────────
 
     /** Paso 1: el detalle que se ve (depurado si ya se depuró). El CSV va completo. */
+    /** Título del PDF, con la fecha de la foto y si quedó desactualizada. */
+    private String tituloExportado(String estado) {
+        String t = "Renta fiscal " + nombreAnio() + " " + estado;
+        if (!conFoto) return t;
+        SQLiteDatabase db = abrir();
+        try {
+            return t + " (foto del " + A1_1_AyudanteBD.fechaFotoRenta(db, anio)
+                    + (!A1_1_AyudanteBD.anioCerradoEnLibros(db, anio)
+                    && !A1_1_AyudanteBD.cuentasDistintasDeLaFoto(db, anio).isEmpty() ? ", DESACTUALIZADA" : "") + ")";
+        } finally {
+            db.close();
+        }
+    }
+
     private void exportarDetalle(boolean depurada) {
         boolean ajustes = hayAjustes();
         Datos sinDepurar = calcularActual(false);
         Datos dep = calcularActual(true);
         String estado = depurada ? estadoDepurada(ajustes) : "sin depurar";
-        String titulo = "Renta fiscal " + nombreAnio() + " " + estado;
+        String titulo = tituloExportado(estado);
         String base = "424_Renta_" + anio + (conFoto ? "_foto_" : "_sin_cierre_") + estado.replace(" ", "_");
         List<Seccion> secciones = new ArrayList<>();
         secciones.add(seccionDetalle(depurada ? (ajustes ? "Detalle depurado y ajustado" : "Detalle depurado")
@@ -2444,7 +2583,7 @@ public class A17_ReporteRentaDialogo {
         Datos depurada = calcularActual(true);
         Datos anterior = calcularAnterior();
         String estado = estadoDepurada(ajustes);
-        String titulo = "Renta fiscal " + nombreAnio() + " " + estado;
+        String titulo = tituloExportado(estado);
         String base = "424_Renta_" + anio + (conFoto ? "_foto_" : "_sin_cierre_") + estado.replace(" ", "_");
         List<Seccion> secciones = new ArrayList<>();
         secciones.add(seccionDetalle(ajustes ? "Detalle depurado y ajustado" : "Detalle depurado", depurada));

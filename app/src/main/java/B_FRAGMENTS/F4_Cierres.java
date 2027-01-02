@@ -372,7 +372,9 @@ public class F4_Cierres extends Fragment {
             // ⭐ (23-nov, historial P2): corte y qué pasará.
             A1BASES.A37_CierrePeriodo.Revision rev = A1BASES.A37_CierrePeriodo.revisar(db, limites[1]);
             StringBuilder t = new StringBuilder("Período: " + fechaLegible(limites[0]) + " a " + fechaLegible(limites[1])
-                    + (existe ? "\n⚠ La foto de " + anio + " ya existe y se reemplazará." : "")
+                    + (existe ? "\n⚠ La foto de " + anio + " (" + A1_1_AyudanteBD.fechaFotoRenta(db, anio) + ") ya existe y se reemplazará." : "")
+                    + (A1_1_AyudanteBD.ajustesRentaDelAnio(db, anio).isEmpty() ? ""
+                    : "\n⚠ Hay ajustes de renta de " + anio + " que se sumarán a la foto nueva: revísalos antes en Reporte renta fiscal.")
                     + "\nCorte: " + fechaLegible(limites[1]) + ". Se cierran " + miles(rev.documentosACerrar)
                     + " documentos (" + miles(rev.lineasACerrar) + " líneas); quedan " + miles(rev.documentosQuedan)
                     + " posteriores.");
@@ -482,6 +484,11 @@ public class F4_Cierres extends Fragment {
         A1_1_AyudanteBD ayudante = new A1_1_AyudanteBD(getActivity(), balanceSqlite_String_PSF, null, version1BalanceSqlite_int_PSF);
         SQLiteDatabase db = ayudante.getWritableDatabase();
         try {
+            // ⭐ (2-ene-2027) Un año ya cerrado no tiene saldos en libros: no se pisa su foto buena.
+            if (A1_1_AyudanteBD.anioCerradoEnLibros(db, anio) && A1_1_AyudanteBD.existeFotoRenta(db, anio)) {
+                return "Foto de renta " + anio + ": se conservó la del " + A1_1_AyudanteBD.fechaFotoRenta(db, anio)
+                        + " (el año ya tenía saldos iniciales posteriores).";
+            }
             cuentas = A1_1_AyudanteBD.tomarFotoRentaAnual(db, anio);
             A1BASES.A54_Dinero.Formato formato = new A1BASES.A54_Dinero.Formato();
             for (Object[] r : A1_1_AyudanteBD.resumenFotoRentaPorRenglon(db, anio)) {
