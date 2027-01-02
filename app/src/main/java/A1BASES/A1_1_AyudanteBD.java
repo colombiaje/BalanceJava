@@ -197,7 +197,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     // ⭐ CAMBIO: versión 14 → 15 para disparar onUpgrade en dispositivos existentes — agrega
     // transacciones_inventario.costo_total (ver comentario de clase arriba y la migración
     // "if (oldVersion < 15)" en onUpgrade()).
-    public static final int version1BalanceSqlite_int_PSF = 48; // v48 miles con un decimal: dinero en décimas de mil (1-ene-2027); v47 facturas de vencimientos: período desde/hasta (24-dic); v46 vencimientos: valor estimado y valor a pagar de la factura (20-dic); v45 artículos normalizados (11-dic); v44 catálogo general de artículos (10-dic); v43 pasos: documento con que se registró (6-dic); v42 vencimientos: pasos trasladé/pagué y pendientes por registrar (4-dic); v41 vencimientos: cuenta de pago, bolsillo y segunda cuenta (4-dic); v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
+    public static final int version1BalanceSqlite_int_PSF = 49; // v49 saldos reales al cierre del año, borrador (2-ene-2027); v48 miles con un decimal: dinero en décimas de mil (1-ene-2027); v47 facturas de vencimientos: período desde/hasta (24-dic); v46 vencimientos: valor estimado y valor a pagar de la factura (20-dic); v45 artículos normalizados (11-dic); v44 catálogo general de artículos (10-dic); v43 pasos: documento con que se registró (6-dic); v42 vencimientos: pasos trasladé/pagué y pendientes por registrar (4-dic); v41 vencimientos: cuenta de pago, bolsillo y segunda cuenta (4-dic); v40 registro_cambios con triggers para el respaldo al salir (3-dic); v39 facturas: suspensión, fecha de esta factura y de la próxima (2-dic); v38 vencimientos: fechas reales de facturas y fecha estimada/confirmada (2-dic); v37 vencimientos: periodicidad y holgura (30-nov); v36 vencimientos (30-nov); v35 conciliación de cuentas (29-nov); v34 líneas omitidas del inventario (27-nov); v33 decimales de las unidades por artículo (26-nov); v32 historial de cuentas (P1, 23-nov); v31 plantillas (P1); ⭐ v16 catálogo tipo_cuenta; v17 liquidez; v18 Cerrable/conciliable 0/1; v19 sin c13; v20 sin c12; v21 sin c4; v22 sin c3; v23 borradores completos; v24 renta fase R1; v25 foto anual de renta (R3); v26 ajustes de renta a años cerrados (R6); v27 R6 rehecho: ajuste fiscal → contable; v28 varias contrapartidas por registro; v29 checklist de soportes (R7); v30 tipo_cuenta sin columnas vacías y nombre de cuenta único
 
     // ─────────────────────────────────────────────
     //  CONSTANTES DE LOS CATÁLOGOS DE GRUPO1/GRUPO2  ⭐ NUEVO v4
@@ -1451,13 +1451,18 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
             "(CASE WHEN IFNULL(t.c8_FechaInicial, 0) BETWEEN 19000101 AND 21001231 THEN t.c8_FechaInicial"
                     + " WHEN IFNULL(" + FECHA_C7_RENTA + ", 0) BETWEEN 19000101 AND 21001231 THEN " + FECHA_C7_RENTA
                     + " ELSE 0 END)";
+    // ⭐ (2-ene-2027) Saldo al fin del año (?1): hasta ese día, más el saldo inicial (documento 0) con fecha
+    // del día siguiente, que es como el cierre guarda ese mismo saldo. Así también sirve un año ya cerrado.
+    private static final String AL_CIERRE = "(" + FECHA_EFECTIVA_RENTA + " <= CAST(?1 AS INTEGER) OR ("
+            + "CAST(t.c1_Documento AS INTEGER) = 0 AND " + FECHA_EFECTIVA_RENTA + " = CAST(strftime('%Y%m%d', "
+            + "substr(?1, 1, 4) || '-' || substr(?1, 5, 2) || '-' || substr(?1, 7, 2), '+1 day') AS INTEGER)))";
     // ⭐ (10-dic, build 203) CAST de ?1..?3: llegan como texto (String[]) y FECHA_EFECTIVA_RENTA es un CASE
     // sin afinidad; sin CAST un número nunca es <= ni BETWEEN textos (ingresos/gastos en 0, balance sin corte).
     private static final String SQL_SALDOS_RENTA_POR_CUENTA =
             "SELECT cu.cuenta_id, cu.Cuenta, cu.tipo_cuenta_id, tc.naturaleza_normal, cu.renglon_renta_id, " +
                     "COALESCE(SUM(CASE WHEN rr.naturaleza IN ('Ingreso', 'Gasto') " +
                     "THEN (CASE WHEN " + FECHA_EFECTIVA_RENTA + " BETWEEN CAST(?2 AS INTEGER) AND CAST(?3 AS INTEGER) THEN t.c5_Valor END) " +
-                    "ELSE (CASE WHEN " + FECHA_EFECTIVA_RENTA + " <= CAST(?1 AS INTEGER) THEN t.c5_Valor END) END), 0), " +
+                    "ELSE (CASE WHEN " + AL_CIERRE + " THEN t.c5_Valor END) END), 0), " +
                     "COALESCE(SUM(CASE WHEN " + FECHA_EFECTIVA_RENTA + " BETWEEN CAST(?2 AS INTEGER) AND CAST(?3 AS INTEGER) " +
                     "AND CAST(t.c1_Documento AS INTEGER) <> 0 THEN 1 END), 0) " +
                     "FROM cuentas cu " +
@@ -1705,6 +1710,75 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                 + FECHA_EFECTIVA_RENTA + " > " + limitesAnioFiscal(db, anio)[1] + " LIMIT 1", null)) {
             return c.moveToFirst();
         }
+    }
+
+    /**
+     * ⭐ (2-ene-2027) ¿Se pueden calcular los saldos al fin del año? Sí mientras no haya saldos iniciales
+     * (documento 0) posteriores al primer día del año siguiente: ahí el cierre siguiente ya los absorbió.
+     */
+    public static boolean saldosDisponibles(SQLiteDatabase db, int anio) {
+        try (Cursor c = db.rawQuery("SELECT 1 FROM transacciones t WHERE CAST(t.c1_Documento AS INTEGER) = 0 AND "
+                + FECHA_EFECTIVA_RENTA + " > " + limitesAnioFiscal(db, anio + 1)[0] + " LIMIT 1", null)) {
+            return !c.moveToFirst();
+        }
+    }
+
+    // ── ⭐ (2-ene-2027, Jorge, BD v49) Saldos reales (extracto o certificado) al fin de un año: BORRADOR,
+    //    con el signo contable. No cambian nada hasta generar y guardar su documento de ajuste en F1.
+    public static final String TABLE_SALDO_REAL = "saldo_real";
+
+    static void asegurarSaldoReal(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_SALDO_REAL + " (anio_fiscal INTEGER NOT NULL, "
+                + "cuenta_id INTEGER NOT NULL, valor INTEGER NOT NULL, PRIMARY KEY (anio_fiscal, cuenta_id))");
+    }
+
+    public static java.util.Map<Long, Long> saldosReales(SQLiteDatabase db, int anio) {
+        java.util.Map<Long, Long> m = new java.util.HashMap<>();
+        try (Cursor c = db.rawQuery("SELECT cuenta_id, valor FROM " + TABLE_SALDO_REAL + " WHERE anio_fiscal = " + anio, null)) {
+            while (c.moveToNext()) m.put(c.getLong(0), c.getLong(1));
+        }
+        return m;
+    }
+
+    /** Guarda el borrador: valor null borra el de esa cuenta; las cuentas que no vienen no se tocan. */
+    public static void guardarSaldosReales(SQLiteDatabase db, int anio, java.util.Map<Long, Long> valores) {
+        db.beginTransaction();
+        try {
+            for (java.util.Map.Entry<Long, Long> e : valores.entrySet()) {
+                if (e.getValue() == null) {
+                    db.delete(TABLE_SALDO_REAL, "anio_fiscal = " + anio + " AND cuenta_id = " + e.getKey(), null);
+                } else {
+                    ContentValues cv = new ContentValues();
+                    cv.put("anio_fiscal", anio);
+                    cv.put("cuenta_id", e.getKey());
+                    cv.put("valor", e.getValue());
+                    db.insertWithOnConflict(TABLE_SALDO_REAL, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+                }
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    /**
+     * Cuentas de activo y pasivo con su saldo en libros al fin del año, por renglón y nombre:
+     * {cuenta_id (Long), nombre, naturaleza del renglón, saldo contable (Long), con inventario (Boolean)}.
+     */
+    public static java.util.List<Object[]> saldosEnLibrosAlCierre(SQLiteDatabase db, int anio) {
+        java.util.List<Object[]> lista = new java.util.ArrayList<>();
+        try (Cursor c = db.rawQuery("SELECT cu.cuenta_id, cu.Cuenta, rr.naturaleza, "
+                + "IFNULL(SUM(CASE WHEN " + AL_CIERRE + " THEN t.c5_Valor END), 0), cu.con_inventario FROM cuentas cu "
+                + "JOIN " + TABLE_RENGLON_RENTA + " rr ON rr.renglon_id = cu.renglon_renta_id "
+                + "LEFT JOIN transacciones t ON t.cuenta_id = cu.cuenta_id "
+                + "WHERE rr.naturaleza IN ('Activo', 'Pasivo') GROUP BY cu.cuenta_id "
+                + "ORDER BY rr.naturaleza, cu.Cuenta COLLATE NOCASE",
+                new String[]{String.valueOf(limitesAnioFiscal(db, anio)[1])})) {
+            while (c.moveToNext()) {
+                lista.add(new Object[]{c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getInt(4) == 1});
+            }
+        }
+        return lista;
     }
 
     /** ⭐ (2-ene-2027) Cuentas cuyo saldo en la foto ya no es el de los libros a esa fecha. */
@@ -3382,6 +3456,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         asegurarVencimientos(db); // ⭐ NUEVO (30-nov, BD v36)
         asegurarCatalogoArticulos(db); // ⭐ NUEVO (10-dic, BD v44)
         normalizarArticulos(db); // ⭐ NUEVO (11-dic, BD v45)
+        asegurarSaldoReal(db); // ⭐ NUEVO (2-ene-2027, BD v49)
         asegurarRegistroCambios(db); // ⭐ NUEVO (3-dic, BD v40)
     }
 
@@ -4404,6 +4479,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
         // ⭐ NUEVO (1-ene-2027, Jorge): versión 48 — miles con un decimal. Va DESPUÉS de todas las
         // migraciones anteriores (que trabajan en miles) y corre una sola vez, dentro de la
         // transacción de onUpgrade: o queda completa o la base sigue como estaba.
+        asegurarSaldoReal(db); // ⭐ (2-ene-2027, BD v49) antes de la 48: la tabla ya está en A54_Dinero.COLUMNAS
         if (oldVersion < 48) {
             pasarADecimasDeMil(db);
         }

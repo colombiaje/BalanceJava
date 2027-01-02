@@ -180,7 +180,7 @@ public class A17_ReporteRentaDialogo {
             } else {
                 // ⭐ (2-ene-2027) Al empezar el año se declara el que acaba de terminar, si sigue en libros.
                 int propuesto = A1_1_AyudanteBD.anioFiscalPropuestoParaFoto(db);
-                anio = A1_1_AyudanteBD.anioCerradoEnLibros(db, propuesto) ? actual : propuesto;
+                anio = A1_1_AyudanteBD.saldosDisponibles(db, propuesto) ? propuesto : actual;
                 conFoto = false;
             }
             // ⭐ (7-nov, R6) ¿Ya se guardó en F1 el documento de alguna sesión de ajuste?
@@ -215,7 +215,7 @@ public class A17_ReporteRentaDialogo {
             boolean cerrado = A1_1_AyudanteBD.anioCerradoEnLibros(db, anio);
             raiz.addView(texto("Foto tomada el " + A1_1_AyudanteBD.fechaFotoRenta(db, anio)
                     + (cerrado ? " · año cerrado" : ""), true));
-            if (cerrado) return;
+            if (!A1_1_AyudanteBD.saldosDisponibles(db, anio)) return;
             List<String> distintas = A1_1_AyudanteBD.cuentasDistintasDeLaFoto(db, anio);
             if (!distintas.isEmpty()) {
                 raiz.addView(alerta("⚠ FOTO DESACTUALIZADA: " + distintas.size() + (distintas.size() == 1 ? " cuenta tiene" : " cuentas tienen")
@@ -260,7 +260,7 @@ public class A17_ReporteRentaDialogo {
         SQLiteDatabase db = abrir();
         try {
             fin = A1_1_AyudanteBD.limitesAnioFiscal(db, anio)[1];
-            cerrado = A1_1_AyudanteBD.anioCerradoEnLibros(db, anio);
+            cerrado = !A1_1_AyudanteBD.saldosDisponibles(db, anio);
             ajustes = A1_1_AyudanteBD.ajustesRentaDelAnio(db, anio);
         } finally {
             db.close();
@@ -1608,21 +1608,331 @@ public class A17_ReporteRentaDialogo {
                 }
             }
             if (items.isEmpty()) return 0;
-            A5_CacheManager.Encabezado enc = A5_CacheManager.restaurarEncabezado(context, A1_1_AyudanteBD.AREA_CREATE);
-            if (enc == null) enc = new A5_CacheManager.Encabezado();
-            enc.campo_0_otraFechaChb = "true";
-            enc.campo_1_otraFechaTv = String.valueOf(fecha);
-            if (!A5_CacheManager.guardarRegistros(context, A1_1_AyudanteBD.AREA_CREATE, items)
-                    || !A5_CacheManager.guardarEncabezado(context, A1_1_AyudanteBD.AREA_CREATE, enc)) {
-                A1BASES.A47_Aviso.makeText(context, "No se pudo generar el borrador en F1.", Toast.LENGTH_LONG).show();
-                return 0;
-            }
+            if (!ponerBorradorEnF1(items, fecha)) return 0;
             A1_1_AyudanteBD.marcarBorradorAjusteGenerado(db, sesion);
         } finally {
             db.close();
         }
         respaldarAjustes();
         return items.size();
+    }
+
+    /** Deja las partidas en F1 › Nuevo con esa fecha ("otra fecha" del encabezado). */
+    private boolean ponerBorradorEnF1(ArrayList<A3_2_TipoTransaccionesGetsYSets> items, int fecha) {
+        A5_CacheManager.Encabezado enc = A5_CacheManager.restaurarEncabezado(context, A1_1_AyudanteBD.AREA_CREATE);
+        if (enc == null) enc = new A5_CacheManager.Encabezado();
+        enc.campo_0_otraFechaChb = "true";
+        enc.campo_1_otraFechaTv = String.valueOf(fecha);
+        if (!A5_CacheManager.guardarRegistros(context, A1_1_AyudanteBD.AREA_CREATE, items)
+                || !A5_CacheManager.guardarEncabezado(context, A1_1_AyudanteBD.AREA_CREATE, enc)) {
+            A1BASES.A47_Aviso.makeText(context, "No se pudo generar el borrador en F1.", Toast.LENGTH_LONG).show();
+            return false;
+        }
+        return true;
+    }
+
+    // ── 2e. Saldos reales al cierre del año (2-ene-2027, Jorge) ─────────
+    // Se escriben los saldos del extracto o certificado a medida que llegan (borrador en saldo_real).
+    // Solo al pedirlo se genera UN documento de ajuste en F1 › Nuevo, con fecha del último día del año
+    // (así la foto de renta ya lo incluye) y contrapartida PAT Rentabilidad sana. Al guardarlo, libros =
+    // real y la diferencia queda en cero sola. Las cuentas con inventario no se ajustan aquí: su saldo
+    // es costo y depende de las unidades.
+
+    private static final String CONTRAPARTIDA_SALDOS = "PAT Rentabilidad sana";
+    private boolean verCuentasEnCero = false;
+
+    public void mostrarSaldosReales(Context context, String folderIdDrive) {
+        if (!preparar(context, folderIdDrive)) return;
+        SQLiteDatabase db = abrir();
+        try {
+            anio = A1_1_AyudanteBD.anioFiscalPropuestoParaFoto(db);
+            if (A1_1_AyudanteBD.limitesAnioFiscal(db, anio)[1] > A37_CierrePeriodo.hoy()) anio--;
+        } finally {
+            db.close();
+        }
+        pantallaSaldosReales();
+    }
+
+    private void pantallaSaldosReales() {
+        final int anioPantalla = anio;
+        List<Object[]> cuentas = new ArrayList<>();
+        List<Object[]> todas;
+        Map<Long, Long> reales;
+        List<Integer> anios = new ArrayList<>();
+        int fin;
+        boolean anteriorPendiente = false;
+        SQLiteDatabase db = abrir();
+        try {
+            fin = A1_1_AyudanteBD.limitesAnioFiscal(db, anio)[1];
+            int ultimo = A1_1_AyudanteBD.anioFiscalActual(db);
+            for (int a = ultimo; a >= ultimo - 3; a--) {
+                if (A1_1_AyudanteBD.limitesAnioFiscal(db, a)[1] <= A37_CierrePeriodo.hoy()
+                        && A1_1_AyudanteBD.saldosDisponibles(db, a)) anios.add(a);
+            }
+            todas = A1_1_AyudanteBD.saldosEnLibrosAlCierre(db, anio);
+            reales = A1_1_AyudanteBD.saldosReales(db, anio);
+            Map<Long, Long> previos = A1_1_AyudanteBD.saldosReales(db, anio - 1);
+            if (!previos.isEmpty() && anios.contains(anio - 1)) {
+                for (Object[] c : A1_1_AyudanteBD.saldosEnLibrosAlCierre(db, anio - 1)) {
+                    Long r = previos.get((Long) c[0]);
+                    if (r != null && !(Boolean) c[4] && r != (long) (Long) c[3]) anteriorPendiente = true;
+                }
+            }
+        } finally {
+            db.close();
+        }
+        for (Object[] c : todas) {
+            if (verCuentasEnCero || (Long) c[3] != 0L || reales.containsKey((Long) c[0])) cuentas.add(c);
+        }
+        AlertDialog[] pantalla = new AlertDialog[1];
+        LinearLayout raiz = contenedor();
+        raiz.addView(botonInfo("Saldos reales al " + fechaLegible(fin),
+                "Escriba el saldo del extracto o certificado de cada cuenta a medida que lo tenga. Lo que deje vacío no se "
+                        + "toca; 0 significa que el saldo real es cero. Las deudas van en positivo.\n\nEs un borrador: nada cambia en "
+                        + "la contabilidad hasta que genere el documento y lo guarde en F1. El documento lleva la fecha "
+                        + fechaLegible(fin) + " y la diferencia va a la contrapartida elegida.\n\nSi va a ajustar dos años, "
+                        + "empiece por el más antiguo: su ajuste mueve los saldos de los años siguientes."));
+        raiz.addView(texto("Borrador: nada se registra hasta \"Generar documento\" y guardarlo en F1.", true));
+        if (anios.isEmpty()) raiz.addView(alerta("No hay años terminados con saldos disponibles.", false));
+        if (anteriorPendiente) {
+            raiz.addView(alerta("⚠ " + (anio - 1) + " tiene saldos reales sin registrar. Registre primero ese año: mueve los saldos de "
+                    + anio + ".", false));
+        }
+        LinearLayout filaAnio = new LinearLayout(context);
+        filaAnio.setGravity(Gravity.CENTER_VERTICAL);
+        filaAnio.addView(texto("Año: ", true));
+        List<String> etiquetas = new ArrayList<>();
+        for (Integer a : anios) etiquetas.add(String.valueOf(a));
+        Spinner selAnio = spinnerEntrada(etiquetas, Math.max(0, anios.indexOf(anio)));
+        filaAnio.addView(selAnio);
+        android.widget.CheckBox enCero = new android.widget.CheckBox(context);
+        enCero.setText("Ver también cuentas en cero");
+        enCero.setTextColor(AZUL_REY);
+        enCero.setChecked(verCuentasEnCero);
+        filaAnio.addView(enCero);
+        raiz.addView(filaAnio);
+
+        List<String> nombresContra = new ArrayList<>();
+        List<Object[]> contras = new ArrayList<>();
+        db = abrir();
+        try {
+            for (Object[] c : A1_1_AyudanteBD.cuentasParaAjuste(db)) {
+                String nat = A1_1_AyudanteBD.naturalezaDeRenglon(db, (Long) c[2]);
+                if ("Activo".equals(nat) || "Pasivo".equals(nat)) continue;
+                contras.add(c);
+                nombresContra.add((String) c[1]);
+            }
+        } finally {
+            db.close();
+        }
+        LinearLayout filaContra = new LinearLayout(context);
+        filaContra.setGravity(Gravity.CENTER_VERTICAL);
+        filaContra.addView(texto("Contrapartida: ", true));
+        Spinner selContra = spinnerEntrada(nombresContra, Math.max(0, nombresContra.indexOf(CONTRAPARTIDA_SALDOS)));
+        filaContra.addView(selContra);
+        raiz.addView(filaContra);
+        TextView total = texto("", true);
+        raiz.addView(total);
+
+        TableLayout t = new TableLayout(context);
+        t.setColumnShrinkable(0, true);
+        t.setColumnStretchable(2, true);
+        TableRow enc = new TableRow(context);
+        for (String s : new String[]{"Cuenta", "En libros", "Saldo real", "Diferencia"}) enc.addView(celda(s, true, !"Cuenta".equals(s)));
+        t.addView(enc);
+        List<EditText> campos = new ArrayList<>();
+        List<Object[]> editables = new ArrayList<>();
+        List<TextView> difs = new ArrayList<>();
+        String grupo = null;
+        for (Object[] c : cuentas) {
+            if (!c[2].equals(grupo)) {
+                grupo = (String) c[2];
+                TableRow g = new TableRow(context);
+                g.addView(celda("Activo".equals(grupo) ? "ACTIVO" : "DEUDAS", true, false));
+                g.setBackgroundColor(Color.parseColor("#DCE8F5"));
+                t.addView(g);
+            }
+            TableRow f = new TableRow(context);
+            f.setGravity(Gravity.CENTER_VERTICAL);
+            f.addView(celda((String) c[1], false, false));
+            f.addView(celda(formato.format(presentado(c, (Long) c[3])), false, true));
+            if ((Boolean) c[4]) {
+                f.addView(celda("con inventario", false, true));
+                f.addView(celda("", false, true));
+                t.addView(f);
+                continue;
+            }
+            Long real = reales.get((Long) c[0]);
+            EditText e = campoEntrada("valor", real == null ? "" : A54_Dinero.editable(presentado(c, real)));
+            A54_Dinero.campoDinero(e, true);
+            e.setGravity(Gravity.END);
+            f.addView(e);
+            TextView dif = celda("", false, true);
+            f.addView(dif);
+            t.addView(f);
+            campos.add(e);
+            editables.add(c);
+            difs.add(dif);
+        }
+        raiz.addView(t);
+
+        Runnable recalcular = () -> {
+            int escritas = 0, distintas = 0;
+            long suma = 0;
+            for (int i = 0; i < campos.size(); i++) {
+                Long v = leerValor(campos.get(i).getText().toString());
+                Object[] c = editables.get(i);
+                TextView dif = difs.get(i);
+                if (v == null) {
+                    dif.setText("");
+                    continue;
+                }
+                escritas++;
+                long d = v - presentado(c, (Long) c[3]);
+                dif.setText(d == 0 ? "✓" : formato.format(d));
+                dif.setTextColor(d == 0 ? Color.parseColor("#1B5E20") : Color.parseColor("#B71C1C"));
+                if (d != 0) distintas++;
+                suma += presentado(c, d);
+            }
+            total.setText("Con saldo real: " + escritas + " de " + campos.size() + " · con diferencia: " + distintas
+                    + " · efecto en el patrimonio: $ " + formato.format(suma));
+        };
+        android.text.TextWatcher alEscribir = new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable s) { recalcular.run(); }
+        };
+        for (EditText e : campos) e.addTextChangedListener(alEscribir);
+        recalcular.run();
+
+        java.util.function.BooleanSupplier guardar = () -> {
+            if (cifraMalEscrita(campos)) return false;
+            Map<Long, Long> valores = new HashMap<>();
+            for (int i = 0; i < campos.size(); i++) {
+                Long v = leerValor(campos.get(i).getText().toString());
+                valores.put((Long) editables.get(i)[0], v == null ? null : (Long) presentado(editables.get(i), v));
+            }
+            SQLiteDatabase bd = abrir();
+            try {
+                A1_1_AyudanteBD.guardarSaldosReales(bd, anioPantalla, valores);
+            } finally {
+                bd.close();
+            }
+            return true;
+        };
+        enCero.setOnClickListener(v -> {
+            if (!guardar.getAsBoolean()) {
+                enCero.setChecked(verCuentasEnCero);
+                return;
+            }
+            verCuentasEnCero = enCero.isChecked();
+            pantalla[0].dismiss();
+            pantallaSaldosReales();
+        });
+        selAnio.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) {
+                if (anios.get(pos) == anioPantalla) return;
+                if (!guardar.getAsBoolean()) {
+                    selAnio.setSelection(Math.max(0, anios.indexOf(anioPantalla)));
+                    return;
+                }
+                anio = anios.get(pos);
+                pantalla[0].dismiss();
+                pantallaSaldosReales();
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> p) { }
+        });
+        raiz.addView(botones(new String[]{"Guardar borrador", "Generar documento", "Ver renta " + anio}, new Runnable[]{
+                () -> {
+                    if (guardar.getAsBoolean()) A47_Aviso.makeText(context, "✓ Borrador guardado", Toast.LENGTH_SHORT).show();
+                },
+                () -> {
+                    if (!guardar.getAsBoolean()) return;
+                    int pos = selContra.getSelectedItemPosition();
+                    if (pos >= 0 && pos < contras.size()) confirmarDocumentoDeSaldos(fin, contras.get(pos));
+                },
+                () -> {
+                    if (!guardar.getAsBoolean()) return;
+                    SQLiteDatabase bd = abrir();
+                    try {
+                        conFoto = A1_1_AyudanteBD.existeFotoRenta(bd, anio);
+                    } finally {
+                        bd.close();
+                    }
+                    decisionesMemoria.clear();
+                    pantalla[0].dismiss();
+                    pantallaDetalle();
+                }}));
+        pantalla[0] = dialogo("Saldos reales al " + fechaLegible(fin), raiz, () -> {
+            if (guardar.getAsBoolean()) pantalla[0].dismiss();
+        });
+        pantalla[0].setCancelable(false); // se sale con la ✕, que guarda el borrador
+    }
+
+    /** Signo de presentación ↔ contable de una cuenta de saldosEnLibrosAlCierre (deudas en positivo). */
+    private static long presentado(Object[] cuenta, long valor) {
+        return A1_1_AyudanteBD.esNaturalezaDePresentacionNegativa((String) cuenta[2]) ? -valor : valor;
+    }
+
+    private void confirmarDocumentoDeSaldos(int fin, Object[] contra) {
+        if (A5_CacheManager.tieneTrabajoPendienteReal(context, A1_1_AyudanteBD.AREA_CREATE)) {
+            mostrarRegistrado(new AlertDialog.Builder(context)
+                    .setCustomTitle(tituloCentrado("⚠ F1 › Nuevo está ocupado"))
+                    .setMessage("F1 › Nuevo tiene un documento sin terminar. Guárdelo o descártelo y vuelva aquí. "
+                            + "Su borrador de saldos ya quedó guardado.")
+                    .setPositiveButton("Ir a F1 › Nuevo", (d, w) -> irAF1Nuevo())
+                    .setNegativeButton("Entendido", null));
+            return;
+        }
+        List<Object[]> lineas = new ArrayList<>(); // {cuenta_id, nombre, diferencia contable}
+        StringBuilder m = new StringBuilder("Fecha " + fechaLegible(fin) + ". Cambia los saldos desde ese día en adelante.\n");
+        long suma = 0;
+        SQLiteDatabase db = abrir();
+        try {
+            Map<Long, Long> reales = A1_1_AyudanteBD.saldosReales(db, anio);
+            for (Object[] c : A1_1_AyudanteBD.saldosEnLibrosAlCierre(db, anio)) {
+                Long real = reales.get((Long) c[0]);
+                if (real == null || (Boolean) c[4]) continue;
+                long d = real - (Long) c[3];
+                if (d == 0) continue;
+                lineas.add(new Object[]{c[0], c[1], d});
+                suma += d;
+                m.append("\n• ").append(c[1]).append(": de ").append(formato.format(presentado(c, (Long) c[3]))).append(" a ")
+                        .append(formato.format(presentado(c, real)));
+            }
+        } finally {
+            db.close();
+        }
+        if (lineas.isEmpty()) {
+            mostrarRegistrado(new AlertDialog.Builder(context).setCustomTitle(tituloCentrado("Nada por ajustar"))
+                    .setMessage("Los saldos reales escritos son iguales a los libros.").setPositiveButton("Entendido", null));
+            return;
+        }
+        if (suma != 0) lineas.add(new Object[]{contra[0], contra[1], -suma});
+        m.append("\n\nContrapartida ").append(contra[1]).append(": ").append(formato.format(-suma))
+                .append("\n\nQueda como borrador en F1 › Nuevo para que lo revise y lo guarde.");
+        mostrarRegistrado(new AlertDialog.Builder(context)
+                .setCustomTitle(tituloCentrado("Documento de ajuste a saldos reales"))
+                .setMessage(m.toString())
+                .setPositiveButton("Generar", (dd, w) -> {
+                    ArrayList<A3_2_TipoTransaccionesGetsYSets> items = new ArrayList<>();
+                    SQLiteDatabase bd = abrir();
+                    try {
+                        String documento = A1_1_AyudanteBD.siguienteNumeroDocumento(bd);
+                        String ahora = new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss", java.util.Locale.ROOT)
+                                .format(new java.util.Date());
+                        Map<Long, Object[]> porId = new HashMap<>();
+                        for (Object[] c : A1_1_AyudanteBD.cuentasParaAjuste(bd)) porId.put((Long) c[0], c);
+                        for (Object[] l : lineas) {
+                            items.add(itemBorrador(documento, items.size() + 1, (Long) l[0], (String) l[1], (Long) l[2],
+                                    "Ajuste a saldo real al " + fechaLegible(fin), ahora, fin, porId));
+                        }
+                    } finally {
+                        bd.close();
+                    }
+                    if (ponerBorradorEnF1(items, fin)) irAF1Nuevo();
+                })
+                .setNegativeButton("Cancelar", null));
     }
 
     /**
@@ -2641,7 +2951,7 @@ public class A17_ReporteRentaDialogo {
         SQLiteDatabase db = abrir();
         try {
             return t + " (foto del " + A1_1_AyudanteBD.fechaFotoRenta(db, anio)
-                    + (!A1_1_AyudanteBD.anioCerradoEnLibros(db, anio)
+                    + (A1_1_AyudanteBD.saldosDisponibles(db, anio)
                     && !A1_1_AyudanteBD.cuentasDistintasDeLaFoto(db, anio).isEmpty() ? ", DESACTUALIZADA" : "") + ")";
         } finally {
             db.close();

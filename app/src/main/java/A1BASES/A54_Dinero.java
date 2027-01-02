@@ -50,6 +50,7 @@ public final class A54_Dinero {
         COLUMNAS.put("ajuste_renta", new String[]{"valor_reporte", "valor_correcto", "diferencia"});
         COLUMNAS.put("ajuste_renta_contrapartida", new String[]{"valor"});
         COLUMNAS.put("soporte_renta_concepto", new String[]{"valor_certificado"});
+        COLUMNAS.put("saldo_real", new String[]{"valor"}); // BD v49 (vacía al migrar)
         COLUMNAS.put("vencimientos", new String[]{"valor_estimado"});
         COLUMNAS.put("vencimientos_facturas", new String[]{"valor"});
         // No van: foto_renta_anual.movimientos (es un conteo), conciliacion.en_curso_banco_pesos

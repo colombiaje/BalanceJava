@@ -155,6 +155,12 @@ public class F4_Cierres extends Fragment {
             _6_opcionReporteRentaFiscal_XRb.setChecked(false);
             new A1BASES.A17_ReporteRentaDialogo().mostrar(getActivity(), FOLDER_ID_DRIVE);
         });
+        // ⭐ NUEVO (2-ene-2027, Jorge): saldos reales (extracto o certificado) al cierre del año.
+        RadioButton _7_opcionSaldosReales_XRb = view.findViewById(R.id._7_opcionSaldosReales_XRb);
+        _7_opcionSaldosReales_XRb.setOnClickListener(v -> {
+            _7_opcionSaldosReales_XRb.setChecked(false);
+            new A1BASES.A17_ReporteRentaDialogo().mostrarSaldosReales(getActivity(), FOLDER_ID_DRIVE);
+        });
         // (4-nov, Jorge) La antigua opción 7 (depurar saldos contrarios) quedó dentro del
         // recorrido guiado de la opción 6 (A17_ReporteRentaDialogo).
         _3_opcionTransaccionesAlgunasCuentas_XRb = view.findViewById(R.id._3_opcionTransaccionesAlgunasCuentas_XRb);
