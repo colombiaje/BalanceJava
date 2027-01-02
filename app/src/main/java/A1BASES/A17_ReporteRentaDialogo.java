@@ -252,26 +252,89 @@ public class A17_ReporteRentaDialogo {
                     .setPositiveButton("Entendido", null));
             return;
         }
-        StringBuilder m = new StringBuilder("Guarda los saldos al " + fechaLegible(fin) + " para la renta. No cierra el año ni borra "
-                + "transacciones, y puede repetirla si después corrige algo. Las cuentas con saldo contrario pasan al "
-                + "renglón sugerido."
-                + (conFoto ? "\n\nReemplaza la foto anterior. La depuración que usted confirmó se conserva si la cuenta sigue con saldo contrario." : ""));
-        AlertDialog.Builder b = new AlertDialog.Builder(context)
-                .setCustomTitle(tituloCentrado("Tomar foto de renta " + anio))
-                .setNegativeButton("Cancelar", null);
-        if (ajustes.isEmpty()) {
-            b.setPositiveButton("Tomar foto", (d, w) -> tomarFoto(pantalla, false));
-        } else {
-            m.append("\n\n⚠ Hay ajustes de una foto anterior. Si los conserva, se suman a la foto nueva:\n");
+        // ⭐ (2-ene-2027, Jorge) Vista previa: se toma la foto dentro de una transacción que se deshace,
+        // para mostrar el antes y el después sin guardar nada todavía.
+        Datos antes, despues;
+        List<String[]> contrarias = new ArrayList<>(); // {cuenta, saldo, renglón original, renglón en la foto, estado}
+        db = abrir();
+        try {
+            antes = calcular(db, anio, conFoto, conFoto);
+            db.beginTransaction();
+            try {
+                grabarFoto(db, true);
+                despues = calcular(db, anio, true, true);
+                for (Object[] f : A1_1_AyudanteBD.filasFotoRenta(db, anio)) {
+                    if (f[6] == null) continue;
+                    contrarias.add(new String[]{String.valueOf(f[1]), formato.format((Long) f[3]),
+                            A1_1_AyudanteBD.etiquetaRenglon(db, (Long) f[2]), A1_1_AyudanteBD.etiquetaRenglon(db, (Long) f[5]),
+                            A1_1_AyudanteBD.DECISION_DEPURACION_SUGERIDA.equals(f[6]) ? "sugerido" : "ya confirmado"});
+                }
+            } finally {
+                db.endTransaction(); // sin setTransactionSuccessful: se deshace
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "No se pudo preparar la vista previa: " + e.getMessage(), e);
+            mostrarRegistrado(new AlertDialog.Builder(context).setCustomTitle(tituloCentrado("No se pudo preparar la foto"))
+                    .setMessage("No cambió nada: " + e.getMessage()).setPositiveButton("Entendido", null));
+            return;
+        } finally {
+            db.close();
+        }
+        LinearLayout raiz = contenedor();
+        raiz.addView(botonInfo("Tomar foto de renta", "Guarda los saldos al " + fechaLegible(fin) + " para la renta. No cierra "
+                + "el año ni borra transacciones, y puede repetirla si después corrige algo.\n\nLas cuentas con saldo contrario "
+                + "pasan al renglón sugerido; lo que usted confirmó antes se conserva si la cuenta sigue contraria."));
+        raiz.addView(texto("Todavía no se ha guardado nada. Revise y elija arriba.", true));
+        if (!ajustes.isEmpty()) {
+            StringBuilder m = new StringBuilder("⚠ Hay ajustes de la foto anterior. Si los conserva, se suman a la foto nueva "
+                    + "(la tabla de abajo la muestra sin ellos):");
             for (Object[] r : ajustes) {
                 m.append("\n• Sesión ").append(r[0]).append(" · ").append(r[4]).append(": ")
                         .append(formato.format((Long) r[7])).append(" · ").append(r[8]);
             }
-            m.append("\n\nQuitarlos no toca los documentos contables.");
-            b.setPositiveButton("Foto y quitar ajustes", (d, w) -> tomarFoto(pantalla, true));
-            b.setNeutralButton("Foto y conservarlos", (d, w) -> tomarFoto(pantalla, false));
+            m.append("\nQuitarlos no toca los documentos contables.");
+            raiz.addView(alerta(m.toString(), false));
         }
-        mostrarRegistrado(b.setMessage(m.toString()));
+        raiz.addView(texto(contrarias.isEmpty() ? "Ninguna cuenta tiene saldo contrario."
+                : "Cuentas con saldo contrario (" + contrarias.size() + ")", true));
+        for (String[] c : contrarias) {
+            raiz.addView(texto("• " + c[0] + "  $ " + c[1] + ":  de  " + c[2] + "  a  " + c[3] + "  (" + c[4] + ")", false));
+        }
+        List<FilaComp> filas = new ArrayList<>();
+        int cambios = 0;
+        for (FilaComp f : comparar(antes, despues)) {
+            if (!f.esRenglon && cero(f.a) == cero(f.b)) continue;
+            if (!f.esRenglon) cambios++;
+            filas.add(f);
+        }
+        raiz.addView(texto(cambios == 0 ? "Ninguna cuenta cambia frente a " + (conFoto ? "la foto anterior." : "los libros sin depurar.")
+                : "Antes y después (solo las cuentas que cambian)", true));
+        raiz.addView(tablaComparativo(filas, conFoto ? "Foto anterior" : "Sin depurar", "Foto nueva"));
+        AlertDialog[] previa = new AlertDialog[1];
+        Runnable cancelar = () -> previa[0].dismiss();
+        if (ajustes.isEmpty()) {
+            raiz.addView(botones(new String[]{"Tomar foto", "Cancelar"}, new Runnable[]{
+                    () -> { previa[0].dismiss(); tomarFoto(pantalla, false); }, cancelar}));
+        } else {
+            raiz.addView(botones(new String[]{"Tomar foto y quitar ajustes", "Tomar foto y conservarlos", "Cancelar"}, new Runnable[]{
+                    () -> { previa[0].dismiss(); tomarFoto(pantalla, true); },
+                    () -> { previa[0].dismiss(); tomarFoto(pantalla, false); }, cancelar}));
+        }
+        previa[0] = dialogo("Renta fiscal " + anio + " vista previa de la foto", raiz);
+    }
+
+    /** Graba la foto con las decisiones del recorrido. Quien llama maneja la transacción. */
+    private void grabarFoto(SQLiteDatabase db, boolean quitarAjustes) {
+        int cuentas = A1_1_AyudanteBD.tomarFotoRentaAnual(db, anio);
+        if (cuentas == 0) throw new IllegalStateException("el año " + anio + " no tiene saldos");
+        for (Map.Entry<Long, Long> e : decisionesMemoria.entrySet()) {
+            if (e.getValue() != null) A1_1_AyudanteBD.guardarDecisionDepuracion(db, anio, e.getKey(), e.getValue());
+        }
+        if (quitarAjustes) {
+            for (Object[] r : A1_1_AyudanteBD.ajustesRentaDelAnio(db, anio)) {
+                A1_1_AyudanteBD.quitarSesionAjuste(db, (Integer) r[0]);
+            }
+        }
     }
 
     private void tomarFoto(AlertDialog pantalla, boolean quitarAjustes) {
@@ -285,16 +348,7 @@ public class A17_ReporteRentaDialogo {
         try {
             db.beginTransaction();
             try {
-                int cuentas = A1_1_AyudanteBD.tomarFotoRentaAnual(db, anio);
-                if (cuentas == 0) throw new IllegalStateException("el año " + anio + " no tiene saldos");
-                for (Map.Entry<Long, Long> e : decisionesMemoria.entrySet()) {
-                    if (e.getValue() != null) A1_1_AyudanteBD.guardarDecisionDepuracion(db, anio, e.getKey(), e.getValue());
-                }
-                if (quitarAjustes) {
-                    for (Object[] r : A1_1_AyudanteBD.ajustesRentaDelAnio(db, anio)) {
-                        A1_1_AyudanteBD.quitarSesionAjuste(db, (Integer) r[0]);
-                    }
-                }
+                grabarFoto(db, quitarAjustes);
                 db.setTransactionSuccessful();
             } finally {
                 db.endTransaction();
