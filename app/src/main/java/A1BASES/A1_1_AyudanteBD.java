@@ -1743,7 +1743,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
             // sigan con saldo contrario y en el mismo renglón: {cuenta → {renglón asignado, efectivo}}.
             java.util.Map<Long, long[]> decididas = new java.util.HashMap<>();
             for (Object[] f : filasFotoRenta(db, anio)) {
-                if (f[6] != null && f[2] != null && f[5] != null) decididas.put((Long) f[0], new long[]{(Long) f[2], (Long) f[5]});
+                if (DECISION_DEPURACION_CONFIRMADA.equals(f[6]) && f[2] != null && f[5] != null) decididas.put((Long) f[0], new long[]{(Long) f[2], (Long) f[5]});
             }
             db.delete(TABLE_FOTO_RENTA_ANUAL, "anio_fiscal = ?", new String[]{String.valueOf(anio)});
             Cursor c = db.rawQuery(SQL_SALDOS_RENTA_POR_CUENTA, new String[]{fin, inicio, fin});
@@ -1771,6 +1771,15 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
                     if (decidida != null && contraria && !c.isNull(4) && decidida[0] == c.getLong(4)) {
                         cv.put("renglon_efectivo_id", decidida[1]);
                         cv.put("decision", DECISION_DEPURACION_CONFIRMADA);
+                    } else if (contraria && !c.isNull(4)) {
+                        // ⭐ (2-ene-2027, Jorge) Una contraria sin decidir ya no se queda en su renglón original:
+                        // va al sugerido (como el año anterior o naturaleza contraria). Se cambia en Revisar depuración.
+                        Long sugerido = (Long) sugerenciaDepuracion(db, anio, c.getLong(0),
+                                naturalezaDeRenglon(db, c.getLong(4)))[0];
+                        if (sugerido != null) {
+                            cv.put("renglon_efectivo_id", sugerido);
+                            cv.put("decision", DECISION_DEPURACION_SUGERIDA);
+                        }
                     }
                     cv.put("saldo", saldo);
                     cv.put("movimientos", movimientos);
@@ -1926,6 +1935,7 @@ public class A1_1_AyudanteBD extends SQLiteOpenHelper {
     //  usuario cambia renglon_efectivo_id de la foto y queda registrada en "decision".
     // ─────────────────────────────────────────────
     public static final String DECISION_DEPURACION_CONFIRMADA = "confirmada";
+    public static final String DECISION_DEPURACION_SUGERIDA = "sugerida"; // la puso la foto, sin revisar
 
     /**
      * Cuentas con saldo contrario en la foto del año:

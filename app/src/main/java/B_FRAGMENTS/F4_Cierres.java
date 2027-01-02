@@ -515,7 +515,7 @@ public class F4_Cierres extends Fragment {
         }
         return "Foto de renta " + anio + ": " + cuentas + " cuentas con saldo o movimiento\n"
                 + resumen.toString().trim()
-                + "\n(Los saldos contrarios se depuran en la opción 4, Reporte renta fiscal.)";
+                + "\n(Los saldos contrarios van al renglón sugerido; revísalos en Reporte renta fiscal.)";
     }
 
     private static String fechaLegible(int aaaammdd) {

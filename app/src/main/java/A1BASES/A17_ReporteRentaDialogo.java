@@ -253,8 +253,9 @@ public class A17_ReporteRentaDialogo {
             return;
         }
         StringBuilder m = new StringBuilder("Guarda los saldos al " + fechaLegible(fin) + " para la renta. No cierra el año ni borra "
-                + "transacciones, y puede repetirla si después corrige algo."
-                + (conFoto ? "\n\nReemplaza la foto anterior. La depuración se conserva en las cuentas que sigan con saldo contrario." : ""));
+                + "transacciones, y puede repetirla si después corrige algo. Las cuentas con saldo contrario pasan al "
+                + "renglón sugerido."
+                + (conFoto ? "\n\nReemplaza la foto anterior. La depuración que usted confirmó se conserva si la cuenta sigue con saldo contrario." : ""));
         AlertDialog.Builder b = new AlertDialog.Builder(context)
                 .setCustomTitle(tituloCentrado("Tomar foto de renta " + anio))
                 .setNegativeButton("Cancelar", null);
@@ -367,7 +368,7 @@ public class A17_ReporteRentaDialogo {
                         : "El año " + anio + " todavía no tiene foto: estos son los saldos con los datos de hoy. ")
                         + (ajustes ? "Incluye los ajustes posteriores al cierre (foto + ajustes); la foto no cambia. " : "")
                         + (depurada
-                        ? "Los saldos contrarios están en el renglón decidido. Para cambiarlo, "
+                        ? "Los saldos contrarios están en el renglón sugerido o decidido. Para cambiarlo, "
                         + "\"Revisar depuración\"."
                         : "Cada cuenta está en su renglón original. Un saldo contrario (ej.: un banco "
                         + "sobregirado) resta dentro de su renglón; se corrige en \"Depurar saldos contrarios\".")));
@@ -436,7 +437,8 @@ public class A17_ReporteRentaDialogo {
                     String motivo;
                     if (f[6] != null && f[5] != null) {
                         propuesto = (Long) f[5];
-                        motivo = "decidido";
+                        motivo = A1_1_AyudanteBD.DECISION_DEPURACION_SUGERIDA.equals(f[6])
+                                ? "sugerido al tomar la foto" : "decidido";
                     } else {
                         Object[] s = A1_1_AyudanteBD.sugerenciaDepuracion(db, anio, (Long) f[0], nat);
                         propuesto = (Long) s[0];
@@ -2090,7 +2092,7 @@ public class A17_ReporteRentaDialogo {
                 long ajuste = cero(ajustes.remove((Long) f[0]));
                 long corregido = (Long) f[3] + ajuste;
                 Long efectivo = f[5] != null ? (Long) f[5] : (Long) f[2];
-                String decision = f[6] != null ? "confirmada" : "";
+                String decision = f[6] != null ? (String) f[6] : "";
                 // Una decisión de depuración vale mientras la cuenta siga contraria: si un ajuste
                 // la deja con saldo normal, vuelve a su renglón asignado.
                 if (f[6] != null && ajuste != 0 && !esContrario((String) f[4], corregido)) {
@@ -2343,6 +2345,7 @@ public class A17_ReporteRentaDialogo {
             Button b = botonVerde();
             b.setText(textos[k]);
             compactar(b);
+            b.setMinHeight((int) (40 * context.getResources().getDisplayMetrics().density)); // ⭐ (2-ene) fila 2 cortada
             Runnable accion = acciones[k];
             b.setOnClickListener(v -> accion.run());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
